@@ -33,10 +33,20 @@ def _spec() -> dict:
 
 
 def _group(company: str, name: str) -> str | None:
+	"""The company's account group, by its English name or by its name in the site's language.
+
+	ERPNext writes the standard chart in the language of whoever made the company, so a company
+	made from the Arabic desk has «أصول متداولة», not «Current Assets» (BUG-41).
+	"""
 	abbr = frappe.get_cached_value("Company", company, "abbr")
-	return frappe.db.get_value("Account", {"company": company, "is_group": 1, "account_name": name}) or (
-		frappe.db.exists("Account", f"{name} - {abbr}") and f"{name} - {abbr}"
-	)
+	lang = frappe.db.get_default("lang") or frappe.local.lang
+	for title in dict.fromkeys((name, _(name, lang=lang))):
+		found = frappe.db.get_value(
+			"Account", {"company": company, "is_group": 1, "account_name": title}
+		) or (frappe.db.exists("Account", f"{title} - {abbr}") and f"{title} - {abbr}")
+		if found:
+			return found
+	return None
 
 
 def _account(company: str, account_name: str, parent: str, **values) -> str:
