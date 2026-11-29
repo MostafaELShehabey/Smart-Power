@@ -66,6 +66,14 @@ class TestPriceListScreen(IntegrationTestCase):
 		self.assertEqual((row["cost"], row["cost_supplier"]), (4700, "_Test Supplier"))
 		self.assertAlmostEqual(row["margin_pct"], 16.1)
 
+	def test_the_special_lines_service_items_are_not_listed(self):
+		# BUG-42: they are priced on each quote, so the screen showed them as «no price» forever
+		from smart_power.sp_quotes.special_lines import WINCH, service_item
+
+		code = service_item(WINCH)
+		frappe.set_user(self.aya)
+		self.assertEqual(api.get_rows({"search": code})["rows"], [])
+
 	def test_search_by_arabic_name(self):
 		frappe.set_user(self.camelia)
 		self.assertEqual(api.get_rows({"search": "لوح اختبار " + self.item})["total"], 1)
