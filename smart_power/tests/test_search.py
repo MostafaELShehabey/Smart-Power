@@ -26,6 +26,19 @@ class TestSearchKey(IntegrationTestCase):
 		self.assertIn("احمد عبد الرحمن", key)
 		self.assertIn("01007770001", key)
 
+	def test_an_item_with_a_long_name_saves_with_its_whole_key(self):
+		# BUG-43: code + a 140-letter name + the Arabic name + the model went over the field's 140
+		from smart_power.tests.test_prices import make_item
+
+		code = "SP-LONG-" + frappe.generate_hash(length=6)
+		name = ("Pure sine wave solar inverter 6.2kva 48V 230VAC 50HZ with inside MPPT solar charger " * 2)[
+			:140
+		]
+		item = make_item(
+			code, item_name=name, sp_name_ar="انفرتر أوف جريد 6.2 ك.و", sp_model="PV18-6248-PREM"
+		)
+		self.assertIn("pv18-6248-prem", frappe.db.get_value("Item", item.name, "sp_search_key"))
+
 
 class TestGlobalSearch(IntegrationTestCase):
 	def search_as(self, user, q):
