@@ -4,6 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from smart_power.sp_finance.accounts import (
+	_group,
 	account_query_conditions,
 	holder_account,
 	mode_for_method,
@@ -113,3 +114,23 @@ class TestAccounts(IntegrationTestCase):
 			"Mode of Payment Account", {"parent": "InstaPay", "company": COMPANY}, "default_account"
 		)
 		self.assertEqual(frappe.db.get_value("Account", row, "account_name"), "Mohamed Soliman InstaPay")
+
+	def test_a_group_named_in_arabic_is_found(self):
+		# BUG-41: a company made from the Arabic desk has its chart in Arabic
+		title = frappe._("Customer", lang="ar")
+		self.assertNotEqual(title, "Customer")
+		group = frappe.get_doc(
+			{
+				"doctype": "Account",
+				"account_name": title,
+				"company": COMPANY,
+				"parent_account": _group(COMPANY, "Current Assets"),
+				"is_group": 1,
+			}
+		).insert(ignore_permissions=True)
+		before = frappe.db.get_default("lang")
+		frappe.db.set_default("lang", "ar")
+		try:
+			self.assertEqual(_group(COMPANY, "Customer"), group.name)
+		finally:
+			frappe.db.set_default("lang", before)
