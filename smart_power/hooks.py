@@ -220,6 +220,9 @@ _RULE_EVENTS = {
 	"before_submit": "smart_power.rules.on_doc_event",
 }
 
+# the supplier link search matches Arabic in one spelling and the other spellings (BUG-44)
+standard_queries = {"Supplier": "smart_power.sp_core.search_key.supplier_query"}
+
 doc_events = {
 	# the photos a goods receipt was recorded with stay with it (SP-84)
 	"File": {"on_trash": "smart_power.sp_stock.goods_receipt.keep_evidence"},
@@ -271,6 +274,8 @@ doc_events = {
 	# Daily workers (SP-33): a daily wage, no login
 	"Employee": {"validate": "smart_power.sp_core.workers.validate"},
 	# Customer master (SP-31): one customer per mobile.
+	# one searchable spelling of its name and other spellings (BUG-44)
+	"Supplier": {"validate": "smart_power.sp_core.search_key.set_supplier_key"},
 	"Customer": {
 		"validate": [
 			"smart_power.sp_sales.customer.validate",
