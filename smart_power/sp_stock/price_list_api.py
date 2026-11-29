@@ -36,7 +36,10 @@ def _parse(value):
 
 
 def _items(filters: dict) -> list[dict]:
-	conditions = {"disabled": 0, "has_variants": 0}
+	from smart_power.sp_quotes.special_lines import service_items
+
+	# the special quote lines' service items are priced on each quote, never here (BUG-42)
+	conditions = {"disabled": 0, "has_variants": 0, "name": ("not in", list(service_items().values()))}
 	for field in ("item_group", "brand", "sp_price_age_category"):
 		if filters.get(field):
 			conditions[field] = filters[field]
