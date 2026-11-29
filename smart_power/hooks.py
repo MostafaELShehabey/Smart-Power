@@ -46,6 +46,8 @@ app_include_js = [
 	"/assets/smart_power/js/sp_locale.js",
 	# Item search by words in any order (SP-29)
 	"/assets/smart_power/js/item_search.js",
+	# Supplier and customer search in one spelling on purchase and sales forms (BUG-45)
+	"/assets/smart_power/js/party_search.js",
 	# F4 Give a discount, on the case and quote forms (SP-68)
 	"/assets/smart_power/js/sp_discount.js",
 	# A2 Record a customer payment, on the station and the case (SP-114)

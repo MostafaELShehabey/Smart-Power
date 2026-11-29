@@ -78,3 +78,42 @@ def supplier_query(
 		limit_page_length=page_len,
 	)
 	return [(r.name, r.supplier_name if r.supplier_name != r.name else r.supplier_group) for r in rows]
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def party_query(
+	doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: dict | str | None = None
+) -> list:
+	"""ERPNext's supplier and customer search on purchase and sales forms (BUG-45), plus the
+	records whose search key holds the typed text in one spelling: «اعمار» finds «إعمار», and a
+	supplier's other spelling finds it. ERPNext's matches and order come first."""
+	from erpnext.controllers.queries import get_fields
+	from erpnext.controllers.queries import party_query as erpnext_party_query
+	from erpnext.stock.doctype.company_restriction.company_restriction import get_restriction_criterion
+	from frappe.query_builder import DocType
+
+	parsed = frappe.parse_json(filters) if filters else {}
+	rows = list(erpnext_party_query(doctype, txt, searchfield, start, page_len, dict(parsed)))
+	key = normalize(txt)
+	if not key or start or len(rows) >= page_len or not frappe.get_meta(doctype).has_field("sp_search_key"):
+		return rows
+	company = parsed.pop("company", None)
+	name_field = {"Customer": "customer_name", "Supplier": "supplier_name"}[doctype]
+	party = DocType(doctype)
+	query = (
+		frappe.qb.get_query(
+			doctype,
+			fields=get_fields(doctype, ["name", name_field]),
+			filters=parsed,
+			ignore_permissions=False,
+		)
+		.where(party.docstatus < 2)  # sp-allow-number: not cancelled
+		.where(party.sp_search_key.like(f"%{key}%"))
+		.limit(page_len)
+	)
+	if company:
+		query = query.where(get_restriction_criterion(doctype, [company]))
+	found = {row[0] for row in rows}
+	extra = [row for row in query.run() if row[0] not in found]
+	return rows + extra[: page_len - len(rows)]
