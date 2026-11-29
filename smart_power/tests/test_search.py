@@ -26,6 +26,23 @@ class TestSearchKey(IntegrationTestCase):
 		self.assertIn("احمد عبد الرحمن", key)
 		self.assertIn("01007770001", key)
 
+	def test_a_supplier_is_found_whatever_alef_or_spelling_is_typed(self):
+		# BUG-44: «اعمار» did not find «إعمار» in a supplier field, nor did an other spelling
+		from smart_power.sp_core.search_key import supplier_query
+
+		name = "إعمار اختبار " + frappe.generate_hash(length=4)
+		frappe.get_doc(
+			{"doctype": "Supplier", "supplier_name": name, "sp_aliases": "Emaar Test, ايمار"}
+		).insert(ignore_permissions=True)
+
+		def found(txt):
+			return [r[0] for r in supplier_query("Supplier", txt, "name", 0, 20, {})]
+
+		self.assertIn(name, found("اعمار اختبار"))
+		self.assertIn(name, found("إعمار اختبار"))
+		self.assertIn(name, found("emaar test"))
+		self.assertIn(name, found("ايمار"))
+
 	def test_an_item_with_a_long_name_saves_with_its_whole_key(self):
 		# BUG-43: code + a 140-letter name + the Arabic name + the model went over the field's 140
 		from smart_power.tests.test_prices import make_item
