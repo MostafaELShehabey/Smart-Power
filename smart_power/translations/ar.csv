@@ -1997,6 +1997,7 @@ The quote request this lead became.,طلب عرض السعر الذي تحول �
 the quote total,إجمالي العرض
 The receipt or photo to look at (shown as a thumbnail in the inbox).,الإيصال أو الصورة المطلوب مراجعتها (تظهر مصغرة في صندوق المهام).
 "The record's names, codes and mobiles in one searchable spelling (SP-41).",أسماء السجل وأكواده وأرقام موبايله بتهجئة واحدة قابلة للبحث (SP-41).
+"The supplier's name and other spellings in one searchable spelling (BUG-44).",اسم المورد وطرق كتابته الأخرى بتهجئة واحدة قابلة للبحث (BUG-44).
 The requester was asked,تم سؤال صاحب الطلب
 The reservation this hand-over clears.,الحجز الذي يصفّيه هذا التسليم.
 The row has no price.,السطر لا يحتوي على سعر.
