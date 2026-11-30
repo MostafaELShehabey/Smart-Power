@@ -67,7 +67,7 @@ HAND_FIELDS = ("item_code", "item_name", "qty", "rate", "sp_cost", "sp_line_kind
 REQUEST_INPUTS = {"pump_depth": "pump_depth_m", "well_depth": "well_depth_m", "water_level": "water_level_m"}
 CANCELLED = DocStatus.cancelled()
 COST_PLAN_FIELDS = ("contribution", "contribution_cost", "net_profit", "net_margin_pct")
-PICK_LIMIT = 60  # sp-allow-number: the options one pick screen lists, best first
+PICK_LIMIT = 150  # sp-allow-number: the options one pick screen lists, best first; the page searches them
 PRICE_LIST_OF = {LOCKED_PRICE: BTC, FIXED_LIST: LIST}  # any other method is priced from the cost
 
 
@@ -490,6 +490,21 @@ def save(name: str, data: dict | str | None = None, modified: str | None = None)
 	return payload(doc, notes)
 
 
+def _by_relevance(codes: list[str], items: dict, label: str | None) -> list[str]:
+	"""The codes, those whose name shares the most words with the line's label first."""
+	from smart_power.sp_core.search_key import normalize
+
+	words = [w for w in normalize(label).split() if len(w) > 1]
+	if not words:
+		return codes
+
+	def score(code: str) -> int:
+		name = normalize(f"{items[code].get('item_name') or ''} {code}")
+		return sum(1 for w in words if w in name)
+
+	return sorted(codes, key=lambda code: -score(code))
+
+
 @frappe.whitelist(methods=["POST"])
 def pick_options(name: str, line_key: str, data: dict | str | None = None) -> dict:
 	"""The items a line can take, best first, with their stock on hand and price date (SP-168).
@@ -524,16 +539,20 @@ def pick_options(name: str, line_key: str, data: dict | str | None = None) -> di
 		if sized
 		else []
 	)
-	codes = [*best, *(code for code in items if code not in best)][:PICK_LIMIT]
+	rest = [code for code in items if code not in best]
+	if not sized:
+		# nothing sizes this line: the items named like it lead (BUG-51)
+		rest = _by_relevance(rest, items, row.description or line.get("item_name"))
+	codes = [*best, *rest][:PICK_LIMIT]
 	stock = on_hand(codes, doc.company)
 	price_list = PRICE_LIST_OF.get(row.pricing_method, COST)
 	duty = duty_of(loads(doc.sp_design_inputs)) if row.selection_rule == PUMP_CURVE else None
 	options = []
 	for code in codes:
 		price = latest_price(code, price_list, on_date=doc.transaction_date)
-		fits = code in best if sized else True
+		fits = code in best if sized else None  # None: nothing to size by, so no verdict
 		if duty:
-			fits = fits and covers(curve_of(code), *duty)
+			fits = bool(fits) and covers(curve_of(code), *duty)
 		options.append(
 			{
 				"item_code": code,

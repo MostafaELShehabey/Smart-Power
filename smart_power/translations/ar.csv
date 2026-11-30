@@ -117,6 +117,7 @@ An Installment Every (months),قسط كل (شهور)
 Annex: payment schedule,ملحق: جدول السداد
 Annual Cost of Money,تكلفة الفلوس السنوية
 Another item,صنف آخر
+An item that is not in the list,صنف غير موجود في القائمة
 Applies To,يُطبق على
 Apply,تطبيق
 Approve,موافقة
@@ -296,6 +297,7 @@ Choose a station or a warehouse.,اختر محطة أو مخزنًا.
 Choose an inverter of {0} kW or more.,اختر إنفرتر بقدرة {0} كيلووات أو أكثر.
 Choose an item or a category.,اختر صنفاً أو فئة.
 Choose another item,اختيار صنف آخر
+Search this list,ابحث في القائمة
 Choose Arabic or English.,اختر العربية أو الإنجليزية.
 Choose item,اختيار الصنف
 Choose per event,اختر لكل حدث
