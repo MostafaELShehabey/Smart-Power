@@ -52,7 +52,7 @@ function sp_cb_lines(frm, m, pending) {
 		const sign = r.direction === "Money Out" ? -1 : 1;
 		rows.push([__("Simple record"), esc(r.record_type_name || "") + (r.note ? ` · ${esc(r.note)}` : ""), sign * r.amount, r.name, "SP Simple Record"]);
 	}
-	for (const r of m.expenses || []) rows.push([__("Expense"), esc(r.expense_type_name || r.expense_type || "") + (r.note ? ` · ${esc(r.note)}` : ""), -r.amount, r.name, "SP Expense"]);
+	for (const r of m.expenses || []) rows.push([__("Expense"), esc(r.expense_type_name || r.expense_type || "") + (r.note ? ` · ${esc(r.note)}` : ""), -r.amount, r.name, r.doctype || "SP Expense"]);
 	const waiting = (r) => (r.status === "Pending" ? ` <span class="indicator-pill orange">${__("Waiting for the admin")}</span>` : "");
 	for (const r of m.deposits || [])
 		rows.push([__("Bank deposit"), esc(r.to_account || "") + waiting(r), -r.amount, r.name, "SP Transfer"]);
