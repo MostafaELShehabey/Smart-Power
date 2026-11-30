@@ -359,9 +359,9 @@ def expense_account(line, company: str) -> str:
 		meta = json.loads(meta) if isinstance(meta, str) and meta else (meta or {})
 		name = meta.get("account")
 	if name:
-		account = frappe.db.get_value(
-			"Account", {"company": company, "account_name": name, "is_group": 0}
-		) or frappe.db.get_value("Account", {"company": company, "name": name, "is_group": 0})
+		from smart_power.sp_finance.accounts import named_account
+
+		account = named_account(company, name)
 		if account:
 			return account
 	row = account_map(EXPENSE_EVENT)

@@ -56,11 +56,9 @@ def _meta(expense_type: str) -> dict:
 
 
 def _account(company: str, name: str | None) -> str | None:
-	if not name:
-		return None
-	return frappe.db.get_value(
-		"Account", {"company": company, "account_name": name, "is_group": 0}
-	) or frappe.db.get_value("Account", {"company": company, "name": name, "is_group": 0})
+	from smart_power.sp_finance.accounts import named_account
+
+	return named_account(company, name)
 
 
 def expense_account(doc) -> str:

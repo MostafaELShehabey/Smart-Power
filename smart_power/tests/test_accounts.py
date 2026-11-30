@@ -134,3 +134,25 @@ class TestAccounts(IntegrationTestCase):
 			self.assertEqual(_group(COMPANY, "Customer"), group.name)
 		finally:
 			frappe.db.set_default("lang", before)
+
+	def test_a_standard_account_named_in_arabic_is_found(self):
+		# BUG-47: an expense type's «Travel Expenses» is «نفقات السفر» on an Arabic chart
+		from smart_power.sp_finance.accounts import named_account
+
+		title = frappe._("Supplier", lang="ar")
+		self.assertNotEqual(title, "Supplier")
+		account = frappe.get_doc(
+			{
+				"doctype": "Account",
+				"account_name": title,
+				"company": COMPANY,
+				"parent_account": _group(COMPANY, "Indirect Expenses"),
+			}
+		).insert(ignore_permissions=True)
+		self.assertIsNone(named_account(COMPANY, "Supplier"))
+		before = frappe.db.get_default("lang")
+		frappe.db.set_default("lang", "ar")
+		try:
+			self.assertEqual(named_account(COMPANY, "Supplier"), account.name)
+		finally:
+			frappe.db.set_default("lang", before)
