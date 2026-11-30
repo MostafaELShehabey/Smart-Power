@@ -49,6 +49,22 @@ def _group(company: str, name: str) -> str | None:
 	return None
 
 
+def named_account(company: str, name: str | None) -> str | None:
+	"""The company's posting account of that name: ours, or one of ERPNext's standard chart, which
+	a company made from the Arabic desk holds under its Arabic name («نفقات السفر» for «Travel
+	Expenses», BUG-47)."""
+	if not name:
+		return None
+	lang = frappe.db.get_default("lang") or frappe.local.lang
+	for title in dict.fromkeys((name, _(name, lang=lang))):
+		found = frappe.db.get_value(
+			"Account", {"company": company, "account_name": title, "is_group": 0}
+		) or frappe.db.get_value("Account", {"company": company, "name": title, "is_group": 0})
+		if found:
+			return found
+	return None
+
+
 def _account(company: str, account_name: str, parent: str, **values) -> str:
 	existing = frappe.db.get_value("Account", {"company": company, "account_name": account_name})
 	if existing:

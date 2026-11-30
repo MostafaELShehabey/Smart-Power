@@ -40,10 +40,9 @@ def type_direction(record_type: str) -> str | None:
 def type_account(record_type: str, company: str) -> str:
 	"""The account the type posts against (its meta, by account name or full name)."""
 	name = _meta(record_type).get("account")
-	account = name and (
-		frappe.db.get_value("Account", {"company": company, "account_name": name, "is_group": 0})
-		or frappe.db.get_value("Account", {"company": company, "name": name, "is_group": 0})
-	)
+	from smart_power.sp_finance.accounts import named_account
+
+	account = named_account(company, name)
 	if not account:
 		frappe.throw(
 			_("Set the account of the type {0} in Lists (its meta: account).").format(
