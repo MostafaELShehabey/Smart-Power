@@ -24,6 +24,8 @@ CASE = "SP Case"
 LUMP_SUM = "مقطوعية"
 CANCELLED = DocStatus.cancelled()
 
+PUMP_PREFIX = "PMP"
+
 
 def _arabic_names(item_codes) -> dict:
 	codes = list({c for c in item_codes if c})
@@ -121,22 +123,36 @@ def _options(doc) -> list[dict]:
 	return options
 
 
+def _pump_groups() -> list[str]:
+	"""The item groups coded as pumps (SP-165's PMP prefix): the surface and the submersible ones."""
+	if not frappe.db.has_column("Item Group", "sp_code_prefix"):
+		return []
+	return frappe.get_all("Item Group", {"sp_code_prefix": PUMP_PREFIX}, pluck="name")
+
+
 def _pumps(doc, names) -> list[dict]:
-	"""Pump data for the technical annex: the stored specs of the pumps and motors on the quote."""
+	"""Pump data for the technical annex: the pumps on the quote, never a motor or a combiner
+	panel, which carry a horsepower too. Head and flow are the pump's stored duty, else the duty
+	the quote was designed for (BUG-52)."""
+	from smart_power.sp_quotes.engine import duty_of
+	from smart_power.sp_quotes.quote_calc import loads
+
 	codes = [r.item_code for r in doc.get("items") or [] if r.get("item_code")]
-	if not codes:
+	groups = _pump_groups()
+	if not codes or not groups:
 		return []
 	specs = frappe.get_all(
 		"Item",
-		filters={"name": ("in", codes), "sp_hp": (">", 0)},
+		filters={"name": ("in", codes), "item_group": ("in", groups)},
 		fields=["name", "sp_hp", "sp_head_m", "sp_flow_m3h"],
 	)
+	head, flow = duty_of(loads(doc.get("sp_design_inputs"))) or (None, None)
 	return [
 		{
 			"description": names.get(s.name) or s.name,
 			"hp": s.sp_hp,
-			"head_m": s.sp_head_m,
-			"flow_m3h": s.sp_flow_m3h,
+			"head_m": flt(s.sp_head_m) or head,
+			"flow_m3h": flt(s.sp_flow_m3h) or flow,
 		}
 		for s in specs
 	]
