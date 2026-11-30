@@ -1090,6 +1090,10 @@ No numbers for your work yet.,لا توجد أرقام لعملك بعد.
 No open custody.,لا توجد عهدة مفتوحة.
 No open requests here.,لا توجد طلبات مفتوحة هنا.
 No payment plans are active.,لا توجد خطط سداد مفعلة.
+"No payment terms yet: the admin adds them in Payment Terms Template. A quote is not sent without them.","لا توجد شروط دفع بعد: يضيفها المدير في «نموذج شروط الدفع». لا يُرسل عرض بدونها."
+A quote is not sent without its payment terms.,لا يُرسل العرض بدون شروط الدفع.
+Choose the payment terms,اختر شروط الدفع
+Choose the payment terms in the Quote Builder (Payment Plans step) before sending.,اختر شروط الدفع في منشئ العروض (خطوة خطط السداد) قبل الإرسال.
 No payments yet,لا توجد مدفوعات
 No photos match. Installations tag them on the site log or the station.,لا توجد صور مطابقة. تحددها التركيبات من اليومية أو من المحطة.
 No photos yet: attach them in the sidebar.,لا توجد صور بعد: أرفقها من الشريط الجانبي.
@@ -3169,6 +3173,7 @@ Open Tasks,المهام المفتوحة
 Paid To,مدفوع إلى
 Paid to Third Parties from the Customer's Money,مدفوع لطرف ثالث من مال العميل
 Payment Terms,شروط الدفع
+Payment terms,شروط الدفع
 Purchase Orders,أوامر الشراء
 Purchases,المشتريات
 Quantities from the accepted quote {0},الكميات من العرض المقبول {0}

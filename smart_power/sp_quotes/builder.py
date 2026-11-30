@@ -61,7 +61,8 @@ from smart_power.sp_stock.prices import BTC, COST, LIST, latest_price
 from smart_power.sp_stock.pump_curve import covers, curve_of
 
 QUOTATION, CASE, TEMPLATE = "Quotation", "SP Case", "SP Calc Template"
-HEADER_FIELDS = ("valid_till", "sp_scope", "sp_payment_plan", "sp_execution_period")
+TERMS_FIELD, TERMS = "payment_terms_template", "Payment Terms Template"
+HEADER_FIELDS = ("valid_till", "sp_scope", "sp_payment_plan", "sp_execution_period", TERMS_FIELD)
 HAND_FIELDS = ("item_code", "item_name", "qty", "rate", "sp_cost", "sp_line_kind", "sp_merge_group")
 # the request's answers that a template input of another name asks for
 REQUEST_INPUTS = {"pump_depth": "pump_depth_m", "well_depth": "well_depth_m", "water_level": "water_level_m"}
@@ -202,6 +203,10 @@ def apply(doc, data: dict, saving: bool = False) -> list:
 	for field, value in (data.header or {}).items():
 		if field in HEADER_FIELDS:
 			doc.set(field, value or None)
+	if cint(doc.docstatus) == 0:
+		# ERPNext builds the schedule from the payment terms when the quote is saved; cleared here,
+		# it always follows the terms chosen and the total as it stands (BUG-50)
+		doc.set("payment_schedule", [])
 	if data.inputs is not None:
 		doc.sp_design_inputs = json.dumps(data.inputs, ensure_ascii=False)
 	if data.overrides is not None:
@@ -430,6 +435,7 @@ def payload(doc, notes=None) -> dict:
 			"valid_till": str(doc.valid_till) if doc.valid_till else None,
 			"sp_scope": doc.get("sp_scope"),
 			"sp_payment_plan": doc.get("sp_payment_plan"),
+			TERMS_FIELD: doc.get(TERMS_FIELD),
 			"sp_execution_period": doc.get("sp_execution_period"),
 			"currency": doc.currency,
 			"modified": str(doc.modified) if doc.modified else None,
@@ -446,6 +452,16 @@ def payload(doc, notes=None) -> dict:
 		"rules": _rules(doc) if internals else [],
 		"options": _options(doc),
 		"plans": _plans(doc, internals),
+		"payment_terms": frappe.get_all(TERMS, pluck="name", order_by="name asc"),
+		"schedule": [
+			{
+				"due_date": str(r.due_date) if r.due_date else None,
+				"description": r.get("description") or "",
+				"portion": flt(r.invoice_portion),
+				"amount": flt(r.payment_amount),
+			}
+			for r in doc.get("payment_schedule") or []
+		],
 		"terms": [str(b) for b in sp_blocks("Quotation", doc)],
 		"summary": _summary(doc) if internals else None,
 		"total": flt(doc.rounded_total or doc.grand_total),
