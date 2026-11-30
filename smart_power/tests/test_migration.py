@@ -246,16 +246,19 @@ class TestLeadsItemsDesign(MigrationCase):
 		]
 		panel += [[None, "Open Circuit Voltage", 46], [None, "Short Circuit Current", 9.5], [None, "MODULE"]]
 		panel[6] += ["NO SUCH MODEL"]
+		# a drive whose name holds the panel's model is not the panel (BUG-46)
+		drive = [[None, "ITEM", "MPPT RANGE", None, "VIN DC"], [None, "BRAND STP 159 DRIVE", 750, 300, 800]]
 		result = self.run_script(
-			design.run, book(self.path("design.xlsx"), {"PANEL": panel, "DRIVE": []}), dry_run=0
+			design.run, book(self.path("design.xlsx"), {"PANEL": panel, "DRIVE": drive}), dry_run=0
 		)
-		self.assertEqual((result["updated"], result["skipped"]), (1, 1))
+		self.assertEqual((result["updated"], result["skipped"]), (1, 2))
+		self.assertFalse(frappe.db.get_value("Item", "PNM-T159-STP159", "sp_mppt_max"))
 		item = frappe.get_doc("Item", "PNM-T159-STP159")
 		self.assertEqual(
 			(item.sp_watt, item.sp_vmp, item.sp_imp, item.sp_voc, item.sp_isc), (345, 37.9, 8.98, 46, 9.5)
 		)
 		again = self.run_script(
-			design.run, book(self.path("design2.xlsx"), {"PANEL": panel, "DRIVE": []}), dry_run=0
+			design.run, book(self.path("design2.xlsx"), {"PANEL": panel, "DRIVE": drive}), dry_run=0
 		)
 		self.assertEqual(again["unchanged"], 1)
 
