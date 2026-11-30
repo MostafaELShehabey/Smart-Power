@@ -19,6 +19,7 @@ from smart_power.sp_core.setup.seed import defaults
 
 GROUP, FLAG, PHOTO = "Item Group", "sp_serial_tracked", "SP Serial Photo"
 ISSUE, SHOWROOM_SALE = "Issue", "Showroom sale"
+SETTING = "enable_serial_and_batch_no_for_item"
 
 
 # --- which items --------------------------------------------------------------------------------
@@ -49,6 +50,7 @@ def item_validate(doc) -> None:
 		return
 	if doc.is_new() or not _moved(doc.name):
 		doc.has_serial_no = 1
+		enable_serial_numbers()
 
 
 def _groups_under(group: str) -> list[str]:
@@ -56,8 +58,19 @@ def _groups_under(group: str) -> list[str]:
 	return frappe.get_all(GROUP, {"lft": (">=", lft), "rgt": ("<=", rgt)}, pluck="name")
 
 
+def enable_serial_numbers() -> None:
+	"""ERPNext's own switch (Stock Settings): without it no serial-tracked unit can be received,
+	moved or sold. A new site has it off, and ERPNext's tests turn it on, so only a real site
+	showed it (BUG-48)."""
+	if frappe.db.get_single_value("Stock Settings", SETTING):
+		return
+	frappe.db.set_single_value("Stock Settings", SETTING, 1)
+	frappe.db.set_default(SETTING, 1)
+
+
 def apply_group(group: str) -> dict:
 	"""Make the group's items serial-tracked; those that already moved stock are skipped."""
+	enable_serial_numbers()
 	items = frappe.get_all(
 		"Item",
 		{"item_group": ("in", _groups_under(group)), "has_serial_no": 0, "is_stock_item": 1},
