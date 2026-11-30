@@ -45,6 +45,13 @@ class TestGroupFlag(IntegrationTestCase):
 		item = make_item("SP179-NEW", item_group=SUB, is_stock_item=1)
 		self.assertEqual(item.has_serial_no, 1)
 
+	def test_a_serial_tracked_item_turns_erpnexts_serial_switch_on(self):
+		# BUG-48: a real site has the switch off, so a serial-tracked receipt could not be confirmed
+		frappe.db.set_single_value("Stock Settings", sr.SETTING, 0)
+		group(MOTORS, tracked=1, is_group=1)
+		make_item("SP179-SWITCH", item_group=MOTORS, is_stock_item=1)
+		self.assertEqual(frappe.db.get_single_value("Stock Settings", sr.SETTING), 1)
+
 	def test_turning_the_flag_on_skips_items_that_already_moved_stock(self):
 		group(MOTORS, tracked=0, is_group=1)
 		moved = make_item("SP179-MOVED", item_group=MOTORS, is_stock_item=1)
