@@ -43,6 +43,22 @@ class TestSearchKey(IntegrationTestCase):
 		self.assertIn(name, found("emaar test"))
 		self.assertIn(name, found("ايمار"))
 
+	def test_purchase_forms_find_a_supplier_whatever_alef_is_typed(self):
+		# BUG-45: purchase and sales forms search parties with ERPNext's party query
+		from smart_power.sp_core.search_key import party_query
+
+		name = "إعمار طلب " + frappe.generate_hash(length=4)
+		frappe.get_doc({"doctype": "Supplier", "supplier_name": name, "sp_aliases": "ايمار طلب"}).insert(
+			ignore_permissions=True
+		)
+
+		def found(txt):
+			return [r[0] for r in party_query("Supplier", txt, "name", 0, 20, {"disabled": 0})]
+
+		self.assertIn(name, found("اعمار طلب"))
+		self.assertIn(name, found("ايمار طلب"))
+		self.assertIn(name, found(name))
+
 	def test_an_item_with_a_long_name_saves_with_its_whole_key(self):
 		# BUG-43: code + a 140-letter name + the Arabic name + the model went over the field's 140
 		from smart_power.tests.test_prices import make_item
