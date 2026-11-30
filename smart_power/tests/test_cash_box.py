@@ -29,6 +29,7 @@ load_erpnext_test_data()
 COMPANY, DAY = "_Test Company", "SP Cash Box Day"
 OPENING, SALES, STATION_PAYMENT, EXPENSE, DEPOSIT = 2000, 5500, 10000, 300, 15000
 EXPECTED = 2200  # 2,000 + 5,500 + 10,000 - 300 - 15,000
+WINCH, FIELD_FUEL = "SP104-WINCH", 120
 
 
 class CashBoxCase(IntegrationTestCase):
@@ -143,6 +144,32 @@ class TestExpectedClosing(CashBoxCase):
 			(OPENING, SALES, STATION_PAYMENT, EXPENSE, DEPOSIT),
 		)
 		self.assertEqual(flt(doc.expected_closing), EXPECTED)
+
+
+class TestFieldExpenses(CashBoxCase):
+	def test_a_winch_expense_from_the_shop_cash_counts_in_the_day(self):
+		# BUG-49: it leaves the box in the books, so the day's expected closing counts it
+		from smart_power.sp_winch import field_entry as fe
+
+		fe.seed_account_map(COMPANY)
+		if not frappe.db.exists("Vehicle", WINCH):
+			frappe.get_doc(
+				{"doctype": "Vehicle", "license_plate": WINCH, "sp_vehicle_type": "Winch", "company": COMPANY}
+			).insert()
+		name = fe.save_entry(
+			{
+				"entry_kind": "Expense",
+				"vehicle": WINCH,
+				"work_date": today(),
+				"expense_type": list_value("Field Expense", "FUEL"),
+				"amount": FIELD_FUEL,
+				"paid_from": "Shop cash",
+			}
+		)
+		rows = cb.field_expenses(self.box, today())
+		self.assertEqual([(r.name, flt(r.amount)) for r in rows], [(name, FIELD_FUEL)])
+		self.assertIn(name, [r.name for r in cb.movements(self.box, today())["expenses"]])
+		self.assertEqual(cb.field_expenses(self.post, today()), [])  # another account is not the box
 
 
 class TestOpenDayIsCurrent(CashBoxCase):

@@ -7,7 +7,8 @@ One day of the showroom box (خزنة المعرض, a transit account) at a time
     + station payments in   station payments taken at the showroom, pending and confirmed (SH5)
     + simple records in     SP Simple Records whose money came into the box (SP-43; Q-12, owner
                             2026-11-26: a simple record may use the box, and the box counts it)
-    - expenses out          SP Expense paid from the shop cash (SP-123)
+    - expenses out          SP Expense paid from the shop cash (SP-123), and the winch and Jumbo
+                            expenses (L1) paid from it (BUG-49)
     - deposits out          SP Transfer out of the box to the Post or the bank (SH3), pending and
                             confirmed
     - simple records out    SP Simple Records whose money left the box
@@ -37,6 +38,7 @@ from smart_power.sp_core.services.audit import audited
 
 DAY, PAYMENT, EXPENSE, TRANSFER = "SP Cash Box Day", "SP Customer Payment", "SP Expense", "SP Transfer"
 RECORD, RECORD_IN, RECORD_OUT = "SP Simple Record", "Money In", "Money Out"
+FIELD_ENTRY = "SP Field Entry"
 OPEN, PENDING, CONFIRMED = "Open", "Closed-pending", "Confirmed"
 CLOSED = (PENDING, CONFIRMED)
 EVENT, OVER_SHORT_ACCOUNT = "Cash Over/Short", "Cash Over and Short"
@@ -92,6 +94,29 @@ def sales_in(account: str, day) -> float:
 	return flt(amount)
 
 
+def field_expenses(account: str, day) -> list:
+	"""The winch and Jumbo expenses (L1, SP-108) paid from the shop cash that day: they leave the
+	box in the books, so the day counts them too (BUG-49)."""
+	from smart_power.sp_finance.customer_payment import showroom_box_account
+
+	company = frappe.db.get_value("Account", account, "company")
+	if account != showroom_box_account(company):
+		return []
+	rows = frappe.get_all(
+		FIELD_ENTRY,
+		{"entry_kind": "Expense", "paid_from": "Shop cash", "work_date": day, "company": company},
+		["name", "amount", "expense_type", "vehicle", "note"],
+	)
+	names = frappe.get_all(
+		"SP List Value", {"name": ("in", [r.expense_type for r in rows] or [""])}, ["name", "value_ar"]
+	)
+	type_name = {n.name: n.value_ar for n in names}
+	for r in rows:
+		r.doctype = FIELD_ENTRY
+		r.expense_type_name = " · ".join(x for x in (type_name.get(r.expense_type), r.vehicle) if x)
+	return rows
+
+
 def movements(account: str, day) -> dict:
 	"""The day's movements of the box, each with its record."""
 	payments = frappe.get_all(
@@ -109,6 +134,7 @@ def movements(account: str, day) -> dict:
 		{"paid_from_account": account, "work_date": day, "docstatus": 1},
 		["name", "amount", "expense_type", "expense_type_name", "note"],
 	)
+	expenses += field_expenses(account, day)
 	deposits = frappe.get_all(
 		TRANSFER,
 		{
