@@ -235,6 +235,30 @@
 
 			<!-- 5. payment plans -->
 			<section v-show="step === 4" class="sp-qb-card">
+				<!-- the payment terms the quote prints and the contract follows (BUG-50) -->
+				<label class="sp-qb-wide">
+					{{ __("Payment Terms") }}
+					<select v-model="header.payment_terms_template" class="form-control" :disabled="!canEdit" @change="touch">
+						<option value="">{{ __("Choose the payment terms") }}</option>
+						<option v-for="t in data.payment_terms" :key="t" :value="t">{{ t }}</option>
+					</select>
+				</label>
+				<p v-if="!data.payment_terms.length" class="sp-qb-note block">
+					{{ __("No payment terms yet: the admin adds them in Payment Terms Template. A quote is not sent without them.") }}
+				</p>
+				<p v-else-if="!header.payment_terms_template && !header.sp_payment_plan" class="sp-qb-note block">
+					{{ __("A quote is not sent without its payment terms.") }}
+				</p>
+				<table v-if="header.payment_terms_template && data.schedule.length" class="table table-sm">
+					<tbody>
+						<tr v-for="r in data.schedule" :key="r.due_date + r.description">
+							<td>{{ date(r.due_date) }}</td>
+							<td>{{ r.description }}</td>
+							<td>{{ pct(r.portion) }}</td>
+							<td>{{ money(r.amount) }}</td>
+						</tr>
+					</tbody>
+				</table>
 				<p v-if="!data.plans.length" class="text-muted">{{ __("No payment plans are active.") }}</p>
 				<label v-if="data.plans.length" class="sp-qb-plan">
 					<input v-model="header.sp_payment_plan" type="radio" value="" :disabled="!canEdit" @change="touch" />
@@ -369,7 +393,7 @@ function show(payload) {
 	for (const i of payload.inputs) if (!(i.input_key in inputs)) inputs[i.input_key] = i.value;
 	overrides.value = payload.overrides || {};
 	for (const l of payload.lines) if (l.line_key) merge[l.line_key] = l.merge || "";
-	for (const f of ["valid_till", "sp_scope", "sp_payment_plan", "sp_execution_period"]) header[f] = payload.header[f] || "";
+	for (const f of ["valid_till", "sp_scope", "sp_payment_plan", "sp_execution_period", "payment_terms_template"]) header[f] = payload.header[f] || "";
 	header.sp_scope = header.sp_scope || "Supply and install";
 }
 

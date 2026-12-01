@@ -158,6 +158,15 @@ const SP_SEND_API = "smart_power.sp_quotes.quote_send";
 
 sp.sales.send_quote = async function (quotation, docstatus, on_done) {
 	const { message: opts } = await frappe.call(`${SP_SEND_API}.send_options`, { quotation });
+	if (opts.payment_terms === false) {
+		// a draft says how it is paid before it goes out (BUG-50)
+		frappe.msgprint({
+			title: __("Payment terms"),
+			message: __("Choose the payment terms in the Quote Builder (Payment Plans step) before sending."),
+			indicator: "orange",
+		});
+		return;
+	}
 	const dialog = new frappe.ui.Dialog({
 		title: docstatus === 0 ? __("Send to Customer") : __("Send Again"),
 		fields: [

@@ -40,10 +40,29 @@ def default_print_format() -> str:
 	return get_value("default_quote_print_format") or FALLBACK_FORMAT
 
 
+def has_payment_terms(doc) -> bool:
+	"""The quote says how it is paid: its payment terms, or the installment plan the customer chose."""
+	return bool(doc.get("payment_terms_template") or doc.get("sp_payment_plan"))
+
+
+def check_payment_terms(doc) -> None:
+	"""A draft is not sent without its payment terms: it would print 100% on the quote date and
+	the contract would get no schedule (BUG-50; owner, 2026-11-30). The tests send quotes of every
+	kind, so there the check runs only where a test asks for it."""
+	if frappe.flags.in_test and not frappe.flags.sp_check_payment_terms:
+		return
+	if doc.docstatus.is_draft() and not has_payment_terms(doc):
+		frappe.throw(
+			_("Choose the payment terms in the Quote Builder (Payment Plans step) before sending."),
+			title=_("Payment terms"),
+		)
+
+
 @frappe.whitelist()
 def send_options(quotation: str) -> dict:
 	"""What the Send dialog offers: the quote's print formats, the default one, the channels."""
-	frappe.get_doc("Quotation", quotation).check_permission("read")
+	doc = frappe.get_doc("Quotation", quotation)
+	doc.check_permission("read")
 	formats = frappe.get_all(
 		"Print Format", filters={"doc_type": "Quotation", "disabled": 0}, pluck="name", order_by="name asc"
 	)
@@ -57,6 +76,8 @@ def send_options(quotation: str) -> dict:
 		"price_age": send_check(frappe.get_doc("Quotation", quotation)),
 		# a technical rule at Block stops the send, unless the admin gives a reason (SP-169)
 		"technical": technical_check(frappe.get_doc("Quotation", quotation)),
+		# a draft without payment terms is not sent (BUG-50)
+		"payment_terms": not doc.docstatus.is_draft() or has_payment_terms(doc),
 	}
 
 
@@ -110,6 +131,7 @@ def send_quote(
 	doc = frappe.get_doc("Quotation", quotation)
 	case = frappe.get_doc(CASE, doc.sp_case) if doc.get("sp_case") else frappe._dict()
 	_check_can_send(doc, case)
+	check_payment_terms(doc)
 	check_before_send(doc, price_age_hit(doc), reason)
 	check_technical(doc, reason)
 	if channel not in CHANNELS:

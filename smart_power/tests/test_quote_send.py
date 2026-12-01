@@ -44,6 +44,21 @@ class TestQuoteSend(IntegrationTestCase):
 		with patch("frappe.get_print", return_value=blank_pdf()):
 			return send_quote(name or self.quote.name, **kw)
 
+	def test_a_draft_without_payment_terms_is_not_sent(self):
+		# BUG-50: it printed 100% on the quote date and the contract got no schedule
+		from smart_power.sp_quotes.quote_send import send_options
+
+		frappe.flags.sp_check_payment_terms = True
+		self.addCleanup(frappe.flags.pop, "sp_check_payment_terms", None)
+		self.assertFalse(send_options(self.quote.name)["payment_terms"])
+		with self.assertRaises(frappe.ValidationError):
+			self.send()
+		self.assertEqual(frappe.db.get_value("Quotation", self.quote.name, "docstatus"), 0)
+		frappe.db.set_value(
+			"Quotation", self.quote.name, "sp_payment_plan", "SP50 Plan"
+		)  # the customer's plan
+		self.assertTrue(send_options(self.quote.name)["payment_terms"])
+
 	def test_first_send_freezes_the_version_and_moves_the_case(self):
 		result = self.send()
 		quote = frappe.get_doc("Quotation", self.quote.name)
