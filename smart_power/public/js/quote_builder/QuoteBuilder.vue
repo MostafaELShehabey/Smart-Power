@@ -472,12 +472,16 @@ async function changeItem(line) {
 			(o) => `<tr class="${o.current ? "table-active" : ""}">
 				<td>${esc(o.item_name || o.item_code)}<div class="small text-muted">${esc(o.item_code)}</div></td>
 				<td>${esc(o.brand || "—")}</td>
-				${pick.capacity ? `<td>${number(o.capacity)}</td>` : ""}
+				${pick.sized && pick.capacity ? `<td>${number(o.capacity)}</td>` : ""}
 				<td>${number(o.company)}</td>
 				<td>${number(o.consignment)}</td>
 				<td>${number(o.price)}</td>
 				<td>${o.price_date ? esc(frappe.datetime.str_to_user(o.price_date)) : "—"}</td>
-				<td><span class="indicator-pill ${o.fits ? "green" : "orange"}">${esc(o.fits ? __("Fits") : __("Does not fit"))}</span></td>
+				<td>${
+					o.fits === null || o.fits === undefined
+						? ""
+						: `<span class="indicator-pill ${o.fits ? "green" : "orange"}">${esc(o.fits ? __("Fits") : __("Does not fit"))}</span>`
+				}</td>
 				<td><button class="btn btn-xs btn-default" data-item="${esc(o.item_code)}">${esc(__("Choose"))}</button></td>
 			</tr>`
 		)
@@ -485,7 +489,7 @@ async function changeItem(line) {
 	const table = rows
 		? `<div class="table-responsive"><table class="table table-sm"><thead><tr>
 				<th>${esc(__("Item"))}</th><th>${esc(__("Brand"))}</th>
-				${pick.capacity ? `<th>${esc(pick.capacity.toUpperCase())}</th>` : ""}
+				${pick.sized && pick.capacity ? `<th>${esc(pick.capacity.toUpperCase())}</th>` : ""}
 				<th>${esc(__("Company Stock"))}</th><th>${esc(__("Consignment"))}</th>
 				<th>${esc(__("Price"))}</th><th>${esc(__("Price Date"))}</th><th></th><th></th>
 			</tr></thead><tbody>${rows}</tbody></table></div>`
@@ -498,7 +502,7 @@ async function changeItem(line) {
 		touch();
 	};
 	const dialog = new frappe.ui.Dialog({
-		title: __("Choose another item"),
+		title: `${__("Choose another item")}: ${line.item_name || line.line_key}`,
 		size: "extra-large",
 		fields: [
 			...(pick.brands.length
@@ -511,15 +515,19 @@ async function changeItem(line) {
 						},
 				  ]
 				: []),
-			{ fieldname: "options", fieldtype: "HTML", options: table },
+			// above the list, so nobody scrolls past every row to reach them (BUG-51)
+			{ fieldname: "search", fieldtype: "Data", label: __("Search this list") },
+			{ fieldtype: "Column Break" },
 			{
 				fieldname: "item_code",
 				fieldtype: "Link",
 				options: "Item",
-				label: __("Another item"),
+				label: __("An item that is not in the list"),
 				get_query: () =>
 					line.item_group ? { filters: { item_group: ["descendants of (inclusive)", line.item_group] } } : {},
 			},
+			{ fieldtype: "Section Break" },
+			{ fieldname: "options", fieldtype: "HTML", options: table },
 		],
 		primary_action_label: __("Apply"),
 		primary_action(v) {
@@ -533,6 +541,14 @@ async function changeItem(line) {
 		},
 	});
 	dialog.fields_dict.options.$wrapper.on("click", "[data-item]", (e) => choose(e.currentTarget.dataset.item));
+	// every typed word must be in the row, in any order: "حبل 16" finds «حبل حرير 16 مم»
+	dialog.fields_dict.search.$input.on("input", (e) => {
+		const words = e.target.value.toLowerCase().split(/\s+/).filter(Boolean);
+		dialog.fields_dict.options.$wrapper.find("tbody tr").each((_i, tr) => {
+			const text = tr.textContent.toLowerCase();
+			tr.hidden = !words.every((w) => text.includes(w));
+		});
+	});
 	dialog.show();
 }
 

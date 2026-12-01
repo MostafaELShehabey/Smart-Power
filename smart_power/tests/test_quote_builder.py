@@ -137,6 +137,17 @@ class TestQuoteBuilder(IntegrationTestCase):
 		self.assertEqual(len([o for o in pick["options"] if o["current"]]), 1)
 		self.assertFalse(frappe.db.exists("Quotation Item", {"parent": self.name, "sp_line_key": "cable"}))
 
+	def test_an_unsized_line_lists_the_items_named_like_it_first(self):
+		# BUG-51: the rope line opened on contactors and never reached the rope
+		items = {
+			"ACC-A-CONTACTOR": frappe._dict(item_name="كونتاكتور 100 أمبير"),
+			"ACC-B-ROPE-16MM": frappe._dict(item_name="حبل حرير 16 مم"),
+			"ACC-C-ROPE-12MM": frappe._dict(item_name="حبل حرير 12 مم"),
+		}
+		ranked = builder._by_relevance(list(items), items, "حبل حرير 16 مم (متر)")
+		self.assertEqual(ranked, ["ACC-B-ROPE-16MM", "ACC-C-ROPE-12MM", "ACC-A-CONTACTOR"])
+		self.assertEqual(builder._by_relevance(list(items), items, None), list(items))
+
 	def test_a_chosen_brand_prices_the_line_and_goes_back(self):
 		data = self.data_for(100)
 		brand = frappe.db.get_value(
