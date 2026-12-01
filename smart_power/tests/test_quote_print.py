@@ -17,6 +17,7 @@ from smart_power.tests.utils import load_erpnext_test_data, make_quotation
 load_erpnext_test_data()
 
 FORMAT = "SP Quotation"
+HP, HEAD, FLOW = 40, 65, 80
 COST_WORDS = ("sp_cost", "sp_total_cost", "sp_profit", "sp_margin", "sp_line_profit", "valuation", "markup")
 
 
@@ -169,3 +170,33 @@ class TestQuotePrint(IntegrationTestCase):
 		make_desk_default()
 		frappe.clear_cache(doctype="Quotation")
 		self.assertEqual(frappe.get_meta("Quotation").default_print_format, own.name)
+
+
+class TestPumpAnnex(IntegrationTestCase):
+	def test_the_annex_lists_the_pump_only_with_the_duty_the_quote_was_designed_for(self):
+		# BUG-52: the combiner panel and the motor carry a horsepower too, and head and flow printed 0
+		from smart_power.sp_quotes.quote_print import _pumps
+		from smart_power.tests.test_prices import make_item
+
+		for name, prefix in (("SP52 Pumps", "PMP"), ("SP52 Motors", "MTR")):
+			if not frappe.db.exists("Item Group", name):
+				frappe.get_doc(
+					{
+						"doctype": "Item Group",
+						"item_group_name": name,
+						"parent_item_group": "All Item Groups",
+						"sp_code_prefix": prefix,
+					}
+				).insert()
+		pump = make_item("SP52-PUMP", item_group="SP52 Pumps", sp_hp=HP).name
+		motor = make_item("SP52-MOTOR", item_group="SP52 Motors", sp_hp=HP).name
+		doc = frappe._dict(
+			items=[frappe._dict(item_code=pump), frappe._dict(item_code=motor)],
+			sp_design_inputs=json.dumps({"required_head_m": HEAD, "required_flow_m3h": FLOW}),
+		)
+		rows = _pumps(doc, {})
+		self.assertEqual(
+			[(r["description"], r["hp"], r["head_m"], r["flow_m3h"]) for r in rows], [(pump, HP, HEAD, FLOW)]
+		)
+		doc.sp_design_inputs = None
+		self.assertEqual(_pumps(doc, {})[0]["head_m"], None)  # no duty: the print shows a dash
