@@ -528,7 +528,7 @@ def _suggest(options: list[dict], need: float | None) -> list[dict]:
 	unpriced, then the cheaper. The rest follow in their order."""
 
 	def rank(o):
-		stocked = 0 if o["company"] > 0 else 1 if o["consignment"] > 0 else 2
+		stocked = 0 if o["company"] > 0 else 1 if o["consignment"] > 0 else 2  # sp-allow-number: sort rank
 		return (flt(o["capacity"]), stocked, o["price"] is None, o["price"] or 0)
 
 	fitting = sorted((o for o in options if o["fits"]), key=rank)[:SUGGESTED]

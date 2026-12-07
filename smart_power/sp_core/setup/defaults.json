@@ -103,6 +103,10 @@
 			"مواتير غاطس": {"prefix": "MTR", "specs": ["sp_hp"]},
 			"طلمبات غاطس": {"prefix": "PMP", "specs": ["sp_hp"]},
 			"لوحات تجميع": {"prefix": "CMB", "specs": ["sp_hp"]},
+			"درايفات طلمبات": {"prefix": "INV", "specs": ["sp_kw"]},
+			"إنفرترات أوف جريد": {"prefix": "INV", "specs": ["sp_kw"]},
+			"إنفرترات أون جريد": {"prefix": "INV", "specs": ["sp_kw"]},
+			"إنفرترات هايبرد": {"prefix": "INV", "specs": ["sp_kw"]},
 			"مشتملات البئر": {"prefix": "WFT", "specs": []}
 		}
 	},
