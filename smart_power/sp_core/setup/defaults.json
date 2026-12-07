@@ -610,6 +610,8 @@
 		"pipe_length_m": {"steel": 6, "plastic": 3},
 		"_head_over_depth_m": "basin: 5 friction + 10 above ground; drip or sprinkler: 5 + the network's 2 bar + 10 (version 39); pivot: 5 + its 4 bar",
 		"head_over_depth_m": {"basin": 15, "drip": 35, "pivot": 45},
+		"_head_parts_m": "the parts of the head above, as the offer prints them: friction, the drip network's 2 bar, the pivot's 4 bar, above the ground",
+		"head_parts_m": {"friction": 5, "network": 20, "pivot": 40, "above_ground": 10},
 		"_middle_share": "rule 2: the share of the pump table's flow range that still counts as its middle or left",
 		"middle_share": 0.55,
 		"_brand_by_hp": "rules 1 and 3: [from HP, to HP, brand]",

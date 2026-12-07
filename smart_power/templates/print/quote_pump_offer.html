@@ -1,0 +1,180 @@
+{#- The pump station's technical and financial offer (pump_offer.py), as Eng. Mohamed's approved
+    offers: Calibri bold, navy #1f4678 and orange #f2a23a. It never prints a cost, a profit or a
+    margin. `o` is quote_print(doc).pump_offer and `q` is quote_print(doc). -#}
+{%- macro n(v) -%}{%- if v is none -%}—{%- elif v == v|int -%}{{ "{:,.0f}".format(v) }}{%- else -%}{{ "{:,.2f}".format(v) }}{%- endif -%}{%- endmacro -%}
+<style>
+	.sp-po, .sp-po * { font-family: Calibri, "Carlito", "IBM Plex Sans Arabic", sans-serif !important; font-weight: 700; }
+	.sp-po { color: #1d2733; font-size: 10.5pt; }
+	.sp-po-meta { display: flex; justify-content: space-between; font-size: 9.5pt; color: #5b6673; }
+	.sp-po h1 { text-align: center; color: #1f4678; font-size: 17pt; margin: 2mm 0 0; }
+	.sp-po .sp-po-sub { text-align: center; color: #5b6673; font-size: 10.5pt; margin-bottom: 3mm; }
+	.sp-po table { width: 100%; border-collapse: collapse; margin: 1.5mm 0 3mm; }
+	.sp-po th, .sp-po td { border: 1px solid #cfd7e2; padding: 1.4mm 2mm; text-align: right; vertical-align: middle; }
+	.sp-po th { background: #eef3f9; color: #1f4678; }
+	.sp-po td.c, .sp-po th.c { text-align: center; }
+	.sp-po .sp-po-client th { width: 17%; }
+	.sp-po .sp-po-cards { display: flex; flex-wrap: wrap; gap: 2mm; margin: 2mm 0 3mm; }
+	.sp-po .sp-po-card { flex: 1 1 22%; border: 1px solid #cfd7e2; border-top: 3px solid #f2a23a; border-radius: 2mm; padding: 1.5mm 2.5mm; }
+	.sp-po .sp-po-card small { display: block; color: #5b6673; font-size: 8.5pt; }
+	.sp-po .sp-po-card span { color: #1f4678; font-size: 12pt; direction: ltr; unicode-bidi: plaintext; }
+	.sp-po h2 { background: #1f4678; color: #fff; font-size: 12pt; padding: 1.6mm 4mm; border-radius: 2mm; margin: 4mm 0 2mm; }
+	.sp-po h2 .tag { background: #f2a23a; color: #1d2733; border-radius: 1.5mm; padding: 0 2.5mm; margin-left: 2mm; }
+	.sp-po h3 { color: #1f4678; font-size: 11pt; border-bottom: 1.5px solid #f2a23a; padding-bottom: 0.8mm; margin: 3mm 0 1.2mm; }
+	.sp-po tr.sp-po-total td { background: #1f4678; color: #fff; }
+	.sp-po .sp-po-words { text-align: center; color: #5b6673; margin: 0 0 2mm; }
+	.sp-po .sp-po-perf td.on, .sp-po .sp-po-perf th.on { background: #fff3bf; color: #b5331e; }
+	.sp-po .sp-po-curve { border: 1px solid #cfd7e2; border-radius: 2mm; padding: 2mm; }
+	.sp-po .sp-po-break { page-break-before: always; break-before: page; }
+	.sp-po ul { margin: 0.5mm 0 2mm; padding-right: 5mm; }
+	.sp-po .sp-po-red { color: #e03131; }
+	.sp-po .sp-po-sign { display: flex; justify-content: space-between; margin-top: 8mm; text-align: center; }
+	.sp-po .sp-po-sign div { width: 45%; border-top: 1px solid #1f4678; padding-top: 1.5mm; }
+</style>
+<div class="sp-po">
+	<div class="sp-po-meta">
+		<span>التاريخ: {{ q.header.date }}</span>
+		<span>رقم العرض: <span class="sp-num">{{ q.header.quote_no }}</span></span>
+	</div>
+	<h1>عرض فني ومالي</h1>
+	<div class="sp-po-sub">{{ o.title }}</div>
+
+	<table class="sp-po-client">
+		{%- for i in range(0, o.client|length, 2) %}
+		<tr>
+			<th>{{ o.client[i][0] }}</th><td>{{ o.client[i][1] }}</td>
+			{%- if i + 1 < o.client|length %}<th>{{ o.client[i + 1][0] }}</th><td>{{ o.client[i + 1][1] }}</td>{% else %}<th></th><td></td>{% endif %}
+		</tr>
+		{%- endfor %}
+	</table>
+
+	<div class="sp-po-cards">
+		{%- for label, value in o.cards %}
+		<div class="sp-po-card"><small>{{ label }}</small><span>{{ value }}</span></div>
+		{%- endfor %}
+	</div>
+
+	{%- set section = namespace(no=1) %}
+	{%- if o.has_solar %}
+	<h2><span class="tag">أولًا</span> المحطة الشمسية</h2>
+	<table>
+		<thead><tr><th class="c" style="width:6%">م</th><th>البند</th><th class="c" style="width:12%">الوحدة</th><th class="c" style="width:12%">الكمية</th></tr></thead>
+		<tbody>
+		{%- for line in o.solar.lines %}
+			<tr><td class="c">{{ loop.index }}</td><td>{{ line.description or "" }}</td><td class="c">{{ _(line.uom) if line.uom else "" }}</td><td class="c">{{ n(line.qty) }}</td></tr>
+		{%- endfor %}
+			<tr class="sp-po-total"><td colspan="3">إجمالي المحطة الشمسية (جنيه)</td><td class="c">{{ n(o.solar.total) }}</td></tr>
+			<tr><td colspan="3">سعر الكيلووات ({{ n(o.solar.kw) }} ك.وات)</td><td class="c">{{ n(o.solar.per_kw) }}</td></tr>
+		</tbody>
+	</table>
+	{%- set section.no = 2 %}
+	{%- endif %}
+
+	<h2><span class="tag">{{ "ثانيًا" if section.no == 2 else "أولًا" }}</span> الموتور والطلمبة ومشتملات البئر</h2>
+	<table>
+		<thead><tr><th class="c" style="width:6%">م</th><th>البند</th><th class="c" style="width:10%">الوحدة</th><th class="c" style="width:9%">الكمية</th><th class="c" style="width:13%">سعر الوحدة</th><th class="c" style="width:14%">الإجمالي</th></tr></thead>
+		<tbody>
+		{%- for line in o.well.lines %}
+			<tr><td class="c">{{ loop.index }}</td><td>{{ line.description or "" }}</td><td class="c">{{ _(line.uom) if line.uom else "" }}</td><td class="c">{{ n(line.qty) }}</td><td class="c">{{ n(line.rate) }}</td><td class="c">{{ n(line.amount) }}</td></tr>
+		{%- endfor %}
+			<tr class="sp-po-total"><td colspan="5">إجمالي الموتور والطلمبة ومشتملات البئر (جنيه)</td><td class="c">{{ n(o.well.total) }}</td></tr>
+		</tbody>
+	</table>
+
+	<table>
+		{%- if o.has_solar %}<tr><td>المحطة الشمسية</td><td class="c" style="width:20%">{{ n(o.solar.total) }}</td></tr>{% endif %}
+		<tr><td>الموتور والطلمبة ومشتملات البئر</td><td class="c" style="width:20%">{{ n(o.well.total) }}</td></tr>
+		{%- for d in q.totals.discounts %}<tr><td>{{ d.label }}</td><td class="c">- {{ n(d.amount) }}</td></tr>{% endfor %}
+		<tr class="sp-po-total"><td>الإجمالي الكلي للعرض (جنيه){% if o.has_solar %} – طاقة شمسية + غاطس{% endif %}</td><td class="c">{{ n(o.total) }}</td></tr>
+	</table>
+	<p class="sp-po-words">فقط {{ o.words }} لا غير.</p>
+
+	{%- if o.alternative %}
+	<h3>عرض بديل: موتور استانلس ستيل بالكامل</h3>
+	<table>
+		<thead><tr><th>البند البديل</th><th class="c" style="width:16%">السعر</th><th class="c" style="width:16%">الفرق</th></tr></thead>
+		<tr><td>{{ o.alternative.description }}، بدلًا من الموتور الاستانلس بالكاب الزهر</td><td class="c">{{ n(o.alternative.price) }}</td><td class="c">{{ "+ " if o.alternative.difference >= 0 else "- " }}{{ n(o.alternative.difference|abs) }}</td></tr>
+		<tr class="sp-po-total"><td colspan="2">الإجمالي الكلي للعرض في حالة اختيار الموتور الاستانلس بالكامل</td><td class="c">{{ n(o.alternative.total) }}</td></tr>
+	</table>
+	<p class="sp-po-words">فقط {{ o.alternative.words }} لا غير.</p>
+	{%- endif %}
+
+	<div class="sp-po-break"></div>
+	<h2><span class="tag">{{ "ثالثًا" if section.no == 2 else "ثانيًا" }}</span> العرض الفني</h2>
+	<h3>أساس التصميم</h3>
+	<table>
+		{%- for label, value in o.basis %}
+		<tr{% if loop.index >= o.basis|length - 1 %} class="sp-po-red"{% endif %}><td>{{ label }}</td><td class="c" style="width:32%">{{ value }}</td></tr>
+		{%- endfor %}
+	</table>
+
+	<h3>مواصفات الطلمبة</h3>
+	<table>
+		{%- for i in range(0, o.pump.specs|length, 2) %}
+		<tr>
+			<th>{{ o.pump.specs[i][0] }}</th><td>{{ o.pump.specs[i][1] }}</td>
+			{%- if i + 1 < o.pump.specs|length %}<th>{{ o.pump.specs[i + 1][0] }}</th><td>{{ o.pump.specs[i + 1][1] }}</td>{% else %}<th></th><td></td>{% endif %}
+		</tr>
+		{%- endfor %}
+	</table>
+
+	{%- if o.pump.table %}
+	<h3>جدول أداء الطلمبة (من منحنى المصنع)</h3>
+	<table class="sp-po-perf">
+		<tr><th>النقطة</th>{% for p in o.pump.table %}<th class="c{{ ' on' if p.label }}">{{ p.label or "" }}</th>{% endfor %}</tr>
+		<tr><th>التصرف (م³/ساعة)</th>{% for p in o.pump.table %}<td class="c{{ ' on' if p.label }}">{{ n(p.flow) }}</td>{% endfor %}</tr>
+		<tr><th>الرفع (متر)</th>{% for p in o.pump.table %}<td class="c{{ ' on' if p.label }}">{{ n(p.head) }}</td>{% endfor %}</tr>
+	</table>
+	{%- endif %}
+
+	{%- if o.pump.svg %}
+	<h3>منحنى أداء الطلمبة – النقطتان بالأحمر: مستوى التنزيل والرفع التصميمي</h3>
+	<div class="sp-po-curve">{{ o.pump.svg }}</div>
+	{%- endif %}
+
+	{%- if o.motor %}
+	<h3>الموتور: {{ o.motor.name }}</h3>
+	<table>
+		{%- for label, value in o.motor.specs %}<tr><th style="width:30%">{{ label }}</th><td>{{ value }}</td></tr>{% endfor %}
+	</table>
+	{%- endif %}
+
+	<h2><span class="tag">{{ "رابعًا" if section.no == 2 else "ثالثًا" }}</span> الشروط العامة</h2>
+	<h3>شروط الدفع</h3>
+	{%- if q.schedule and q.schedule|length > 1 %}
+	<ul>{% for row in q.schedule %}<li>{{ n(row.portion) }}% {{ row.description or "" }} ({{ n(row.amount) }} جنيه)</li>{% endfor %}</ul>
+	{%- else %}
+	<ul><li>95% دفعة مقدمة عند التعاقد.</li><li>5% عند التوريد بالموقع.</li></ul>
+	{%- endif %}
+	<h3>مدة التنفيذ</h3>
+	<ul><li>{{ doc.sp_execution_period or "خلال أسبوعين" }} من استلام الدفعة المقدمة.</li></ul>
+	<h3>صلاحية العرض</h3>
+	<ul><li>ثلاثة أيام من تاريخه (حتى {{ q.header.valid_till }})، نظرًا لتغير أسعار الخامات.</li></ul>
+	<h3>الضمان</h3>
+	<ul>
+		{%- if o.has_solar %}
+		<li>الألواح الشمسية: 25 سنة ضمان أداء.</li>
+		<li>الإنفرتر: سنتان.</li>
+		{%- endif %}
+		<li>الموتور والطلمبة: عام كامل ضد عيوب الصناعة، ولا يشمل سوء الاستخدام.</li>
+	</ul>
+	<h3>الصيانة</h3>
+	<ul><li>صيانة مجانية لمدة عام من تاريخ التشغيل.</li></ul>
+	<h3>بنود غير شاملة العرض</h3>
+	<ul>
+		{%- if not o.has_solar %}<li>المحطة الشمسية والإنفرتر ولوحات التشغيل.</li>{% endif %}
+		<li class="sp-po-red">الأعمال المدنية والخرسانية وتجهيزات الموقع، وأي ضرائب.</li>
+		<li>أي أعمال أو خامات غير مذكورة صراحةً في جداول العرض.</li>
+	</ul>
+	<h3>التزامات العميل</h3>
+	<ul>
+		<li>توفير بيانات البئر (قطر التغليف وعمقه) قبل التوريد، للتأكد من مناسبة قطر الموتور والطلمبة.</li>
+		<li>تسليم الموقع جاهزًا، وتوفير مكان آمن لتشوين المعدات.</li>
+	</ul>
+	<p>تحتسب الأسعار بالجنيه المصري، وتطبق شروط الضمان طبقًا لتعليمات الشركات المصنعة، ولا يسري الضمان في حالة التشغيل خارج حدود المواصفات أو التعديل على المنظومة بمعرفة الغير.</p>
+
+	<div class="sp-po-sign">
+		<div>توقيع العميل بالموافقة<br>{{ q.header.customer or "" }}</div>
+		<div>عن سمارت باور للطاقة الشمسية والمقاولات<br>{{ o.signed_by }}</div>
+	</div>
+	{%- if q.stamp %}<div class="sp-stamp"><img src="{{ q.stamp }}" alt=""></div>{% endif %}
+</div>
