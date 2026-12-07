@@ -33,46 +33,53 @@ from frappe import _
 from frappe.utils import cint, flt
 from frappe.utils.nestedset import get_descendants_of
 
+from smart_power.sp_core.setup.seed import defaults
 from smart_power.sp_quotes.formulas import mround, pump_kw
 from smart_power.sp_stock.on_hand import on_hand
 from smart_power.sp_stock.prices import COST, price_lists
 from smart_power.sp_stock.pump_curve import POINT
 
 INFO, WARN = "info", "warn"
-WATTS_PER_KW = 1000
+WATTS_PER_KW = 1000  # sp-allow-number: watts in a kilowatt
+EPSILON = 0.001  # sp-allow-number: float tolerance on a drive's kW
+TINY = 1e-9  # sp-allow-number: float tolerance on the panels' ratio
 
 # inputs (template keys)
 HP, DEPTH, WATER_LEVEL, IRRIGATION = "hp", "pump_depth", "water_level_m", "irrigation"
 HEAD, FLOW, PIPE_TYPE = "required_head_m", "required_flow_m3h", "pipe_type"
 STRINGS, PER_STRING, PANEL_WATT = "strings", "panels_per_string", "panel_watt"
 
+# the rules' numbers live in defaults.json (pump_design), not here
+RULES = defaults()["pump_design"]
+
 # rule 2: depth when none is given, and the head above the depth for each way of irrigating
-DEPTH_OVER_WATER_LEVEL = 25
+DEPTH_OVER_WATER_LEVEL = RULES["depth_over_water_level_m"]
 STEEL = "حديد"
-PIPE_LENGTH = {STEEL: 6}  # sp-allow-number: anything else is plastic, 3 m a pipe
-PLASTIC_PIPE_LENGTH = 3
+PIPE_LENGTH = {STEEL: RULES["pipe_length_m"]["steel"]}  # anything else is plastic
+PLASTIC_PIPE_LENGTH = RULES["pipe_length_m"]["plastic"]
 DRIP, BASIN, PIVOT = "تنقيط أو رش", "حوض أو بركة", "بيفوت"
 HEAD_OVER_DEPTH = {
-	BASIN: 5 + 10,  # friction + 10 m above the ground
-	DRIP: 5 + 20 + 10,  # friction + the network's 2 bar + 10 m above the ground (version 39)
-	PIVOT: 5 + 40,  # friction + the pivot's 4 bar
+	BASIN: RULES["head_over_depth_m"]["basin"],
+	DRIP: RULES["head_over_depth_m"]["drip"],
+	PIVOT: RULES["head_over_depth_m"]["pivot"],
 }
 
 # rule 2: the design head sits in the middle of the pump's table or to its left
-MIDDLE = 0.55  # share of the table's flow range: up to here counts as the middle or the left
+HALF = 0.5  # sp-allow-number: the very middle of the table
+MIDDLE = RULES["middle_share"]  # share of the table's flow range: up to here counts as the middle or the left
 
 # rules 1 and 3: the brand by the pump's power
 SHAKTI, FERAT, SANCH = "SHAKTI", "FERAT", "SANCH"
-BRAND_BY_HP = ((5.5, 40, SHAKTI), (40.001, 300, FERAT))
-MOTOR_UP_FROM_HP = 50
+BRAND_BY_HP = tuple(tuple(row) for row in RULES["brand_by_hp"])
+MOTOR_UP_FROM_HP = RULES["motor_up_from_hp"]
 CAST_IRON, STAINLESS = "-CI", "-SS"
 PUMPS, MOTORS, DRIVES, PANELS = "طلمبات غاطس", "مواتير غاطس", "إنفرترات ودرايفات", "ألواح شمسية"
 SANCH_380V = "-4T"  # Sanch S3100 three-phase 380 V models (the -2T ones are 220 V)
 
 
 # rule 6: the panels' kW over the pump's kW, and the panels a string tried in order
-RATIO_MIN, RATIO_MAX = 1.4, 1.5
-PER_STRING_TRIED = (15, 16)
+RATIO_MIN, RATIO_MAX = RULES["panel_ratio"]
+PER_STRING_TRIED = tuple(RULES["panels_per_string_tried"])
 
 
 def applies(values: dict) -> bool:
@@ -176,13 +183,13 @@ def flow_at(points, head: float) -> tuple[float | None, float | None]:
 	table = sorted(
 		(flt(p.get("flow_m3h")), flt(p.get("head_m"))) for p in points if flt(p.get("flow_m3h")) > 0
 	)
-	if len(table) < 2:
+	if len(table) < 2:  # sp-allow-number: a curve needs two points
 		return None, None
 	low, high = table[0][0], table[-1][0]
 	if head > table[0][1]:
 		return None, -1.0
 	if head < table[-1][1]:
-		return None, 2.0
+		return None, 2.0  # sp-allow-number: any share past the table's end
 	for (f1, h1), (f2, h2) in pairwise(table):
 		if h2 <= head <= h1:
 			flow = f1 if h1 == h2 else f1 + (h1 - head) / (h1 - h2) * (f2 - f1)
@@ -228,7 +235,7 @@ def pick_pump(hp: float, brand: str, head: float, notes: list) -> dict | None:
 		)
 		return None
 	left = [p for p in inside if p.share <= MIDDLE]
-	best = min(left, key=lambda p: abs(p.share - 0.5)) if left else min(inside, key=lambda p: p.share)
+	best = min(left, key=lambda p: abs(p.share - HALF)) if left else min(inside, key=lambda p: p.share)
 	if not left:
 		notes.append(
 			note(
@@ -288,7 +295,7 @@ def pick_drive(kw: float) -> str | None:
 	"""Sanch S3100 380 V, the smallest at or above the pump's kW."""
 	drives = frappe.get_all(
 		"Item",
-		{"item_group": DRIVES, "disabled": 0, "brand": SANCH, "sp_kw": (">=", flt(kw) - 0.001)},
+		{"item_group": DRIVES, "disabled": 0, "brand": SANCH, "sp_kw": (">=", flt(kw) - EPSILON)},
 		["name", "sp_kw"],
 		order_by="sp_kw asc, name asc",
 	)
@@ -333,7 +340,7 @@ def strings_for(kw: float, panels: list[tuple[str, float]]) -> dict | None:
 					kw=plant,
 					ratio=plant / kw,
 				)
-				if low - 1e-9 <= plant <= high + 1e-9:
+				if low - TINY <= plant <= high + TINY:
 					option.fits = True
 					return option
 				gap = min(abs(plant - low), abs(plant - high))

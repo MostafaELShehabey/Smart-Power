@@ -7,8 +7,9 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
 
 from smart_power.sp_core.services.lists import by_code
-from smart_power.sp_quotes import indicative
+from smart_power.sp_quotes import indicative, pump_design
 from smart_power.sp_quotes.calc_templates import template_data
+from smart_power.sp_quotes.formulas import pump_kw
 from smart_power.sp_stock import prices
 from smart_power.sp_stock.item import seed_item_groups
 from smart_power.sp_stock.prices import COST
@@ -46,14 +47,17 @@ class TestIndicativePrice(PumpTemplateCase):
 	def test_form_asks_the_required_inputs(self):
 		form = indicative.indicative_form(PUMP)
 		self.assertEqual(form["template"], self.template.name)
-		self.assertEqual([i.input_key for i in form["inputs"]], ["hp", "pump_depth"])
+		# the depth is no longer required: the static water level can stand for it (pump_design)
+		self.assertEqual([i.input_key for i in form["inputs"]], ["hp"])
 
 	def test_ten_hp_pump_gives_a_sale_price_per_kw_and_no_cost(self):
 		result = indicative.indicative_price(PUMP, TEN_HP)
-		# 10 HP x 0.746 x 1.5 = 11.19 kW -> 2 strings of 15 x 625 W = 18.75 kW
-		self.assertEqual(result["plant_kw"], 18.75)
+		# 10 HP = 7.5 kW: the strings come from the rules (pump_design), 15 or 16 panels a string
+		# within 1.4 to 1.5 times the pump's kW, else the nearest (1 x 16 x 625 W = 10 kW)
+		option = pump_design.strings_for(pump_kw(10), pump_design.stock_panels(625))
+		self.assertEqual(result["plant_kw"], option.kw)
 		self.assertGreater(result["total_sell"], 0)
-		self.assertAlmostEqual(result["price_per_kw"], result["total_sell"] / 18.75, places=2)
+		self.assertAlmostEqual(result["price_per_kw"], result["total_sell"] / option.kw, places=2)
 		self.assertNotIn("cost", json.dumps(result, default=str).lower())
 		self.assertEqual(result["stale"], [])
 		# lines the catalogue cannot price yet are named, so the price is known to be partial
