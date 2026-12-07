@@ -41,7 +41,26 @@ def nearest_divisible(value, divisor):
 	return math.ceil(value / divisor) * divisor if divisor else value
 
 
+# a pump's kW as the price list gives it (rule 3: «40 HP = 30 kW», defaults.json pump_design);
+# others use 0.746 kW a HP
+KW_PER_HP = 0.746  # sp-allow-number: the definition of a horsepower
+
+
+def _kw_by_hp() -> dict:
+	from smart_power.sp_core.setup.seed import defaults
+
+	return {float(hp): float(kw) for hp, kw in defaults()["pump_design"]["kw_by_hp"]}
+
+
+def pump_kw(hp) -> float:
+	"""A pump's kW as the price list rates it (30 HP = 22 kW, 40 HP = 30 kW), so the drive and the
+	panels are sized on its rated kW; a power off the table uses 0.746 kW a HP."""
+	hp = float(hp or 0)
+	return float(_kw_by_hp().get(hp) or hp * KW_PER_HP)
+
+
 HELPERS = {
+	"pump_kw": pump_kw,
 	"ceil": math.ceil,
 	"floor": math.floor,
 	"mround": mround,

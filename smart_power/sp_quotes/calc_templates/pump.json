@@ -15,29 +15,44 @@
    "reqd": 1
   },
   {
+   "input_key": "water_level_m",
+   "label": "وش المية - المنسوب الساكن (متر)",
+   "input_type": "Float",
+   "help": "لو عمق الغاطس فاضي: العمق = وش المية + 25 م"
+  },
+  {
    "input_key": "pump_depth",
    "label": "عمق الغاطس (متر)",
    "input_type": "Float",
-   "reqd": 1
+   "reqd": 0,
+   "help": "فاضي = وش المية + 25 م. العمق بيتقرّب لأقرب مضاعف لطول الماسورة (3 م بلاستيك، 6 م حديد)"
+  },
+  {
+   "input_key": "irrigation",
+   "label": "طريقة الري",
+   "input_type": "Select",
+   "options": "تنقيط أو رش\nحوض أو بركة\nبيفوت",
+   "default_value": "تنقيط أو رش",
+   "help": "بتحدد الرفع التصميمي: تنقيط أو رش + 35 م، حوض أو بركة + 15 م، بيفوت + 45 م"
   },
   {
    "input_key": "required_head_m",
    "label": "الرفع المطلوب (متر)",
    "input_type": "Float",
-   "help": "الرفع الكلي الذي يجب أن توفره الطلمبة عند التصرف المطلوب"
+   "help": "فاضي = يتحسب: العمق + 35 م (تنقيط أو رش)، أو + 15 م (حوض أو بركة)، أو + 45 م (بيفوت)"
   },
   {
    "input_key": "required_flow_m3h",
    "label": "التصرف المطلوب (م³/ساعة)",
    "input_type": "Float",
-   "help": "كمية المياه المطلوبة في الساعة"
+   "help": "فاضي = يتقري من جدول الطلمبة المختارة عند الرفع التصميمي"
   },
   {
    "input_key": "strings",
    "label": "عدد الاسترنجات",
    "input_type": "Int",
    "default_value": "0",
-   "help": "صفر: يُحسب من نسبة المحطة إلى الطلمبة"
+   "help": "صفر = يتحسب: 15 لوح في الاسترنج بكل لوح في المخزن، وبعدين 16، علشان الألواح تبقى من 1.4 لـ 1.5 من قدرة الطلمبة"
   },
   {
    "input_key": "panels_per_string",
@@ -50,14 +65,14 @@
    "label": "قدرة اللوح (وات)",
    "input_type": "Float",
    "default_value": "625",
-   "help": "يُختار أصغر لوح بهذه القدرة أو أكبر، من الماركة صاحبة الأولوية"
+   "help": "اللوح الافتراضي. لما عدد الاسترنجات صفر بيتجرب كل لوح في المخزن، الافتراضي الأول"
   },
   {
    "input_key": "plant_ratio",
    "label": "نسبة المحطة إلى الطلمبة",
    "input_type": "Float",
    "default_value": "1.5",
-   "help": "كيلو وات من الألواح لكل كيلو وات من قدرة الطلمبة (الحصان = 0.746 كيلو وات)، عندما يكون عدد الاسترنجات صفرًا"
+   "help": "كيلو وات من الألواح لكل كيلو وات من قدرة الطلمبة (بقدرة الطلمبة في لستة الأسعار: 30 حصان = 22 ك.و، 40 حصان = 30 ك.و)، عندما يكون عدد الاسترنجات صفرًا"
   },
   {
    "input_key": "pipe_type",
@@ -125,7 +140,7 @@
    "selection_rule": "Stock first",
    "capacity_field": "watt",
    "need_formula": "panel_watt",
-   "qty_formula": "panels_per_string * (strings or ceil(hp * 0.746 * plant_ratio * 1000 / ((item.watt or panel_watt) * panels_per_string))) * (item.watt or panel_watt)",
+   "qty_formula": "panels_per_string * (strings or ceil(pump_kw(hp) * plant_ratio * 1000 / ((item.watt or panel_watt) * panels_per_string))) * (item.watt or panel_watt)",
    "cost_source": "P1 price",
    "pricing_method": "Cost x Markup",
    "default_markup": 9,
@@ -138,7 +153,7 @@
    "item_group": "درايفات طلمبات",
    "selection_rule": "Brand priority",
    "capacity_field": "kw",
-   "need_formula": "hp * 0.746",
+   "need_formula": "pump_kw(hp)",
    "qty_formula": "1",
    "cost_source": "P1 price",
    "pricing_method": "Fixed list price"

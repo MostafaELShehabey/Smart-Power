@@ -104,4 +104,5 @@ smart_power.patches.sp148_mobile_rate_limit
 smart_power.patches.sp185_brand_letterhead
 smart_power.patches.bug44_supplier_search_keys
 smart_power.patches.bug48_serial_setting
+smart_power.patches.pump_design_inputs
 smart_power.patches.inverter_groups
