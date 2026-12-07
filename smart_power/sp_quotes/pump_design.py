@@ -350,14 +350,22 @@ def well_fittings(values: dict, hp: float, notes: list) -> dict:
 				else rf"PIP-(?!GEN-|MISR)[A-Z]+-{n}IN-\d+BAR"
 			]
 		pick("column_pipes", PIPES, pipes, _("{0} inch pipe").format(n))
-		heavy_first = [rf"WFT-GEN-START-{n}X{n}-26BAR-IRON-HV"] if heavy else [rf"WFT-GEN-START-{n}X{n}-IRON"]
+		heavy_first = (
+			[rf"WFT-GEN-START-{n}X{n}-26BAR-IRON-HV", rf"WFT-GEN-START-{n}X{n}-IRON-HV"]
+			if heavy
+			else [rf"WFT-GEN-START-{n}X{n}-IRON"]
+		)
 		pick(
 			"well_start",
 			FITTINGS,
 			[*heavy_first, rf"WFT-GEN-START-{n}X{n}(-26BAR)?-IRON(-HV)?"],
 			_("{0}/{0} start").format(n),
 		)
-		heavy_first = [rf"WFT-GEN-END-{n}-26BAR-IRON-HV"] if heavy else [rf"WFT-GEN-END-{n}-IRON"]
+		heavy_first = (
+			[rf"WFT-GEN-END-{n}-26BAR-IRON-HV", rf"WFT-GEN-END-{n}-IRON-HV"]
+			if heavy
+			else [rf"WFT-GEN-END-{n}-IRON"]
+		)
 		pick(
 			"well_end",
 			FITTINGS,
