@@ -11,8 +11,10 @@ import os
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from smart_power.sp_quotes import pump_design
 from smart_power.sp_quotes.calc_templates import seed_calc_templates, template_data
 from smart_power.sp_quotes.engine import calculate
+from smart_power.sp_quotes.formulas import pump_kw
 from smart_power.sp_stock import prices
 from smart_power.sp_stock.item import seed_item_groups
 from smart_power.sp_stock.prices import BTC, COST, LIST
@@ -124,20 +126,26 @@ class TestPumpTemplate(IntegrationTestCase):
 		self.assertIn("inverter", {r["line_key"] for r in result.rule_results})
 
 	def test_strings_from_the_plant_ratio(self):
-		# no strings given: 40 HP = 30 kW x 1.5 = 45 kW of 625 W panels, 15 a string -> 5 strings
+		# no strings given: the rules size them (pump_design): 40 HP = 30 kW, panels 1.4 to 1.5
+		# times that, 15 a string then 16, else the nearest; here 5 x 15 x 625 W = 46.875 kW
 		case = self.data["cases"]["40hp"]
 		prefer(case, self.groups)
 		inputs = {k: v for k, v in case["inputs"].items() if k != "strings"}
+		option = pump_design.strings_for(pump_kw(40), pump_design.stock_panels(625))
 		lines = {line.line_key: line for line in calculate(self.template.name, inputs).lines}
-		self.assertEqual((lines["panels"].qty, lines["mc4"].qty, lines["dc_cable"].qty), (46875, 5, 250))
+		self.assertEqual(
+			(lines["panels"].qty, lines["mc4"].qty, lines["dc_cable"].qty),
+			(option.strings * option.per_string * option.watt, option.strings, option.strings * 50),
+		)
 
 	def test_steel_pipes_and_a_split_cable(self):
 		case = self.data["cases"]["100hp"]
 		prefer(case, self.groups)
 		inputs = {**case["inputs"], "pipe_type": "حديد", "cable_lower_m": 40}
 		lines = {line.line_key: line for line in calculate(self.template.name, inputs).lines}
-		self.assertEqual(lines["column_pipes"].qty, 22)  # 129 m / 6 m pipes, rounded up
-		self.assertEqual((lines["cable"].qty, lines["cable_lower"].qty), (114, 40))  # 129 + 25 - 40
+		# 129 m rounds to 132 m, a whole number of 6 m pipes (the rules; a half rounds up)
+		self.assertEqual(lines["column_pipes"].qty, 22)
+		self.assertEqual((lines["cable"].qty, lines["cable_lower"].qty), (117, 40))  # 132 + 25 - 40
 
 	def test_shipped_template_is_seeded_and_published(self):
 		seed_calc_templates()
