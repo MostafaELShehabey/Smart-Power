@@ -493,8 +493,14 @@ async function changeItem(line) {
 	const number = (v) => (v === null || v === undefined ? "—" : format_number(v, null, 2)); // sp-allow-number: two decimals
 	const rows = pick.options
 		.map(
-			(o) => `<tr class="${o.current ? "table-active" : ""}">
-				<td>${esc(o.item_name || o.item_code)}<div class="small text-muted">${esc(o.item_code)}</div></td>
+			(o) => `<tr class="${o.current ? "table-active" : o.suggested ? "table-success" : ""}">
+				<td>${
+					o.suggested
+						? `<span class="indicator-pill blue">${esc(__("Best match {0}", [o.suggested]))}</span> `
+						: ""
+				}${esc(o.item_name || o.item_code)}<div class="small text-muted">${esc(o.item_code)}${
+					o.why ? ` · ${esc(o.why)}` : ""
+				}</div></td>
 				<td>${esc(o.brand || "—")}</td>
 				${pick.sized && pick.capacity ? `<td>${number(o.capacity)}</td>` : ""}
 				<td>${number(o.company)}</td>

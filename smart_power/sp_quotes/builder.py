@@ -68,6 +68,7 @@ HAND_FIELDS = ("item_code", "item_name", "qty", "rate", "sp_cost", "sp_line_kind
 REQUEST_INPUTS = {"pump_depth": "pump_depth_m", "well_depth": "well_depth_m", "water_level": "water_level_m"}
 CANCELLED = DocStatus.cancelled()
 COST_PLAN_FIELDS = ("contribution", "contribution_cost", "net_profit", "net_margin_pct")
+SUGGESTED = 5  # sp-allow-number: the best fits the pick screen puts first, numbered
 PICK_LIMIT = 150  # sp-allow-number: the options one pick screen lists, best first; the page searches them
 PRICE_LIST_OF = {LOCKED_PRICE: BTC, FIXED_LIST: LIST}  # any other method is priced from the cost
 
@@ -521,6 +522,31 @@ def _by_relevance(codes: list[str], items: dict, label: str | None) -> list[str]
 	return sorted(codes, key=lambda code: -score(code))
 
 
+def _suggest(options: list[dict], need: float | None) -> list[dict]:
+	"""The SUGGESTED options that fit the station best lead the list, numbered, each with why: the
+	size nearest the need first, then in stock (the company's, then consignment), priced before
+	unpriced, then the cheaper. The rest follow in their order."""
+
+	def rank(o):
+		stocked = 0 if o["company"] > 0 else 1 if o["consignment"] > 0 else 2
+		return (flt(o["capacity"]), stocked, o["price"] is None, o["price"] or 0)
+
+	fitting = sorted((o for o in options if o["fits"]), key=rank)[:SUGGESTED]
+	for number, o in enumerate(fitting, start=1):
+		why = []
+		if o["company"] > 0:
+			why.append(_("in our stock"))
+		elif o["consignment"] > 0:
+			why.append(_("in consignment stock"))
+		if need and o["capacity"]:
+			why.append(
+				_("{0} over the need of {1}").format(f"{(o['capacity'] / need - 1) * 100:.0f}%", f"{need:g}")
+			)
+		why.append(_("no price yet") if o["price"] is None else _("priced"))
+		o.update(suggested=number, why=", ".join(why))
+	return [*fitting, *(o for o in options if not o.get("suggested"))]
+
+
 @frappe.whitelist(methods=["POST"])
 def pick_options(name: str, line_key: str, data: dict | str | None = None) -> dict:
 	"""The items a line can take, best first, with their stock on hand and price date (SP-168).
@@ -583,6 +609,8 @@ def pick_options(name: str, line_key: str, data: dict | str | None = None) -> di
 				"current": code == line.item_code,
 			}
 		)
+	if sized:
+		options = _suggest(options, need)
 	return {
 		**empty,
 		"options": options,
