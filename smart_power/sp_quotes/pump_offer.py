@@ -23,6 +23,7 @@ Nothing here reads a cost, a profit or a margin.
 import re
 
 import frappe
+from frappe.model.document import Document
 from frappe.utils import flt
 from markupsafe import Markup
 
@@ -33,12 +34,15 @@ from smart_power.sp_stock.pump_curve import curve_of
 
 PUMP, MOTOR, PANELS, INVERTER, PIPES = "pump", "motor", "panels", "inverter", "column_pipes"
 MOTORS = "مواتير غاطس"
-WATTS_PER_KW = 1000
-FRICTION_M, ABOVE_GROUND_M, NETWORK_M, PIVOT_M = 5, 10, 20, 40
+WATTS_PER_KW = 1000  # sp-allow-number: watts in a kilowatt
+# the parts of the design head as the offer prints them (defaults.json pump_design)
+_PARTS = pd.RULES["head_parts_m"]
+FRICTION_M, ABOVE_GROUND_M = _PARTS["friction"], _PARTS["above_ground"]
+NETWORK_M, PIVOT_M = _PARTS["network"], _PARTS["pivot"]
 PRESENTED_BY = "سمارت باور للطاقة الشمسية والمقاولات"
 SIGNED_BY = "م/ محمد سليمان"
 PANEL_UOM = "لوح"
-RPM = 2900  # two-pole motors at 50 Hz, as in the offers
+RPM = 2900  # sp-allow-number: two-pole motors at 50 Hz, as in the offers
 
 
 def pump_offer(doc, rows, names: dict) -> dict | None:
@@ -92,7 +96,7 @@ def pump_offer(doc, rows, names: dict) -> dict | None:
 		solar=frappe._dict(
 			lines=solar_lines,
 			total=solar_total,
-			kw=flt(plant_kw, 3),
+			kw=flt(plant_kw, 3),  # sp-allow-number: three decimals
 			per_kw=excel_round(solar_total / plant_kw, -1) if plant_kw else 0,
 		),
 		well=frappe._dict(lines=well_lines, total=well_total),
@@ -125,7 +129,8 @@ def _item(code: str | None) -> frappe._dict:
 def _title(values: dict, plant_kw: float, solar_lines: list) -> str:
 	hp = f"{flt(values.get(pd.HP)):g}"
 	if solar_lines and plant_kw:
-		return f"توريد وتركيب محطة طاقة شمسية قدرة {flt(plant_kw, 3):g} ك.وات لتشغيل موتور وطلمبة غاطسة قدرة {hp} حصان ومشتملات البئر"
+		kw = flt(plant_kw, 3)  # sp-allow-number: three decimals
+		return f"توريد وتركيب محطة طاقة شمسية قدرة {kw:g} ك.وات لتشغيل موتور وطلمبة غاطسة قدرة {hp} حصان ومشتملات البئر"
 	return f"توريد وتركيب موتور وطلمبة غاطسة قدرة {hp} حصان ومشتملات البئر"
 
 
@@ -167,7 +172,8 @@ def _as_panels(row, watt: float):
 	count = round(flt(row.get("qty")) / watt) if watt else 0
 	if not count:
 		return row
-	line = frappe._dict(row.as_dict() if hasattr(row, "as_dict") else row)
+	# a frappe._dict answers None for any attribute, so hasattr(row, "as_dict") is no test
+	line = frappe._dict(row.as_dict() if isinstance(row, Document) else row)
 	line.update(qty=count, uom=PANEL_UOM, rate=flt(line.get("amount")) / count)
 	return line
 
@@ -188,7 +194,7 @@ def _cards(values, by_key, pump_item, motor_item, head, flow, plant_kw, watt) ->
 	if panels and plant_kw:
 		count = round(flt(panels.get("qty")) / watt) if watt else 0
 		cards += [
-			("قدرة المحطة", f"{flt(plant_kw, 3):g} kWp"),
+			("قدرة المحطة", f"{flt(plant_kw, 3):g} kWp"),  # sp-allow-number: three decimals
 			("الألواح", f"{count} x {watt:g} W" if count else "—"),
 		]
 	inverter = by_key.get(INVERTER)
@@ -254,7 +260,7 @@ def _pump_data(item, name, curve, head, flow, depth, depth_flow) -> dict:
 			"قدرة الطلمبة",
 			f"{flt(item.get('sp_kw')) or pd.pump_kw(item.get('sp_hp')):g} kW ({flt(item.get('sp_hp')):g} HP)",
 		),
-		("عدد المراحل", model.group(2) if model else "—"),
+		("عدد المراحل", model.group(2) if model else "—"),  # sp-allow-number: regex group
 		("الرفع عند زيرو تصرف", f"{shutoff:g} m" if shutoff else "—"),
 		("الرفع التصميمي", f"{head:g} m" if head else "—"),
 		("التصرف عند الرفع التصميمي", f"{flt(flow, 1):g} m³/h" if flow else "—"),
@@ -296,13 +302,13 @@ def _motor_data(item, name, values) -> dict | None:
 
 def curve_svg(table: list[tuple[float, float]], marks: dict) -> str:
 	"""The pump's head-flow curve with each marked point in red and red lines down to the axes."""
-	if len(table) < 2:
+	if len(table) < 2:  # sp-allow-number: a curve needs two points
 		return ""
-	w, h, left, bottom, top, right = 520, 300, 48, 36, 14, 14
+	w, h, left, bottom, top, right = 520, 300, 48, 36, 14, 14  # sp-allow-number: drawing size
 	flows = [f for f, _ in table] + list(marks)
 	heads = [hd for _, hd in table] + [hd for _, hd in marks.values()]
-	f0, f1 = min(flows) * 0.9, max(flows) * 1.05
-	h0, h1 = 0.0, max(heads) * 1.1
+	f0, f1 = min(flows) * 0.9, max(flows) * 1.05  # sp-allow-number: margins around the curve
+	h0, h1 = 0.0, max(heads) * 1.1  # sp-allow-number: margin above the curve
 
 	def x(f):
 		return left + (f - f0) / (f1 - f0) * (w - left - right)
@@ -316,12 +322,12 @@ def curve_svg(table: list[tuple[float, float]], marks: dict) -> str:
 		f'<line x1="{left}" y1="{h - bottom}" x2="{w - right}" y2="{h - bottom}" stroke="#1f4678"/>',
 		f'<line x1="{left}" y1="{top}" x2="{left}" y2="{h - bottom}" stroke="#1f4678"/>',
 		f'<polyline points="{path}" fill="none" stroke="#1f4678" stroke-width="2.5"/>',
-		f'<text x="{w / 2}" y="{h - 6}" font-size="12" text-anchor="middle">Q (m³/h)</text>',
-		f'<text x="12" y="{top + 10}" font-size="12">H (m)</text>',
+		f'<text x="{w / 2}" y="{h - 6}" font-size="12" text-anchor="middle">Q (m³/h)</text>',  # sp-allow-number: drawing offsets
+		f'<text x="12" y="{top + 10}" font-size="12">H (m)</text>',  # sp-allow-number: drawing offsets
 	]
 	for f, hd in table:
 		parts.append(
-			f'<text x="{x(f):.1f}" y="{h - bottom + 14}" font-size="10" text-anchor="middle">{f:g}</text>'
+			f'<text x="{x(f):.1f}" y="{h - bottom + 14}" font-size="10" text-anchor="middle">{f:g}</text>'  # sp-allow-number: drawing offsets
 		)
 		parts.append(f'<circle cx="{x(f):.1f}" cy="{y(hd):.1f}" r="2.5" fill="#1f4678"/>')
 	for f, (_label, hd) in marks.items():
@@ -330,7 +336,7 @@ def curve_svg(table: list[tuple[float, float]], marks: dict) -> str:
 			f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{cx:.1f}" y2="{h - bottom}" stroke="#e03131" stroke-dasharray="4 3"/>',
 			f'<line x1="{left}" y1="{cy:.1f}" x2="{cx:.1f}" y2="{cy:.1f}" stroke="#e03131" stroke-dasharray="4 3"/>',
 			f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="5" fill="#e03131"/>',
-			f'<text x="{cx + 7:.1f}" y="{cy - 7:.1f}" font-size="11" fill="#e03131" font-weight="bold">'
+			f'<text x="{cx + 7:.1f}" y="{cy - 7:.1f}" font-size="11" fill="#e03131" font-weight="bold">'  # sp-allow-number: drawing offsets
 			f"{f:g} m³/h - {hd:g} m</text>",
 		]
 	parts.append("</svg>")
