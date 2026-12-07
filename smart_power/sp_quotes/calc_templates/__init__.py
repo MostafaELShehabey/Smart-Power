@@ -101,3 +101,37 @@ def add_pick_rules(template_key: str = PUMP_KEY) -> str | None:
 	doc.save(ignore_permissions=True)
 	doc.publish()
 	return doc.name
+
+
+INVERTER_LINE = "inverter"
+
+
+def use_inverter_groups() -> list[str]:
+	"""Each template's inverter line picks from its own group (sp_stock.inverter_groups), as a new
+	published version of each template whose line still lists every inverter. The admin's
+	published version is the base; a line they moved to another group keeps it. Returns the new
+	versions."""
+	from smart_power.sp_stock.inverter_groups import INVERTERS
+
+	made = []
+	for file_name in FILES:
+		data = template_data(file_name)
+		line = next((r for r in data["lines"] if r["line_key"] == INVERTER_LINE), None)
+		if not line or not frappe.db.exists("Item Group", line["item_group"]):
+			continue
+		published = frappe.db.get_value(
+			TEMPLATE, {"template_key": data["template_key"], "is_published": 1}, "name"
+		)
+		if not published:
+			continue
+		source = frappe.get_doc(TEMPLATE, published)
+		if not any(r.line_key == INVERTER_LINE and r.item_group == INVERTERS for r in source.lines):
+			continue
+		doc = frappe.get_doc(TEMPLATE, source.new_version())
+		for row in doc.lines:
+			if row.line_key == INVERTER_LINE and row.item_group == INVERTERS:
+				row.item_group = line["item_group"]
+		doc.save(ignore_permissions=True)
+		doc.publish()
+		made.append(doc.name)
+	return made

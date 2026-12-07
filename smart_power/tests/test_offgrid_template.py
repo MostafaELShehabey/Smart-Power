@@ -24,7 +24,7 @@ from smart_power.tests.utils import load_erpnext_test_data, set_setting
 load_erpnext_test_data()
 
 BRAND = "SP172 Brand"
-PANELS, INVERTERS, BATTERIES = "ألواح شمسية", "إنفرترات ودرايفات", "بطاريات"
+PANELS, INVERTERS, BATTERIES = "ألواح شمسية", "إنفرترات أوف جريد", "بطاريات"
 # the file's load table: device, qty, watts, day hours, night hours
 GOLDEN_LOADS = (
 	("مكيف 1.5 حصان (انفرتر)", 2, 1125, 8, 3),
