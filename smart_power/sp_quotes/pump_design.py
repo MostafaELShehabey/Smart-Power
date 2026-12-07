@@ -33,7 +33,7 @@ from frappe import _
 from frappe.utils import cint, flt
 from frappe.utils.nestedset import get_descendants_of
 
-from smart_power.sp_quotes.formulas import mround
+from smart_power.sp_quotes.formulas import mround, pump_kw
 from smart_power.sp_stock.on_hand import on_hand
 from smart_power.sp_stock.prices import COST, price_lists
 from smart_power.sp_stock.pump_curve import POINT
@@ -69,28 +69,6 @@ CAST_IRON, STAINLESS = "-CI", "-SS"
 PUMPS, MOTORS, DRIVES, PANELS = "طلمبات غاطس", "مواتير غاطس", "إنفرترات ودرايفات", "ألواح شمسية"
 SANCH_380V = "-4T"  # Sanch S3100 three-phase 380 V models (the -2T ones are 220 V)
 
-# a pump's kW as the price list gives it (rule 3: «40 HP = 30 kW»); others use 0.746 kW a HP
-KW_BY_HP = {
-	5.5: 4,
-	7.5: 5.5,
-	10: 7.5,
-	15: 11,
-	20: 15,
-	25: 18.5,
-	30: 22,
-	40: 30,
-	50: 37,
-	60: 45,
-	75: 55,
-	100: 75,
-	125: 90,
-	150: 110,
-	175: 132,
-	200: 150,
-	250: 185,
-	300: 220,
-}
-KW_PER_HP = 0.746
 
 # rule 6: the panels' kW over the pump's kW, and the panels a string tried in order
 RATIO_MIN, RATIO_MAX = 1.4, 1.5
@@ -182,10 +160,6 @@ def install_depth(values: dict, notes: list) -> float:
 			)
 		)
 	return rounded
-
-
-def pump_kw(hp: float) -> float:
-	return flt(KW_BY_HP.get(flt(hp)) or flt(hp) * KW_PER_HP)
 
 
 def brand_for(hp: float) -> str | None:

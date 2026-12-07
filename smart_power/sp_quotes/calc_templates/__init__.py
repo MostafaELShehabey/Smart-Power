@@ -104,13 +104,15 @@ def add_pick_rules(template_key: str = PUMP_KEY) -> str | None:
 
 
 DESIGN_INPUTS = ("water_level_m", "irrigation")  # the pump design from the rules (pump_design)
-DESIGN_HELP = ("pump_depth", "required_head_m", "required_flow_m3h", "strings")
+DESIGN_HELP = ("pump_depth", "required_head_m", "required_flow_m3h", "strings", "plant_ratio")
+HP_KW, RATED_KW = "hp * 0.746", "pump_kw(hp)"  # the drive and the panels on the rated kW
 
 
 def add_design_inputs(template_key: str = PUMP_KEY) -> str | None:
 	"""The static water level and the way of irrigating, as a new published version of the pump
 	template: with them the depth, the design head, the flow and the strings are worked out from
-	the rules when left empty (pump_design). The depth stops being required (the water level can
+	the rules when left empty (pump_design), and the drive and the panels are sized on the pump's
+	rated kW (pump_kw). The depth stops being required (the water level can
 	stand for it), and the help of the inputs worked out says so. The admin's published version is
 	the base, so their changes stay. Returns the new version, or None when there is nothing to do."""
 	published = frappe.db.get_value(TEMPLATE, {"template_key": template_key, "is_published": 1}, "name")
@@ -139,6 +141,10 @@ def add_design_inputs(template_key: str = PUMP_KEY) -> str | None:
 		doc.inputs.insert(at, row)
 	for idx, row in enumerate(doc.inputs, start=1):
 		row.idx = idx
+	for row in doc.lines:  # 30 HP sizes a 22 kW drive, as the price list rates it, not 22.38 kW
+		for field in ("need_formula", "qty_formula"):
+			if HP_KW in (row.get(field) or ""):
+				row.set(field, row.get(field).replace(HP_KW, RATED_KW))
 	doc.save(ignore_permissions=True)
 	doc.publish()
 	return doc.name
