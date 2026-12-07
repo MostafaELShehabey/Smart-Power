@@ -4677,6 +4677,17 @@ Pump {0}: {1} m³/h at {2} m ({3}% along its table).,الطلمبة {0}: {1} م�
 "{0} strings x {1} panels of {2} W = {3} kW, {4} times the pump's {5} kW.",{0} استرنج × {1} لوح {2} وات = {3} ك.وات، {4} مرة من قدرة الطلمبة {5} ك.وات.
 Outside 1.4 to 1.5: the nearest; check it with Eng. Mohamed.,برّه 1.4 لـ 1.5: ده الأقرب، راجعه مع م/ محمد.
 16 a string: check the string's cold Voc against the inverter.,16 لوح في الاسترنج: راجع جهد Voc في البرد مع الإنفرتر.
+No priced {0} in {1}: pick it by hand.,مفيش {0} ليه سعر في {1}: اختاره بإيدك.
+{0} inch pipe,ماسورة {0} بوصة
+{0}/{0} start,بداية {0} / {0}
+{0} inch end,نهاية {0} بوصة
+{0} inch elbow,كوع {0} بوصة
+{0} mm rope,حبل {0} مم
+"{0} inch pipes: {1} m³/h at 2.5 m/s; {2} bar, {3}. The start is taken as {0}/{0}: check the pump's outlet.","مواسير {0} بوصة: {1} م³/س بسرعة 2.5 م/ث؛ {2} بار، {3}. البداية محسوبة {0} / {0}: راجع مخرج الطلمبة."
+heavy,تقيل
+normal,عادي
+"Cable 3x{0}: {1} m at {2} HP (one cable, DOL).","كابل 3×{0}: {1} م على {2} حصان (كابل واحد، DOL)."
+No single cable carries {0} HP over {1} m: pick it by hand.,مفيش كابل واحد يشيل {0} حصان على {1} م: اختاره بإيدك.
 "Best match {0}",الأنسب {0},
 in our stock,في مخزن الشركة,
 in consignment stock,في مخزن الأمانات,
