@@ -114,7 +114,7 @@ class TestPumpTemplate(IntegrationTestCase):
 				self.assertGreater(len(reason), 40, f"{name}: {key} needs its reason")
 
 	def test_the_inverter_is_never_smaller_than_the_motor(self):
-		# without the sheet's pick, a 100 HP pump needs at least 74.6 kW: no 45 kW inverter
+		# without the sheet's pick, a 100 HP pump needs at least 75 kW: no 45 kW inverter
 		case = self.data["cases"]["100hp"]
 		prefer(case, self.groups)
 		overrides = {k: v for k, v in case["overrides"].items() if k != "inverter"}
@@ -124,7 +124,7 @@ class TestPumpTemplate(IntegrationTestCase):
 		self.assertIn("inverter", {r["line_key"] for r in result.rule_results})
 
 	def test_strings_from_the_plant_ratio(self):
-		# no strings given: 40 HP x 0.746 x 1.5 = 44.76 kW of 625 W panels, 15 a string -> 5 strings
+		# no strings given: 40 HP = 30 kW x 1.5 = 45 kW of 625 W panels, 15 a string -> 5 strings
 		case = self.data["cases"]["40hp"]
 		prefer(case, self.groups)
 		inputs = {k: v for k, v in case["inputs"].items() if k != "strings"}

@@ -41,7 +41,39 @@ def nearest_divisible(value, divisor):
 	return math.ceil(value / divisor) * divisor if divisor else value
 
 
+# a pump's kW as the price list gives it (rule 3: «40 HP = 30 kW»); others use 0.746 kW a HP
+KW_BY_HP = {
+	5.5: 4,
+	7.5: 5.5,
+	10: 7.5,
+	15: 11,
+	20: 15,
+	25: 18.5,
+	30: 22,
+	40: 30,
+	50: 37,
+	60: 45,
+	75: 55,
+	100: 75,
+	125: 90,
+	150: 110,
+	175: 132,
+	200: 150,
+	250: 185,
+	300: 220,
+}
+KW_PER_HP = 0.746
+
+
+def pump_kw(hp) -> float:
+	"""A pump's kW as the price list rates it (30 HP = 22 kW, 40 HP = 30 kW), so the drive and the
+	panels are sized on its rated kW; a power off the table uses 0.746 kW a HP."""
+	hp = float(hp or 0)
+	return float(KW_BY_HP.get(hp) or hp * KW_PER_HP)
+
+
 HELPERS = {
+	"pump_kw": pump_kw,
 	"ceil": math.ceil,
 	"floor": math.floor,
 	"mround": mround,
