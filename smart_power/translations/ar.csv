@@ -4677,3 +4677,9 @@ Pump {0}: {1} m³/h at {2} m ({3}% along its table).,الطلمبة {0}: {1} م�
 "{0} strings x {1} panels of {2} W = {3} kW, {4} times the pump's {5} kW.",{0} استرنج × {1} لوح {2} وات = {3} ك.وات، {4} مرة من قدرة الطلمبة {5} ك.وات.
 Outside 1.4 to 1.5: the nearest; check it with Eng. Mohamed.,برّه 1.4 لـ 1.5: ده الأقرب، راجعه مع م/ محمد.
 16 a string: check the string's cold Voc against the inverter.,16 لوح في الاسترنج: راجع جهد Voc في البرد مع الإنفرتر.
+"Best match {0}",الأنسب {0},
+in our stock,في مخزن الشركة,
+in consignment stock,في مخزن الأمانات,
+"{0} over the need of {1}",أكبر من المطلوب ({1}) بـ {0},
+no price yet,لسه من غير سعر,
+priced,ليه سعر,

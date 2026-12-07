@@ -81,10 +81,10 @@
 	"item_groups": {
 		"_source": "SP-29: the catalogue categories (panels, inverters/drives, pumps, cables, pipes, structures, batteries, lighting, accessories). Arabic names because the team works in Arabic; the admin can rename them. Seeded once under ERPNext's root item group.",
 		"names": ["ألواح شمسية", "إنفرترات ودرايفات", "طلمبات", "كابلات", "مواسير", "شاسيهات وهياكل", "بطاريات", "إنارة", "إكسسوارات"],
-		"_children_source": "SP-56: the pump template picks the motor, the pump and the combiner panel by HP, so each has its own group under its category (a group's items include its children's); the well fittings are grouped too. Each child shares its parent's price category.",
+		"_children_source": "SP-56: the pump template picks the motor, the pump and the combiner panel by HP, so each has its own group under its category (a group's items include its children's); the well fittings are grouped too. Each child shares its parent's price category. The inverters are split by the station they serve, so each template's inverter line lists only its own (pump drives, off-grid, on-grid, hybrid).",
 		"children": {
 			"طلمبات": ["مواتير غاطس", "طلمبات غاطس"],
-			"إنفرترات ودرايفات": ["لوحات تجميع"],
+			"إنفرترات ودرايفات": ["لوحات تجميع", "درايفات طلمبات", "إنفرترات أوف جريد", "إنفرترات أون جريد", "إنفرترات هايبرد"],
 			"مواسير": ["مشتملات البئر"]
 		},
 		"_serials_source": "SP-179 (decisions 62 and 73): phase 1 tracks motors and pumps by serial; the admin turns the Serial Numbers flag on for inverters and batteries later, one group at a time.",
@@ -103,6 +103,10 @@
 			"مواتير غاطس": {"prefix": "MTR", "specs": ["sp_hp"]},
 			"طلمبات غاطس": {"prefix": "PMP", "specs": ["sp_hp"]},
 			"لوحات تجميع": {"prefix": "CMB", "specs": ["sp_hp"]},
+			"درايفات طلمبات": {"prefix": "INV", "specs": ["sp_kw"]},
+			"إنفرترات أوف جريد": {"prefix": "INV", "specs": ["sp_kw"]},
+			"إنفرترات أون جريد": {"prefix": "INV", "specs": ["sp_kw"]},
+			"إنفرترات هايبرد": {"prefix": "INV", "specs": ["sp_kw"]},
 			"مشتملات البئر": {"prefix": "WFT", "specs": []}
 		}
 	},

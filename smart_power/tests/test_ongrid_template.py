@@ -27,7 +27,7 @@ load_erpnext_test_data()
 
 COMPANY = "_Test Company"  # CI has no default company
 BRAND = "SP173 Brand"
-PANELS, INVERTERS = "ألواح شمسية", "إنفرترات ودرايفات"
+PANELS, INVERTERS = "ألواح شمسية", "إنفرترات أون جريد"
 FACTOR = 0.86  # the file's sale factor
 DEMO_COSTS = {"chassis": 100, "ac_cable": 50, "dc_cable": 5, "mc4": 4, "pipes_2in": 20, "flex": 40}
 DEMO_COSTS |= {"installation": 25, "earthing": 1000, "technical_file": 300, "transport": 3000}

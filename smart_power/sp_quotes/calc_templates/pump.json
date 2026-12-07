@@ -150,7 +150,7 @@
    "line_key": "inverter",
    "section": "الطاقة",
    "description": "انفرتر",
-   "item_group": "إنفرترات ودرايفات",
+   "item_group": "درايفات طلمبات",
    "selection_rule": "Brand priority",
    "capacity_field": "kw",
    "need_formula": "pump_kw(hp)",
