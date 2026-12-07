@@ -19,6 +19,7 @@ from frappe.utils import flt
 from smart_power.sp_core.printing import ar_date, ar_words, embed_image
 from smart_power.sp_quotes.chassis_quote import CHASSIS_LINE
 from smart_power.sp_quotes.chassis_quote import print_lines as chassis_print_lines
+from smart_power.sp_quotes.pump_offer import pump_offer
 
 CASE = "SP Case"
 LUMP_SUM = "مقطوعية"
@@ -240,6 +241,8 @@ def quote_print(doc) -> frappe._dict:
 			for r in case.get("loads") or []
 		],
 		pumps=_pumps(doc, names),
+		# a pump station quote prints as Eng. Mohamed's technical and financial offer
+		pump_offer=pump_offer(doc, rows, names),
 		# the installment plans offered (SP-60): sale side only, never the financing cost
 		plans=[
 			{
