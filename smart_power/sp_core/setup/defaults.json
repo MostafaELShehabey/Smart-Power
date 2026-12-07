@@ -600,5 +600,23 @@
 			{"mode": "Vodafone Cash", "type": "Bank", "account": "Vodafone Cash", "method": "VODAFONE_CASH"},
 			{"mode": "Postal Cheque", "type": "Bank", "account": "The Post", "method": "POSTAL_CHEQUE"}
 		]
+	},
+	"pump_design": {
+		"_source": "Eng. Mohamed's pump design rules, version 45 (28-11-2026); read by sp_quotes/pump_design.py and formulas.pump_kw",
+		"_kw_by_hp": "a pump's rated kW as the price list gives it (rule 3: 40 HP = 30 kW); a power off the table uses 0.746 kW a HP",
+		"kw_by_hp": [[5.5, 4], [7.5, 5.5], [10, 7.5], [15, 11], [20, 15], [25, 18.5], [30, 22], [40, 30], [50, 37], [60, 45], [75, 55], [100, 75], [125, 90], [150, 110], [175, 132], [200, 150], [250, 185], [300, 220]],
+		"_depth_over_water_level_m": "rule 2: the depth when none is typed is the water level + this",
+		"depth_over_water_level_m": 25,
+		"pipe_length_m": {"steel": 6, "plastic": 3},
+		"_head_over_depth_m": "basin: 5 friction + 10 above ground; drip or sprinkler: 5 + the network's 2 bar + 10 (version 39); pivot: 5 + its 4 bar",
+		"head_over_depth_m": {"basin": 15, "drip": 35, "pivot": 45},
+		"_middle_share": "rule 2: the share of the pump table's flow range that still counts as its middle or left",
+		"middle_share": 0.55,
+		"_brand_by_hp": "rules 1 and 3: [from HP, to HP, brand]",
+		"brand_by_hp": [[5.5, 40, "SHAKTI"], [40.001, 300, "FERAT"]],
+		"motor_up_from_hp": 50,
+		"_panel_ratio": "rule 6 (version 40): the panels' kW over the pump's kW, and the panels a string tried in order",
+		"panel_ratio": [1.4, 1.5],
+		"panels_per_string_tried": [15, 16]
 	}
 }

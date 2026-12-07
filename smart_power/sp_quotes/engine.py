@@ -30,7 +30,7 @@ from frappe.utils import cint, date_diff, flt, getdate, today
 from frappe.utils.nestedset import get_descendants_of
 
 from smart_power.sp_core.services.settings import brand_priority, get_settings
-from smart_power.sp_quotes import formulas
+from smart_power.sp_quotes import formulas, pump_design
 from smart_power.sp_quotes.doctype.sp_calc_template.sp_calc_template import COST_BY_FACTOR, FACTOR_INPUT
 from smart_power.sp_quotes.offgrid import notes
 from smart_power.sp_stock.on_hand import on_hand
@@ -73,6 +73,9 @@ def calculate(
 	on_date = getdate(on_date or today())
 	overrides = overrides or {}
 	values = resolve_inputs(doc, inputs or {})
+	# a pump template's empty design inputs and its default items, from the rules
+	values, design_picks, design_notes = pump_design.derive(values)
+	picks = {**design_picks, **(picks or {})}  # what a sent quote chose wins
 	settings = settings_namespace()
 	results, lines, refs = [], [], {}
 
@@ -142,7 +145,7 @@ def calculate(
 		inputs=values,
 		lines=lines,
 		totals=totals(lines, values),
-		rule_results=results + notes(values),  # an off-grid template's needs (SP-172)
+		rule_results=design_notes + results + notes(values),  # an off-grid template's needs (SP-172)
 	)
 
 

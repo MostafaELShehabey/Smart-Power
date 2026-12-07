@@ -4665,3 +4665,15 @@ Unknown item.,عنصر غير معروف.
 You are not on this station.,أنت لست على هذه المحطة.
 "Factory {0} has no iron cost per kg, so this calc cannot price the chassis. Set the factory's iron item or its iron cost. Until then, quotes keep their own chassis price.",المصنع {0} ليس له تكلفة لكيلو الحديد، فلا تستطيع الحاسبة تسعير الشاسيه. حدّد صنف الحديد للمصنع أو تكلفة الحديد. حتى ذلك الحين تحتفظ عروض الأسعار بسعر الشاسيه الخاص بها.
 "Chassis calculator {0} has no iron cost (set it on its factory): the template's chassis price is kept.",حاسبة الشاسيه {0} بدون تكلفة حديد (حدّدها في المصنع): تم الإبقاء على سعر الشاسيه من القالب.
+Design head {0} m = depth {1} m + {2} m ({3}).,الرفع التصميمي {0} م = العمق {1} م + {2} م ({3}).
+No default brand for {0} HP: ask Eng. Mohamed.,مفيش ماركة افتراضية لـ {0} حصان: اسأل م/ محمد.
+Enter the pump depth or the static water level.,اكتب عمق الغاطس أو وش المية.
+Pump depth,عمق الغاطس
+Pump depth {0} m = water level {1} m + {2} m.,عمق الغاطس {0} م = وش المية {1} م + {2} م.
+"Depth {0} m rounded to {1} m, a multiple of the {2} m pipe.",العمق {0} م اتقرّب لـ {1} م، مضاعف لطول الماسورة {2} م.
+No {0} {1} HP pump has {2} m inside its table: pick the pump by hand.,مفيش طلمبة {0} {1} حصان الرفع {2} م جوه جدولها: اختار الطلمبة بإيدك.
+{0}: {1} m falls past the middle of its table: check it with Eng. Mohamed.,{0}: الرفع {1} م بعد نص جدولها: راجعها مع م/ محمد.
+Pump {0}: {1} m³/h at {2} m ({3}% along its table).,الطلمبة {0}: {1} م³/س عند {2} م ({3}% من جدولها).
+"{0} strings x {1} panels of {2} W = {3} kW, {4} times the pump's {5} kW.",{0} استرنج × {1} لوح {2} وات = {3} ك.وات، {4} مرة من قدرة الطلمبة {5} ك.وات.
+Outside 1.4 to 1.5: the nearest; check it with Eng. Mohamed.,برّه 1.4 لـ 1.5: ده الأقرب، راجعه مع م/ محمد.
+16 a string: check the string's cold Voc against the inverter.,16 لوح في الاسترنج: راجع جهد Voc في البرد مع الإنفرتر.
