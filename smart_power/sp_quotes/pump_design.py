@@ -18,7 +18,12 @@ the user typed is kept; only the empty inputs are worked out:
    motor has cast-iron caps and the full-stainless one is the alternative (rule 3);
 5. the inverter: Sanch S3100 380 V, the smallest at or above the pump's kW (rule 3);
 6. the strings: 15 panels a string with each panel type in stock, then 16, so the panels come to
-   1.4 to 1.5 times the pump's kW; else the nearest, with a warning (rule 6, version 40).
+   1.4 to 1.5 times the pump's kW; else the nearest, with a warning (rule 6, version 40);
+7. the well fittings (the reference sheet of 1-12-2026): the column pipes by the pipe size the
+   flow needs at 2.5 m/s, heavy above 17 bar; the start, the end and the elbow of that size; the
+   well-head flange 50 cm 15 mm; the cable's section by the HP and the run (one cable, DOL);
+   the rope by the motor's HP. Each is the cheapest priced item of its kind; with none, the
+   line waits for a pick by hand, with a note.
 
 Nothing is saved: the values feed the template's formulas and the picks its lines, and the notes
 say what was worked out so the user can check it.
@@ -36,7 +41,7 @@ from frappe.utils.nestedset import get_descendants_of
 from smart_power.sp_core.setup.seed import defaults
 from smart_power.sp_quotes.formulas import mround, pump_kw
 from smart_power.sp_stock.on_hand import on_hand
-from smart_power.sp_stock.prices import COST, price_lists
+from smart_power.sp_stock.prices import COST, latest_price, price_lists
 from smart_power.sp_stock.pump_curve import POINT
 
 INFO, WARN = "info", "warn"
@@ -80,6 +85,18 @@ SANCH_380V = "-4T"  # Sanch S3100 three-phase 380 V models (the -2T ones are 220
 # rule 6: the panels' kW over the pump's kW, and the panels a string tried in order
 RATIO_MIN, RATIO_MAX = RULES["panel_ratio"]
 PER_STRING_TRIED = tuple(RULES["panels_per_string_tried"])
+
+# rule 7: the well fittings, by the codes the item coding gives them (SP-165)
+WELL = RULES["well_fittings"]
+PIPE_FLOW = tuple(tuple(row) for row in WELL["pipe_flow_m3h"])
+HEAVY_OVER_BAR = WELL["heavy_over_bar"]
+METRES_PER_BAR = 10  # sp-allow-number: a bar of pressure is about 10 m of water
+CABLE_SECTIONS = tuple(WELL["cable_sections_mm2"])
+CABLE_MAX_M = tuple((row[0], tuple(row[1:])) for row in WELL["cable_max_m"])
+FLANGE = WELL["flange"]
+ROPE_MM_BY_HP = tuple(tuple(row) for row in WELL["rope_mm_by_hp"])
+PIPES, CABLES, FITTINGS, ACCESSORIES = "مواسير", "كابلات", "مشتملات البئر", "إكسسوارات"
+CABLE_ALLOWANCE = "cable_allowance"
 
 
 def applies(values: dict) -> bool:
@@ -127,6 +144,7 @@ def derive(values: dict) -> tuple[dict, dict, list]:
 	drive = pick_drive(pump_kw(hp))
 	if drive:
 		picks["inverter"] = drive
+	picks.update(well_fittings(values, hp, notes))
 
 	if not cint(values.get(STRINGS)):
 		size_strings(values, hp, notes)
@@ -300,6 +318,132 @@ def pick_drive(kw: float) -> str | None:
 		order_by="sp_kw asc, name asc",
 	)
 	return next((d.name for d in drives if SANCH_380V in d.name.upper()), None)
+
+
+# --- the well fittings ---------------------------------------------------------------------
+
+
+def well_fittings(values: dict, hp: float, notes: list) -> dict:
+	"""The column pipes, the start, the end, the elbow, the flange, the cable and the rope."""
+	picks = {}
+
+	def pick(line_key: str, group: str, patterns: list[str], what: str) -> None:
+		item = cheapest(group, patterns)
+		if item:
+			picks[line_key] = item
+		else:
+			notes.append(
+				note(line_key, WARN, _("No priced {0} in {1}: pick it by hand.").format(what, group))
+			)
+
+	size = pipe_size(flt(values.get(FLOW)))
+	if size:
+		bar = flt(values.get(HEAD)) / METRES_PER_BAR
+		heavy = bar > HEAVY_OVER_BAR
+		n = f"{size:g}"
+		if values.get(PIPE_TYPE) == STEEL:
+			pipes = [rf"PIP-GEN-IRON-{n}IN-[\d.]+MM"]
+		else:
+			pipes = [
+				rf"PIP-(?!GEN-|MISR)[A-Z]+-{n}IN-\d+BAR-(SUPER)?HEAVY"
+				if heavy
+				else rf"PIP-(?!GEN-|MISR)[A-Z]+-{n}IN-\d+BAR"
+			]
+		pick("column_pipes", PIPES, pipes, _("{0} inch pipe").format(n))
+		heavy_first = (
+			[rf"WFT-GEN-START-{n}X{n}-26BAR-IRON-HV", rf"WFT-GEN-START-{n}X{n}-IRON-HV"]
+			if heavy
+			else [rf"WFT-GEN-START-{n}X{n}-IRON"]
+		)
+		pick(
+			"well_start",
+			FITTINGS,
+			[*heavy_first, rf"WFT-GEN-START-{n}X{n}(-26BAR)?-IRON(-HV)?"],
+			_("{0}/{0} start").format(n),
+		)
+		heavy_first = (
+			[rf"WFT-GEN-END-{n}-26BAR-IRON-HV", rf"WFT-GEN-END-{n}-IRON-HV"]
+			if heavy
+			else [rf"WFT-GEN-END-{n}-IRON"]
+		)
+		pick(
+			"well_end",
+			FITTINGS,
+			[*heavy_first, rf"WFT-GEN-END-{n}(-26BAR)?-IRON(-HV)?"],
+			_("{0} inch end").format(n),
+		)
+		pick("elbow", FITTINGS, [rf"WFT-GEN-ELBOW-{n}"], _("{0} inch elbow").format(n))
+		notes.append(
+			note(
+				"column_pipes",
+				INFO,
+				_(
+					"{0} inch pipes: {1} m³/h at 2.5 m/s; {2} bar, {3}. The start is taken as {0}/{0}: check the pump's outlet."
+				).format(n, f"{flt(values.get(FLOW)):g}", f"{bar:.1f}", _("heavy") if heavy else _("normal")),
+			)
+		)
+	pick("flange", FITTINGS, [re.escape(FLANGE)], FLANGE)
+
+	run = flt(values.get(DEPTH)) + flt(values.get(CABLE_ALLOWANCE))
+	section = cable_section(hp, run)
+	if section:
+		pick("cable", CABLES, [rf"CBL-[A-Z]+-3X{section:g}MM"], f"3x{section:g}")
+		notes.append(
+			note(
+				"cable",
+				INFO,
+				_("Cable 3x{0}: {1} m at {2} HP (one cable, DOL).").format(
+					f"{section:g}", f"{run:g}", f"{hp:g}"
+				),
+			)
+		)
+	else:
+		notes.append(
+			note(
+				"cable",
+				WARN,
+				_("No single cable carries {0} HP over {1} m: pick it by hand.").format(
+					f"{hp:g}", f"{run:g}"
+				),
+			)
+		)
+
+	rope = next((mm for up_to, mm in ROPE_MM_BY_HP if flt(hp) <= up_to), None)
+	if rope:
+		pick("rope", ACCESSORIES, [rf"ACC-GEN-ROPE-{rope:g}MM"], _("{0} mm rope").format(f"{rope:g}"))
+	return picks
+
+
+def pipe_size(flow: float) -> float | None:
+	"""The smallest pipe (inches) that carries the flow at 2.5 m/s."""
+	if not flow:
+		return None
+	return next((inches for inches, most in PIPE_FLOW if flow <= most), None)
+
+
+def cable_section(hp: float, run: float) -> float | None:
+	"""The smallest section (mm²) of one cable that carries the HP over the run: the table's row of
+	the HP, or the next one up."""
+	row = next((runs for row_hp, runs in CABLE_MAX_M if flt(hp) <= row_hp), None)
+	if not row:
+		return None
+	return next((s for s, most in zip(CABLE_SECTIONS, row, strict=True) if most and most >= run), None)
+
+
+def cheapest(group: str, patterns: list[str]) -> str | None:
+	"""The first pattern's cheapest item with a P1 price (the item codes, SP-165)."""
+	groups = [group, *get_descendants_of("Item Group", group)]
+	codes = frappe.get_all("Item", {"item_group": ("in", groups), "disabled": 0}, pluck="name")
+	for pattern in patterns:
+		priced = []
+		for code in codes:
+			if re.fullmatch(pattern, code.upper()):
+				price = latest_price(code, COST)
+				if price and flt(price.rate):
+					priced.append((flt(price.rate), code))
+		if priced:
+			return min(priced)[1]
+	return None
 
 
 # --- the strings ----------------------------------------------------------------------------

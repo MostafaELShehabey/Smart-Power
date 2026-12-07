@@ -258,7 +258,7 @@
 		}
 	},
 	"request_fields": {
-		"_source": "SP-47 story: Pumps = HP, well depth, water level, pump depth (required); Off-grid = load table (device, qty, watts, day/night hours); On-grid = kW; Irrigation = feddans and water source. Hybrid (not in the story) gets the load table, not required; Chassis keeps the earlier proposal, not required. Stored in each System Type's Extra Data (X4) under request_fields; the admin edits them (SP-132 X3 gives them a screen).",
+		"_source": "SP-47 story: Pumps = HP, well depth, water level, pump depth (required; pump depth optional since the pump design works it out from the water level, 7-12-2026); Off-grid = load table (device, qty, watts, day/night hours); On-grid = kW; Irrigation = feddans and water source. Hybrid (not in the story) gets the load table, not required; Chassis keeps the earlier proposal, not required. Stored in each System Type's Extra Data (X4) under request_fields; the admin edits them (SP-132 X3 gives them a screen).",
 		"PUMP": [
 			{
 				"fieldname": "hp",
@@ -286,7 +286,7 @@
 				"label": "Pump Depth (m)",
 				"label_ar": "عمق الطلمبة (متر)",
 				"fieldtype": "Float",
-				"reqd": 1
+				"reqd": 0
 			}
 		],
 		"OFFGRID": [
@@ -623,6 +623,42 @@
 		"motor_up_from_hp": 50,
 		"_panel_ratio": "rule 6 (version 40): the panels' kW over the pump's kW, and the panels a string tried in order",
 		"panel_ratio": [1.4, 1.5],
-		"panels_per_string_tried": [15, 16]
+		"panels_per_string_tried": [15, 16],
+		"_well_fittings": "rule 7, the reference sheet of 1-12-2026 (rows 8, 13, 14 and 15) and the price list's «جدول المواسير» and «جدول الكابلات»: the column pipes, the start, the end and the elbow by the pipe size the flow needs; the cable by the HP and the run; the well-head flange 50 cm 15 mm; the rope by the motor's HP",
+		"well_fittings": {
+			"_pipe_flow_m3h": "[pipe inches, the most m³/h it carries at 2.5 m/s] («جدول المواسير»): the smallest pipe that carries the flow",
+			"pipe_flow_m3h": [[2, 18], [3, 41], [4, 73], [5, 114], [6, 164], [8, 292]],
+			"_heavy_over_bar": "up to 17 bar normal pipes and fittings, above it the heavy (26 / 27 bar) ones; the pressure is the design head / 10",
+			"heavy_over_bar": 17,
+			"_cable_sections_mm2": "«جدول الكابلات», one cable (DOL): the sections, and per HP the longest run (m) each carries (null: too small)",
+			"cable_sections_mm2": [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95],
+			"cable_max_m": [
+				[5.5, 65, 108, 172, 258, 431, 689, 1077, 1507, 2153, 3014, 4091],
+				[7.5, 48, 80, 129, 193, 322, 515, 805, 1127, 1610, 2254, 3059],
+				[10, 38, 64, 102, 153, 256, 409, 639, 894, 1278, 1789, 2428],
+				[12.5, null, 52, 83, 125, 209, 334, 522, 730, 1043, 1461, 1982],
+				[15, null, 45, 72, 109, 181, 289, 452, 633, 904, 1266, 1718],
+				[17.5, null, null, 61, 92, 153, 245, 383, 536, 765, 1071, 1454],
+				[20, null, null, 52, 79, 131, 210, 327, 458, 655, 917, 1244],
+				[25, null, null, null, null, 106, 170, 266, 372, 531, 744, 1009],
+				[30, null, null, null, null, 90, 145, 226, 316, 452, 633, 859],
+				[35, null, null, null, null, 76, 122, 190, 266, 380, 532, 722],
+				[40, null, null, null, null, 67, 107, 168, 235, 336, 470, 638],
+				[50, null, null, null, null, null, 89, 139, 195, 279, 390, 529],
+				[60, null, null, null, null, null, null, 115, 160, 229, 321, 434],
+				[70, null, null, null, null, null, null, null, 139, 198, 278, 377],
+				[75, null, null, null, null, null, null, null, 131, 187, 262, 356],
+				[80, null, null, null, null, null, null, null, 120, 172, 241, 326],
+				[90, null, null, null, null, null, null, null, null, 154, 215, 292],
+				[100, null, null, null, null, null, null, null, null, 132, 192, 261],
+				[110, null, null, null, null, null, null, null, null, 127, 178, 242],
+				[125, null, null, null, null, null, null, null, null, null, 157, 213],
+				[150, null, null, null, null, null, null, null, null, null, null, 182],
+				[175, null, null, null, null, null, null, null, null, null, null, 155]
+			],
+			"flange": "WFT-GEN-FLANGE-50CM-15MM",
+			"_rope_mm_by_hp": "the sheet gives the sizes (14 / 16 / 18 / 20 mm) by the motor's HP but not where each starts: [up to HP, mm] is a proposal to check with Eng. Mohamed",
+			"rope_mm_by_hp": [[15, 14], [40, 16], [75, 18], [1000, 20]]
+		}
 	}
 }
