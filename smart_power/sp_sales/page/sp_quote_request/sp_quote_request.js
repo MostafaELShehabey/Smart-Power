@@ -128,6 +128,19 @@ class SPQuoteRequest {
 					options: (owners || []).map((u) => ({ value: u.name, label: u.full_name || u.name })),
 					default: me ? me.name : undefined,
 				},
+				{
+					// follower 2, 3 … in the order picked; they do what the owner does (9-12-2026)
+					fieldname: "co_followers",
+					fieldtype: "MultiSelectList",
+					label: __("Co-followers"),
+					description: __("Colleagues who follow the customer up with the follow-up owner, in order."),
+					get_data: () => {
+						const owner = this.form && this.form.get_value("follow_up_owner");
+						return (owners || [])
+							.filter((u) => u.name !== owner)
+							.map((u) => ({ value: u.name, label: u.full_name || u.name, description: "" }));
+					},
+				},
 				{ fieldtype: "Column Break" },
 				{ fieldname: "site_visit_needed", fieldtype: "Check", label: __("Site Visit Needed") },
 				{ fieldname: "request_notes", fieldtype: "Small Text", label: __("Request Notes") },
@@ -215,7 +228,9 @@ class SPQuoteRequest {
 							fieldname: f.fieldname,
 							fieldtype: f.fieldtype,
 							options: f.options,
-							reqd: f.reqd,
+							// required unless another field is filled: the pump power, when the flow is given
+							reqd: f.reqd && !f.reqd_unless ? 1 : 0,
+							mandatory_depends_on: f.reqd && f.reqd_unless ? `eval:!doc.${f.reqd_unless}` : undefined,
 							label: label(f),
 					  }
 			),

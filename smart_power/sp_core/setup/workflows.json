@@ -138,7 +138,7 @@
     "next_state": "Follow-up",
     "allowed": "SP Customer Followup",
     "allow_self_approval": 1,
-    "condition": "doc.follow_up_owner == frappe.session.user",
+    "condition": "doc.follow_up_owner == frappe.session.user or (\"|\" + frappe.session.user + \"|\") in (doc.co_followers_index or \"\")",
     "send_email_to_creator": 0
    },
    {
@@ -150,7 +150,7 @@
     "next_state": "Draft",
     "allowed": "SP Customer Followup",
     "allow_self_approval": 1,
-    "condition": "doc.follow_up_owner == frappe.session.user",
+    "condition": "doc.follow_up_owner == frappe.session.user or (\"|\" + frappe.session.user + \"|\") in (doc.co_followers_index or \"\")",
     "send_email_to_creator": 0
    },
    {
@@ -162,7 +162,7 @@
     "next_state": "Lost",
     "allowed": "SP Customer Followup",
     "allow_self_approval": 1,
-    "condition": "doc.follow_up_owner == frappe.session.user",
+    "condition": "doc.follow_up_owner == frappe.session.user or (\"|\" + frappe.session.user + \"|\") in (doc.co_followers_index or \"\")",
     "send_email_to_creator": 0
    },
    {
@@ -174,7 +174,7 @@
     "next_state": "Lost",
     "allowed": "SP Customer Followup",
     "allow_self_approval": 1,
-    "condition": "doc.follow_up_owner == frappe.session.user",
+    "condition": "doc.follow_up_owner == frappe.session.user or (\"|\" + frappe.session.user + \"|\") in (doc.co_followers_index or \"\")",
     "send_email_to_creator": 0
    },
    {
@@ -186,7 +186,7 @@
     "next_state": "Lost",
     "allowed": "SP Customer Followup",
     "allow_self_approval": 1,
-    "condition": "doc.follow_up_owner == frappe.session.user",
+    "condition": "doc.follow_up_owner == frappe.session.user or (\"|\" + frappe.session.user + \"|\") in (doc.co_followers_index or \"\")",
     "send_email_to_creator": 0
    },
    {
@@ -198,7 +198,7 @@
     "next_state": "Lost",
     "allowed": "SP Customer Followup",
     "allow_self_approval": 1,
-    "condition": "doc.follow_up_owner == frappe.session.user",
+    "condition": "doc.follow_up_owner == frappe.session.user or (\"|\" + frappe.session.user + \"|\") in (doc.co_followers_index or \"\")",
     "send_email_to_creator": 0
    },
    {

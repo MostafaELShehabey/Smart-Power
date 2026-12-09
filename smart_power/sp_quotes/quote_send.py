@@ -115,7 +115,7 @@ def _check_can_send(doc, case) -> None:
 		)
 	if not _can_approve(case):
 		frappe.throw(
-			_("Only the case's follow-up owner, its quote creator or the admin can send a quote."),
+			_("Only the case's followers, its quote creator or the admin can send a quote."),
 			frappe.PermissionError,
 		)
 
@@ -218,7 +218,10 @@ def mark_case_sent(case) -> None:
 def notify(doc, case) -> None:
 	from smart_power.notify import send
 
-	users = sorted({u for u in (case.get("requested_by"), case.get("follow_up_owner")) if u})
+	from smart_power.sp_sales.followers import followers
+
+	# the requester and every follower (the co-followers too)
+	users = sorted({u for u in (case.get("requested_by"), *followers(case.name)) if u})
 	if not users:
 		return
 	send(

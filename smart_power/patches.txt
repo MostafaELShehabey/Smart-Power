@@ -107,3 +107,5 @@ smart_power.patches.bug48_serial_setting
 smart_power.patches.pump_design_inputs
 smart_power.patches.inverter_groups
 smart_power.patches.pump_depth_optional
+smart_power.patches.case_co_followers
+smart_power.patches.pump_request_flow

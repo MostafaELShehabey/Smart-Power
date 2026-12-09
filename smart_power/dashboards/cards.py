@@ -221,8 +221,9 @@ def quotes_expiring(user: str) -> dict:
 	count = frappe.db.sql(
 		"""select count(*) from `tabQuotation` q join `tabSP Case` c on c.name = q.sp_case
 		where q.docstatus = 1 and q.sp_status = 'Sent' and q.valid_till between %s and %s
-			and (c.requested_by = %s or c.follow_up_owner = %s)""",
-		(nowdate(), soon, user, user),
+			and (c.requested_by = %s or c.follow_up_owner = %s or exists (select 1 from `tabSP Case Follower` f
+				where f.parenttype = 'SP Case' and f.parent = c.name and f.user = %s))""",
+		(nowdate(), soon, user, user, user),
 	)[0][0]
 	return {
 		"value": count,

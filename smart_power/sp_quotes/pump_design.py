@@ -10,7 +10,8 @@ the user typed is kept; only the empty inputs are worked out:
    depth is the one the pipes, the cable and the rope are counted on (rules 2 and 5);
 2. the design head: the depth + 15 m (basin), + 35 m (drip or sprinkler, the default) or + 45 m
    (pivot) (rule 2, version 39);
-3. the pump: Shakti from 5.5 to 40 HP, Ferat above 40 up to 300 HP, a submersible model of exactly
+3. the pump: the power asked, or, when only the flow is asked (9-12-2026), the smallest power in
+   the price list whose rule pump gives that flow at the design head. Shakti from 5.5 to 40 HP, Ferat above 40 up to 300 HP, a submersible model of exactly
    the pump's power whose table puts the design head at its best efficiency: in the middle of the
    table or to its left (its first flows), never past it (rule 2). The expected flow is the
    flow the pump gives at the design head, read on its curve;
@@ -125,12 +126,23 @@ def derive(values: dict) -> tuple[dict, dict, list]:
 			)
 		)
 
-	brand = brand_for(hp)
-	if not brand:
+	if not hp:
+		# the flow asked instead of the power (9-12-2026): the smallest pump that gives it
+		if not flt(values.get(FLOW)):
+			frappe.throw(
+				_("Enter the pump power or the required flow."), frappe.MandatoryError, title=_("Pump power")
+			)
+		hp = hp_for_flow(flt(values[FLOW]), flt(values[HEAD]), notes)
+		values[HP] = hp
+		if not hp:
+			return values, picks, notes  # nothing is sized without a power: the note says so
+
+	brand = brand_for(hp) if hp else None
+	if hp and not brand:
 		notes.append(
 			note("pump", WARN, _("No default brand for {0} HP: ask Eng. Mohamed.").format(f"{hp:g}"))
 		)
-	else:
+	elif brand:
 		pump = pick_pump(hp, brand, flt(values[HEAD]), notes)
 		if pump:
 			picks["pump"] = pump["item_code"]
@@ -213,6 +225,44 @@ def flow_at(points, head: float) -> tuple[float | None, float | None]:
 			flow = f1 if h1 == h2 else f1 + (h1 - head) / (h1 - h2) * (f2 - f1)
 			return flt(flow, 1), (flow - low) / (high - low)
 	return None, None
+
+
+def pump_powers() -> list[float]:
+	"""The powers of the submersible pumps in the price list, smallest first: the request's choices
+	(9-12-2026) and the powers tried when only the flow is asked."""
+	groups = [PUMPS, *get_descendants_of("Item Group", PUMPS)]
+	items = frappe.get_all(
+		"Item", {"item_group": ("in", groups), "disabled": 0, "sp_hp": (">", 0)}, ["name", "sp_hp"]
+	)
+	return sorted({flt(i.sp_hp) for i in items if "-SP" in i.name.upper()})
+
+
+def hp_for_flow(flow: float, head: float, notes: list) -> float:
+	"""The smallest power whose rule pump gives the flow at the design head; 0 when none does."""
+	for hp in pump_powers():
+		brand = brand_for(hp)
+		pump = pick_pump(hp, brand, head, []) if brand else None
+		if pump and flt(pump.flow) >= flow:
+			notes.append(
+				note(
+					"pump",
+					INFO,
+					_("Pump power {0} HP: the smallest pump that gives {1} m³/h at {2} m.").format(
+						f"{hp:g}", f"{flow:g}", f"{head:g}"
+					),
+				)
+			)
+			return hp
+	notes.append(
+		note(
+			"pump",
+			WARN,
+			_("No pump in the price list gives {0} m³/h at {1} m: enter the pump power.").format(
+				f"{flow:g}", f"{head:g}"
+			),
+		)
+	)
+	return 0
 
 
 def submersibles(hp: float, brand: str) -> list:
