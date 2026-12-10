@@ -1,0 +1,159 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-10 14:00:00.000000",
+ "description": "A panel catalogue: one brand, a range of watts and the panel's size. A panel item takes its length and width from the catalogue of its brand that covers its watts.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "brand",
+  "series",
+  "watt_from",
+  "watt_to",
+  "column_break_size",
+  "length_m",
+  "width_m",
+  "thickness_mm",
+  "weight_kg",
+  "file_section",
+  "datasheet",
+  "notes"
+ ],
+ "fields": [
+  {
+   "fieldname": "brand",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Brand",
+   "options": "Brand",
+   "reqd": 1
+  },
+  {
+   "description": "The model on the catalogue, e.g. JAM66D45.",
+   "fieldname": "series",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Series"
+  },
+  {
+   "fieldname": "watt_from",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "From (W)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "watt_to",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "To (W)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_size",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "length_m",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Panel Length (m)",
+   "precision": "3",
+   "reqd": 1
+  },
+  {
+   "fieldname": "width_m",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Panel Width (m)",
+   "precision": "3",
+   "reqd": 1
+  },
+  {
+   "fieldname": "thickness_mm",
+   "fieldtype": "Float",
+   "label": "Thickness (mm)"
+  },
+  {
+   "fieldname": "weight_kg",
+   "fieldtype": "Float",
+   "label": "Weight (kg)"
+  },
+  {
+   "fieldname": "file_section",
+   "fieldtype": "Section Break",
+   "label": "Catalogue"
+  },
+  {
+   "fieldname": "datasheet",
+   "fieldtype": "Attach",
+   "label": "Datasheet"
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-10 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SP Quotes",
+ "name": "SP Panel Datasheet",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SP Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SP Quote Creator"
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SP System Designer"
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SP Purchase Officer"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "series"
+}
