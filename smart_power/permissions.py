@@ -427,7 +427,9 @@ def station_has_permission(doc, ptype: str | None = None, user: str | None = Non
 		return True
 	if user in (doc.execution_owner, doc.collection_owner):
 		return True
-	owners = [frappe.db.get_value("SP Case", doc.case, "quote_creator"), *followers(doc.case)] if doc.case else []
+	owners = (
+		[frappe.db.get_value("SP Case", doc.case, "quote_creator"), *followers(doc.case)] if doc.case else []
+	)
 	reader = user == doc.sales_owner or user in owners
 	return reader and ptype in READ_PTYPES
 

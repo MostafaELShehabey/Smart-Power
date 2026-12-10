@@ -91,9 +91,7 @@ def followers(case) -> list[str]:
 	"""The follow-up owner first, then the co-followers in order."""
 	if isinstance(case, str):
 		owner = frappe.db.get_value(CASE, case, "follow_up_owner")
-		co = frappe.get_all(
-			FOLLOWER, {"parenttype": CASE, "parent": case}, pluck="user", order_by="idx asc"
-		)
+		co = frappe.get_all(FOLLOWER, {"parenttype": CASE, "parent": case}, pluck="user", order_by="idx asc")
 	else:
 		owner, co = case.get("follow_up_owner"), [r.user for r in case.get(TABLE) or [] if r.user]
 	return [u for u in [owner, *co] if u]

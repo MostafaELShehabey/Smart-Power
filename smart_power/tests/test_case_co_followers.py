@@ -35,9 +35,7 @@ class TestCaseCoFollowers(IntegrationTestCase):
 		self.assertFalse(case.co_followers_index)
 
 	def test_typed_shares_and_limits(self):
-		case = make_case(
-			follow_up_owner=self.owner, co_followers=[{"user": self.second, "share_pct": 30}]
-		)
+		case = make_case(follow_up_owner=self.owner, co_followers=[{"user": self.second, "share_pct": 30}])
 		self.assertEqual(case.follow_up_share, 70)
 		with self.assertRaises(frappe.ValidationError):
 			make_case(follow_up_owner=self.owner, co_followers=[{"user": self.second, "share_pct": 120}])

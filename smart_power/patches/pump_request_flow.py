@@ -15,7 +15,11 @@ from smart_power.sp_sales.quote_request import LIST_VALUE, PUMP_HP, SYSTEM_TYPE_
 
 HP, FLOW, LEVEL, DEPTH = "hp", "required_flow_m3h", "water_level_m", "pump_depth_m"
 RELABEL = {
-	LEVEL: (("منسوب المياه (متر)",), "Static Water Level (m)", "منسوب المياه الساكنة (العمق الاستاتيكي) (متر)"),
+	LEVEL: (
+		("منسوب المياه (متر)",),
+		"Static Water Level (m)",
+		"منسوب المياه الساكنة (العمق الاستاتيكي) (متر)",
+	),
 	DEPTH: (("عمق الطلمبة (متر)",), "Proposed Pump Depth (m)", "عمق الطلمبة المقترح (متر)"),
 }
 FLOW_ROW = {

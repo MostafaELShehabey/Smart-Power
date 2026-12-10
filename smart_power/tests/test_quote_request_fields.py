@@ -28,9 +28,7 @@ class TestRequestFields(IntegrationTestCase):
 
 	def test_the_flow_stands_for_the_power(self):
 		# 9-12-2026: with the required flow the power is not required
-		cleaned = clean_details(
-			PUMP, {"required_flow_m3h": "30", "well_depth_m": 120, "water_level_m": 40}
-		)
+		cleaned = clean_details(PUMP, {"required_flow_m3h": "30", "well_depth_m": 120, "water_level_m": 40})
 		self.assertEqual(cleaned["required_flow_m3h"], 30.0)
 		self.assertNotIn("hp", cleaned)
 		with self.assertRaises(frappe.MandatoryError):

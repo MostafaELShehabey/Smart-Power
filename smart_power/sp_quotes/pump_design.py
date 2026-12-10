@@ -11,8 +11,8 @@ the user typed is kept; only the empty inputs are worked out:
 2. the design head: the depth + 15 m (basin), + 35 m (drip or sprinkler, the default) or + 45 m
    (pivot) (rule 2, version 39);
 3. the pump: the power asked, or, when only the flow is asked (9-12-2026), the smallest power in
-   the price list whose rule pump gives that flow at the design head. Shakti from 5.5 to 40 HP, Ferat above 40 up to 300 HP, a submersible model of exactly
-   the pump's power whose table puts the design head at its best efficiency: in the middle of the
+   the price list whose rule pump gives that flow at the design head. Shakti from 5.5 to 40 HP,
+   Ferat above 40 up to 300 HP, a submersible model of exactly the pump's power whose table puts the design head at its best efficiency: in the middle of the
    table or to its left (its first flows), never past it (rule 2). The expected flow is the
    flow the pump gives at the design head, read on its curve;
 4. the motor: the pump's brand, the pump's power below 50 HP and one size up from 50 HP; the main

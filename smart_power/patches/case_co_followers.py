@@ -13,7 +13,9 @@ NEW = 'doc.follow_up_owner == frappe.session.user or ("|" + frappe.session.user 
 def execute():
 	if frappe.db.exists("Workflow", WORKFLOW):
 		rows = frappe.get_all(
-			"Workflow Transition", {"parenttype": "Workflow", "parent": WORKFLOW, "condition": OLD}, pluck="name"
+			"Workflow Transition",
+			{"parenttype": "Workflow", "parent": WORKFLOW, "condition": OLD},
+			pluck="name",
 		)
 		for name in rows:
 			frappe.db.set_value("Workflow Transition", name, "condition", NEW, update_modified=False)
