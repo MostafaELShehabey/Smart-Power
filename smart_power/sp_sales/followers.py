@@ -3,12 +3,14 @@ three colleagues, not one.
 
 The follow-up owner stays the case owner (the hand over, the call tasks and the station's sales
 owner follow them). Whoever takes the quote request picks the co-followers too, in order
-(follower 2, 3 …), from the colleagues with the follow-up role. A co-follower does on the case
+(follower 2, 3 …), from the whole team (10-12-2026: a colleague picked gets the follow-up
+role). A co-follower does on the case
 what the follow-up owner does: sees it and its customer, moves it through the workflow, logs
 calls, approves a version, says the customer intends to proceed. The sale splits between the
 follow-up owner and the co-followers: equally unless shares are typed.
 
     validate(doc)           the rows, the shares and the index (from SP Case validate)
+    check_follower(user)    an active member of the team; gives them the follow-up role
     followers(case)         the follow-up owner and the co-followers of a case (a doc or a name)
     is_follower(case, user)
     cases_of(user)          the cases a user follows up, as owner or co-follower
@@ -24,6 +26,7 @@ from frappe.utils import flt
 CASE, FOLLOWER = "SP Case", "SP Case Follower"
 TABLE, INDEX, SHARE = "co_followers", "co_followers_index", "follow_up_share"
 FOLLOWUP_ROLE = "SP Customer Followup"
+SYSTEM_USER = "System User"  # the team (a customer's or supplier's portal login never follows up)
 ADMIN_ROLES = ("SP Admin", "System Manager")
 SEP = "|"
 PERCENT = 100
@@ -39,9 +42,13 @@ def validate(doc) -> None:
 			continue
 		seen.add(row.user)
 		rows.append(row)
+	before = None if doc.is_new() else doc.get_doc_before_save()
+	had = {r.user for r in (before.get(TABLE) if before else None) or []}
 	for i, row in enumerate(rows, 1):
 		row.idx = i
-		_check_follower(row.user)
+		# only the newly picked are checked: a colleague who left keeps the old cases saveable
+		if row.user not in had:
+			check_follower(row.user)
 	doc.set(TABLE, rows)
 	_split_shares(doc)
 	doc.set(INDEX, (SEP + SEP.join(r.user for r in rows) + SEP) if rows else "")
@@ -62,15 +69,16 @@ def _is_admin() -> bool:
 	return user == "Administrator" or bool(set(ADMIN_ROLES) & set(frappe.get_roles(user)))
 
 
-def _check_follower(user: str) -> None:
-	if not frappe.db.get_value("User", user, "enabled"):
+def check_follower(user: str) -> None:
+	"""Any active member of the team may follow a customer up (10-12-2026): one picked without
+	the follow-up role gets it, so the case's workflow, calls and hand over open to them."""
+	enabled, user_type = frappe.db.get_value("User", user, ["enabled", "user_type"]) or (0, None)
+	if not enabled or user_type != SYSTEM_USER:
 		frappe.throw(_("{0} is not an active user.").format(frappe.bold(user)))
 	if FOLLOWUP_ROLE not in frappe.get_roles(user):
-		frappe.throw(
-			_("{0} does not follow up customers: give them the follow-up role first.").format(
-				frappe.bold(frappe.utils.get_fullname(user))
-			)
-		)
+		member = frappe.get_doc("User", user)
+		member.flags.ignore_permissions = True
+		member.add_roles(FOLLOWUP_ROLE)
 
 
 def _split_shares(doc) -> None:

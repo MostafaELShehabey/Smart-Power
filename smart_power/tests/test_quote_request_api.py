@@ -113,6 +113,18 @@ class TestQuoteRequestApi(IntegrationTestCase):
 		# … and the new customer is not left behind
 		self.assertFalse(frappe.db.exists("Customer", {"sp_mobile": "01007770004"}))
 
+	def test_the_whole_team_may_follow_up(self):
+		# 10-12-2026: the follow-up owner is picked from the whole team and gets the role
+		member = make_user("sp.qr47.team@example.com", ("quote_creator",))
+		owners = {u.name for u in as_user(self.maha, followup_owners)}
+		self.assertIn(member, owners)
+		self.assertNotIn("Administrator", owners)
+		result = as_user(
+			self.camelia, create_quote_request, self.request(mobile="01007770006", follow_up_owner=member)
+		)
+		self.assertEqual(frappe.db.get_value("SP Case", result["case"], "follow_up_owner"), member)
+		self.assertIn("SP Customer Followup", frappe.get_roles(member))
+
 	def test_marketing_picks_the_follow_up_owner(self):
 		owners = {u.name for u in as_user(self.maha, followup_owners)}
 		self.assertIn(self.camelia, owners)

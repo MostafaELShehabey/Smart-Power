@@ -44,9 +44,18 @@ class TestCaseCoFollowers(IntegrationTestCase):
 		case = self._case(self.owner, self.second, self.second)
 		self.assertEqual([r.user for r in case.co_followers], [self.second])
 
-	def test_only_followup_users(self):
-		with self.assertRaises(frappe.ValidationError):
-			self._case(self.driver)
+	def test_any_colleague_gets_the_follow_up_role(self):
+		# 10-12-2026: picked from the whole team; one without the role gets it
+		frappe.get_doc("User", self.driver).remove_roles("SP Customer Followup")
+		case = self._case(self.driver)
+		self.assertEqual([r.user for r in case.co_followers], [self.driver])
+		self.assertIn("SP Customer Followup", frappe.get_roles(self.driver))
+		frappe.db.set_value("User", self.driver, "enabled", 0)
+		try:
+			with self.assertRaises(frappe.ValidationError):
+				self._case(self.driver)
+		finally:
+			frappe.db.set_value("User", self.driver, "enabled", 1)
 
 	def test_co_follower_sees_and_moves_the_case(self):
 		case = self._case(self.second)
