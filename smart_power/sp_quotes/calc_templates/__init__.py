@@ -103,6 +103,32 @@ def add_pick_rules(template_key: str = PUMP_KEY) -> str | None:
 	return doc.name
 
 
+HP_INPUT, FLOW_INPUT = "hp", "required_flow_m3h"
+
+
+def hp_optional(template_key: str = PUMP_KEY) -> str | None:
+	"""The pump's power stops being required (9-12-2026): with the required flow instead, the pump
+	design picks the smallest pump that gives it (pump_design.hp_for_flow), and with neither it
+	asks for one. A new published version of the admin's published one, so their changes stay.
+	Returns the new version, or None when there is nothing to do."""
+	published = frappe.db.get_value(TEMPLATE, {"template_key": template_key, "is_published": 1}, "name")
+	if not published:
+		return None
+	source = frappe.get_doc(TEMPLATE, published)
+	if not any(row.input_key == HP_INPUT and row.reqd for row in source.inputs):
+		return None
+	doc = frappe.get_doc(TEMPLATE, source.new_version())
+	by_key = {row["input_key"]: row for row in template_data(PUMP_FILE)["inputs"]}
+	for row in doc.inputs:
+		if row.input_key == HP_INPUT:
+			row.reqd = 0
+		if row.input_key in (HP_INPUT, FLOW_INPUT):
+			row.help = by_key[row.input_key].get("help")
+	doc.save(ignore_permissions=True)
+	doc.publish()
+	return doc.name
+
+
 DESIGN_INPUTS = ("water_level_m", "irrigation")  # the pump design from the rules (pump_design)
 DESIGN_HELP = ("pump_depth", "required_head_m", "required_flow_m3h", "strings", "plant_ratio")
 HP_KW, RATED_KW = "hp * 0.746", "pump_kw(hp)"  # the drive and the panels on the rated kW

@@ -40,11 +40,13 @@ SOURCE_LIST = "Lead Source"
 INVALID, NEW, MINE, FEATURED, COLLEAGUE = "invalid", "new", "mine", "featured", "colleague"
 SYSTEM_TYPE_LIST = "System Type"
 META_KEY = "request_fields"
-NUMBER_TYPES = {"Float": flt, "Int": cint}
+PUMP_HP = "Pump HP"  # a power picked from the submersible pumps in the price list (9-12-2026)
+NUMBER_TYPES = {"Float": flt, "Int": cint, PUMP_HP: flt}
 TEXT_TYPES = {"Data", "Small Text", "Select"}
 LOAD_TABLE = "Load Table"  # shows the case's load table (SP Load Line) instead of a single value
 LIST = "List"  # the values of a list (X4), read when the form opens (SP-132)
 FIELD_TYPES = set(NUMBER_TYPES) | TEXT_TYPES | {"Check", LOAD_TABLE, LIST}
+REQD_UNLESS = "reqd_unless"  # required unless this other field is filled (the flow for the power)
 PAYMENT_LIST = "Financing Type"
 QUOTE_REQUEST_TASK, SITE_SURVEY_TASK = "Quote Request", "Site Survey"
 TASK_OPEN, TASK_CANCELLED = "Open", "Cancelled"
@@ -92,7 +94,7 @@ def clean_details(system_type: str | None, details) -> dict:
 			continue  # the loads are rows on the case, checked by check_loads
 		value = details.get(name)
 		if value in (None, ""):
-			if cint(field.get("reqd")):
+			if cint(field.get("reqd")) and not _filled(details.get(field.get(REQD_UNLESS) or "")):
 				frappe.throw(
 					_("{0} is required for this system type.").format(_label(field)), frappe.MandatoryError
 				)
@@ -113,6 +115,10 @@ def clean_details(system_type: str | None, details) -> dict:
 			value = cstr(value).strip()
 		cleaned[name] = value
 	return cleaned
+
+
+def _filled(value) -> bool:
+	return value not in (None, "") and not (isinstance(value, int | float) and not value)
 
 
 def summarize_request(system_type: str | None, details, load_count: int = 0) -> dict:
@@ -145,7 +151,14 @@ def summarize_request(system_type: str | None, details, load_count: int = 0) -> 
 def get_request_fields(system_type: str) -> list[dict]:
 	"""The fields the form shows for a system type."""
 	frappe.has_permission(CASE, "create", throw=True)
-	return request_fields(system_type)
+	return [_as_pump_hp(f) if f["fieldtype"] == PUMP_HP else f for f in request_fields(system_type)]
+
+
+def _as_pump_hp(field: dict) -> dict:
+	"""A Pump HP field asks like a Select of the pumps' powers in the price list, read now."""
+	from smart_power.sp_quotes.pump_design import pump_powers
+
+	return {**field, "fieldtype": "Select", "options": "\n".join(["", *(f"{hp:g}" for hp in pump_powers())])}
 
 
 @frappe.whitelist()
@@ -266,7 +279,8 @@ def create_quote_request(request: dict | str) -> dict:
 	"""Find or create the customer by mobile, then open a case in "Quote request".
 
 	request: system_type, mobile, customer_name, tier, region (new customers), channel,
-	follow_up_owner, location_text, geo, payment_method, site_visit_needed, request_notes,
+	follow_up_owner, co_followers (users, in order), location_text, geo, payment_method,
+	site_visit_needed, request_notes,
 	campaign (SP-52), lead (SP-51: the lead it came from), details ({fieldname: value}), loads ([{device, qty, watts, day_hours, night_hours}]),
 	photos (optional: names of image Files the user has just uploaded, attached to the case) and
 	indicative_inputs (optional, SP-49: the specs priced on the indicative page, recorded with
@@ -323,6 +337,8 @@ def create_quote_request(request: dict | str) -> dict:
 				"channel": request.get("channel"),
 				"requested_by": frappe.session.user,
 				"follow_up_owner": request.get("follow_up_owner") or _default_followup_owner(),
+				# follower 2, 3 … in the order picked (co-followers, 9-12-2026)
+				"co_followers": [{"user": u} for u in _user_list(request.get("co_followers"))],
 				"source": request.get("source") or None,
 				"campaign": request.get("campaign") or None,
 				"system_types": [{"system_type": request.system_type}],
@@ -351,6 +367,15 @@ def create_quote_request(request: dict | str) -> dict:
 		raise
 	after_request(case)
 	return {"case": case.name, "customer": customer, "new_customer": new_customer}
+
+
+def _user_list(value) -> list[str]:
+	"""Users from a list, or a JSON list, or a comma-separated text."""
+	if not value:
+		return []
+	if isinstance(value, str):
+		value = frappe.parse_json(value) if value.strip().startswith("[") else value.split(",")
+	return [cstr(u).strip() for u in value if cstr(u).strip()]
 
 
 def attach_photos(case, photos) -> None:
@@ -456,7 +481,7 @@ def check_loads(system_type: str | None, loads) -> None:
 		frappe.throw(_("{0} is required for this system type.").format(_label(field)), frappe.MandatoryError)
 
 
-ROW_KEYS = ("fieldname", "label", "label_ar", "fieldtype", "reqd", "options")
+ROW_KEYS = ("fieldname", "label", "label_ar", "fieldtype", "reqd", REQD_UNLESS, "options")
 
 
 def seed_request_fields() -> None:
@@ -517,6 +542,8 @@ def sync_request_fields(doc) -> None:
 		}
 		if row.label_ar:
 			field["label_ar"] = row.label_ar
+		if cint(row.reqd) and (row.get(REQD_UNLESS) or "").strip():
+			field[REQD_UNLESS] = row.get(REQD_UNLESS).strip()
 		if row.fieldtype in ("Select", LIST):
 			field["options"] = row.options.strip()
 		fields.append(field)

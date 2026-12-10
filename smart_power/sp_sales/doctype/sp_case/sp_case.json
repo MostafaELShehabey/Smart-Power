@@ -34,6 +34,9 @@
   "quote_creator",
   "column_break_owners",
   "follow_up_owner",
+  "follow_up_share",
+  "co_followers",
+  "co_followers_index",
   "last_action_at",
   "last_inactive_alert",
   "quote_due_at",
@@ -268,6 +271,30 @@
    "read_only_depends_on": "eval:!doc.__islocal"
   },
   {
+   "fieldname": "follow_up_share",
+   "fieldtype": "Percent",
+   "label": "Follow-up Owner Share (%)",
+   "read_only": 1,
+   "description": "The follow-up owner's share of the sale: what the co-followers' shares leave."
+  },
+  {
+   "fieldname": "co_followers",
+   "fieldtype": "Table",
+   "label": "Co-followers",
+   "options": "SP Case Follower",
+   "description": "Colleagues who follow the customer up with the follow-up owner, in order (follower 2, 3 …). They do on the case what the follow-up owner does; the sale splits between them.",
+   "read_only_depends_on": "eval:!doc.__islocal && !frappe.user.has_role('SP Admin') && !frappe.user.has_role('System Manager')"
+  },
+  {
+   "fieldname": "co_followers_index",
+   "fieldtype": "Small Text",
+   "label": "Co-followers Index",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "|user|user|: the co-followers, for the workflow's conditions."
+  },
+  {
    "fieldname": "last_action_at",
    "fieldtype": "Datetime",
    "label": "Last Action",
@@ -411,7 +438,7 @@
    "link_fieldname": "case"
   }
  ],
- "modified": "2026-11-22 06:00:00.000000",
+ "modified": "2026-12-09 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Sales",
  "name": "SP Case",

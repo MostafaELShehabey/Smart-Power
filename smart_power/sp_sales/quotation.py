@@ -329,11 +329,14 @@ def approve_version(quotation: str, reason: str | None = None) -> str:
 	if not doc.docstatus.is_submitted():
 		frappe.throw(_("Submit the quote before approving it."))
 	case = frappe.db.get_value(
-		CASE, doc.sp_case, ["status", "follow_up_owner", "quote_creator", "accepted_quotation"], as_dict=True
+		CASE,
+		doc.sp_case,
+		["name", "status", "follow_up_owner", "quote_creator", "accepted_quotation"],
+		as_dict=True,
 	)
 	if not _can_approve(case):
 		frappe.throw(
-			_("Only the case's follow-up owner, its quote creator or the admin can approve a version."),
+			_("Only the case's followers, its quote creator or the admin can approve a version."),
 			frappe.PermissionError,
 		)
 	if case.status in CLOSED_STATUSES:
@@ -380,4 +383,6 @@ def _can_approve(case) -> bool:
 	user = frappe.session.user
 	if user == "Administrator" or set(APPROVE_ROLES) & set(frappe.get_roles(user)):
 		return True
-	return user in (case.follow_up_owner, case.quote_creator)
+	from smart_power.sp_sales.followers import is_follower
+
+	return user == case.quote_creator or is_follower(case.name, user)  # a co-follower too

@@ -264,8 +264,16 @@
 				"fieldname": "hp",
 				"label": "Pump Power (HP)",
 				"label_ar": "قدرة الطلمبة (حصان)",
+				"fieldtype": "Pump HP",
+				"reqd": 1,
+				"reqd_unless": "required_flow_m3h"
+			},
+			{
+				"fieldname": "required_flow_m3h",
+				"label": "Required Flow (m³/h)",
+				"label_ar": "التصرف المطلوب (م³/ساعة)",
 				"fieldtype": "Float",
-				"reqd": 1
+				"reqd": 0
 			},
 			{
 				"fieldname": "well_depth_m",
@@ -276,15 +284,15 @@
 			},
 			{
 				"fieldname": "water_level_m",
-				"label": "Water Level (m)",
-				"label_ar": "منسوب المياه (متر)",
+				"label": "Static Water Level (m)",
+				"label_ar": "منسوب المياه الساكنة (العمق الاستاتيكي) (متر)",
 				"fieldtype": "Float",
 				"reqd": 1
 			},
 			{
 				"fieldname": "pump_depth_m",
-				"label": "Pump Depth (m)",
-				"label_ar": "عمق الطلمبة (متر)",
+				"label": "Proposed Pump Depth (m)",
+				"label_ar": "عمق الطلمبة المقترح (متر)",
 				"fieldtype": "Float",
 				"reqd": 0
 			}

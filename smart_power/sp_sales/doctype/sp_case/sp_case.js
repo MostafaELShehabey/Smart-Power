@@ -47,8 +47,11 @@ frappe.ui.form.on("SP Case", {
 			frm.add_custom_button(__("Log call"), () => sp_log_call_dialog(frm));
 		}
 		// the customer will go ahead: a review task for the admin; the deposit marks the win (SP-70)
-		const owner_or_admin =
-			frm.doc.follow_up_owner === frappe.session.user || ["SP Admin", "System Manager"].some((r) => frappe.user.has_role(r));
+		// the follow-up owner and the co-followers (9-12-2026), or the admin
+		const follower =
+			frm.doc.follow_up_owner === frappe.session.user ||
+			(frm.doc.co_followers || []).some((r) => r.user === frappe.session.user);
+		const owner_or_admin = follower || ["SP Admin", "System Manager"].some((r) => frappe.user.has_role(r));
 		if (!frm.is_new() && owner_or_admin && ["Sent to customer", "Follow-up"].includes(frm.doc.status)) {
 			frm.add_custom_button(__("Intends to Proceed"), () => sp.sales.intends_to_proceed(frm.doc.name, () => frm.reload_doc()));
 		}

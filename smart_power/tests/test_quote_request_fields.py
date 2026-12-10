@@ -6,7 +6,12 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from smart_power.sp_core.services.lists import by_code
-from smart_power.sp_sales.quote_request import clean_details, request_fields, seed_request_fields
+from smart_power.sp_sales.quote_request import (
+	clean_details,
+	get_request_fields,
+	request_fields,
+	seed_request_fields,
+)
 from smart_power.tests.test_case import make_case
 
 PUMP = "System Type-PUMP"
@@ -18,8 +23,22 @@ class TestRequestFields(IntegrationTestCase):
 
 	def test_pump_asks_hp_well_water_level_and_pump_depth(self):
 		names = [f["fieldname"] for f in request_fields(PUMP)]
-		self.assertEqual(names, ["hp", "well_depth_m", "water_level_m", "pump_depth_m"])
+		self.assertEqual(names, ["hp", "required_flow_m3h", "well_depth_m", "water_level_m", "pump_depth_m"])
 		self.assertEqual(request_fields(by_code("System Type", "LIGHTING")), [])
+
+	def test_flow_stands_for_the_power(self):
+		# 9-12-2026: with the required flow the power is not required
+		cleaned = clean_details(PUMP, {"required_flow_m3h": "30", "well_depth_m": 120, "water_level_m": 40})
+		self.assertEqual(cleaned["required_flow_m3h"], 30.0)
+		self.assertNotIn("hp", cleaned)
+		with self.assertRaises(frappe.MandatoryError):
+			clean_details(PUMP, {"well_depth_m": 120, "water_level_m": 40})
+
+	def test_hp_is_picked_from_the_pumps(self):
+		hp = next(f for f in get_request_fields(PUMP) if f["fieldname"] == "hp")
+		self.assertEqual(hp["fieldtype"], "Select")
+		self.assertEqual(hp["options"].split("\n")[0], "")
+		self.assertEqual(clean_details(PUMP, {"hp": "20", "well_depth_m": 1, "water_level_m": 1})["hp"], 20.0)
 
 	def test_only_the_types_fields_are_kept_as_numbers(self):
 		cleaned = clean_details(

@@ -21,6 +21,7 @@ from frappe.model.workflow import get_workflow, get_workflow_safe_globals
 from frappe.utils import add_days, get_datetime, get_fullname, getdate, now_datetime
 
 from smart_power.permissions import _case_sees_all
+from smart_power.sp_sales.followers import cases_of, is_follower
 from smart_power.sp_sales.followup import _close_call_tasks
 
 CASE, CALL, TASK, QUOTE = "SP Case", "SP Call Log", "SP Task", "Quotation"
@@ -60,6 +61,7 @@ CARD_FIELDS = [
 	"channel",
 	"status",
 	"follow_up_owner",
+	"co_followers_index",  # the workflow's conditions read it (co-followers)
 	"quote_creator",
 	"requested_by",
 	"accepted_quotation",
@@ -108,21 +110,22 @@ def _columns() -> list[dict]:
 def _filters(filters: dict, sees_all: bool) -> dict | None:
 	"""Board filters as case filters; None when nothing can match."""
 	where = {}
-	if not sees_all:
-		where["follow_up_owner"] = frappe.session.user
-	elif filters.get("owner"):
-		where["follow_up_owner"] = filters["owner"]
+	names = None
+	# the cases a user follows up, as the owner or a co-follower
+	follower = frappe.session.user if not sees_all else filters.get("owner")
+	if follower:
+		names = set(cases_of(follower))
 	if filters.get("channel"):
 		where["channel"] = filters["channel"]
-	names = None
 	if filters.get("system_type"):
-		names = set(
+		typed = set(
 			frappe.get_all(
 				"SP Case System Type",
 				{"parenttype": CASE, "system_type": filters["system_type"]},
 				pluck="parent",
 			)
 		)
+		names = typed if names is None else names & typed
 	if filters.get("region"):
 		customers = frappe.get_all("Customer", {"sp_region": filters["region"]}, pluck="name")
 		where["customer"] = ("in", customers or [""])
@@ -285,7 +288,8 @@ def _may_intend(row) -> bool:
 	"""A drop on Won is "intends to proceed" (SP-70): a sent quote's follow-up owner, or the admin."""
 	if row.status not in INTEND_FROM:
 		return False
-	return frappe.session.user in (row.follow_up_owner, "Administrator") or ADMIN_ROLE in frappe.get_roles()
+	user = frappe.session.user
+	return user == "Administrator" or ADMIN_ROLE in frappe.get_roles() or is_follower(row.name, user)
 
 
 def _moves(row, transitions: list) -> list[str]:

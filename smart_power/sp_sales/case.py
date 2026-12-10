@@ -13,7 +13,7 @@ from frappe import _
 from frappe.utils import now_datetime, today
 
 from smart_power.sp_core.services.audit import audited
-from smart_power.sp_sales import quote_clock
+from smart_power.sp_sales import followers, quote_clock
 from smart_power.sp_sales.quote_request import PAYMENT_LIST, SOURCE_LIST, clean_details
 
 DOCTYPE = "SP Case"
@@ -37,6 +37,7 @@ def validate(doc) -> None:
 		frappe.throw(_("Choose the customer."), frappe.MandatoryError)
 	if not doc.follow_up_owner:
 		frappe.throw(_("A case always has a follow-up owner."), frappe.MandatoryError)
+	followers.validate(doc)  # the co-followers and the sale's split
 	if doc.status == LOST and not doc.lost_reason:
 		frappe.throw(_("A lost case needs a lost reason."), frappe.MandatoryError)
 	_check_list(doc.lost_reason, LOST_REASON_LIST)

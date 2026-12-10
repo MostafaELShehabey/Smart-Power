@@ -128,7 +128,7 @@ def _check_can_discount(doc):
 		)
 	if not _can_approve(case):
 		frappe.throw(
-			_("Only the case's follow-up owner, its quote creator or the admin can give a discount."),
+			_("Only the case's followers, its quote creator or the admin can give a discount."),
 			frappe.PermissionError,
 		)
 	if doc.docstatus.is_cancelled():

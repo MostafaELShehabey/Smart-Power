@@ -13,6 +13,7 @@ import frappe
 from frappe import _
 
 from smart_power.sp_core.setup.role_catalogue import COST_ROLES
+from smart_power.sp_sales.followers import followers, is_follower, sql_is_follower
 
 # Keys every API removes for users without cost access.
 COST_KEYS = ("cost", "cost_date", "cost_supplier", "list_price", "list_date", "list_supplier", "margin_pct")
@@ -70,7 +71,10 @@ def case_query_conditions(user: str | None = None) -> str:
 	if _case_sees_all(user):
 		return ""
 	u = frappe.db.escape(user)
-	cond = f"(`tabSP Case`.follow_up_owner = {u} or `tabSP Case`.requested_by = {u} or `tabSP Case`.quote_creator = {u}"
+	cond = (
+		f"({sql_is_follower('`tabSP Case`', u)} or `tabSP Case`.requested_by = {u}"
+		f" or `tabSP Case`.quote_creator = {u}"
+	)
 	roles = frappe.get_roles(user)
 	if QUOTE_CREATOR in roles:
 		cond += f" or (`tabSP Case`.status = {frappe.db.escape(OPEN_REQUEST)} and ifnull(`tabSP Case`.quote_creator, '') = '')"
@@ -89,7 +93,7 @@ def case_has_permission(doc, ptype: str | None = None, user: str | None = None) 
 		return False
 	if _case_sees_all(user):
 		return True
-	if user in (doc.follow_up_owner, doc.requested_by, doc.quote_creator):
+	if user in (doc.requested_by, doc.quote_creator) or is_follower(doc, user):
 		return True
 	roles = frappe.get_roles(user)
 	if set(CONTRACT_ROLES) & set(roles) and frappe.db.get_value("SP Case", doc.name, "accepted_quotation"):
@@ -344,7 +348,7 @@ def customer_query_conditions(user: str | None = None) -> str:
 	u = frappe.db.escape(user)
 	cases = (
 		"select 1 from `tabSP Case` c where c.customer = `tabCustomer`.name and "
-		f"(c.follow_up_owner = {u} or c.requested_by = {u} or c.quote_creator = {u})"
+		f"({sql_is_follower('c', u)} or c.requested_by = {u} or c.quote_creator = {u})"
 	)
 	any_case = "select 1 from `tabSP Case` c where c.customer = `tabCustomer`.name"
 	return (
@@ -359,10 +363,14 @@ def customer_is_mine(customer: str, user: str) -> bool:
 	if owner == user:
 		return True
 	cases = frappe.get_all(
-		"SP Case", {"customer": customer}, ["follow_up_owner", "requested_by", "quote_creator"]
+		"SP Case", {"customer": customer}, ["name", "follow_up_owner", "requested_by", "quote_creator"]
 	)
 	if any(user in (c.follow_up_owner, c.requested_by, c.quote_creator) for c in cases):
 		return True
+	if cases and frappe.db.exists(
+		"SP Case Follower", {"parenttype": "SP Case", "parent": ("in", [c.name for c in cases]), "user": user}
+	):
+		return True  # a co-follower of one of its cases
 	return not owner and not cases
 
 
@@ -406,7 +414,8 @@ def station_query_conditions(user: str | None = None, doctype: str | None = None
 	t = "`tabSP Station`"
 	return (
 		f"({t}.execution_owner = {u} or {t}.collection_owner = {u} or {t}.sales_owner = {u}"
-		f" or {t}.`case` in (select name from `tabSP Case` where quote_creator = {u} or follow_up_owner = {u}))"
+		f" or {t}.`case` in (select c.name from `tabSP Case` c where c.quote_creator = {u}"
+		f" or {sql_is_follower('c', u)}))"
 	)
 
 
@@ -419,9 +428,9 @@ def station_has_permission(doc, ptype: str | None = None, user: str | None = Non
 	if user in (doc.execution_owner, doc.collection_owner):
 		return True
 	owners = (
-		frappe.db.get_value("SP Case", doc.case, ["quote_creator", "follow_up_owner"]) if doc.case else None
+		[frappe.db.get_value("SP Case", doc.case, "quote_creator"), *followers(doc.case)] if doc.case else []
 	)
-	reader = user == doc.sales_owner or user in (owners or ())
+	reader = user == doc.sales_owner or user in owners
 	return reader and ptype in READ_PTYPES
 
 
