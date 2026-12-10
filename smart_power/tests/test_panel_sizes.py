@@ -3,7 +3,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from smart_power.sp_quotes.panel_sizes import PANELS, panel_query, panel_size, size_for
+from smart_power.sp_quotes.panel_sizes import PANELS, panel_query, panel_size, seed_datasheets, size_for
 from smart_power.sp_stock.item import seed_item_groups
 
 BRAND = "SP-T-PANEL-BRAND"
@@ -77,3 +77,12 @@ class TestPanelSizes(IntegrationTestCase):
 		names = [r[0] for r in panel_query("Item", "T-PICK", "name", 0, 20, {})]
 		self.assertIn("PNL-T-PICK-635", names)
 		self.assertNotIn("INV-T-PICK", names)
+
+	def test_the_folders_catalogues_are_seeded_once(self):
+		seed_datasheets()
+		self.assertEqual(seed_datasheets(), [])
+		ja = frappe.db.get_value("Brand", {"name": ("like", "ja")}, "name")
+		self.assertEqual(
+			{k: v for k, v in size_for(ja, 635).items() if k != "datasheet"},
+			{"length_m": 2.382, "width_m": 1.134},
+		)

@@ -13,6 +13,8 @@ so whoever picks the panel never types its size:
 The newest catalogue wins where two cover the same watts. A size typed on the item is kept.
 """
 
+import os
+
 import frappe
 from frappe import _
 from frappe.utils import cint, flt
@@ -117,3 +119,29 @@ def panel_query(doctype, txt, searchfield, start, page_len, filters):
 		page_length=page_len,
 		as_list=True,
 	)
+
+
+SEED_FILE = os.path.join(os.path.dirname(__file__), "panel_datasheets.json")
+
+
+def _brand(name: str) -> str:
+	"""The live Brand of that name, case ignored; made if the company has none yet."""
+	for brand in frappe.get_all("Brand", pluck="name"):
+		if brand.strip().upper() == name.strip().upper():
+			return brand
+	frappe.get_doc({"doctype": "Brand", "brand": name}).insert(ignore_permissions=True)
+	return name
+
+
+def seed_datasheets() -> list[str]:
+	"""The catalogues read from the company's PANEL folder, once each; saving one fills its panels."""
+	made = []
+	for row in frappe.get_file_json(SEED_FILE)["datasheets"]:
+		brand = _brand(row["brand"])
+		key = {"brand": brand, "series": row["series"], "watt_from": row["watt_from"]}
+		if frappe.db.exists(DATASHEET, key):
+			continue
+		doc = frappe.get_doc({"doctype": DATASHEET, **row, "brand": brand})
+		doc.insert(ignore_permissions=True)
+		made.append(doc.name)
+	return made
