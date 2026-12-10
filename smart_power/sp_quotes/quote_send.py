@@ -217,7 +217,6 @@ def mark_case_sent(case) -> None:
 
 def notify(doc, case) -> None:
 	from smart_power.notify import send
-
 	from smart_power.sp_sales.followers import followers
 
 	# the requester and every follower (the co-followers too)
