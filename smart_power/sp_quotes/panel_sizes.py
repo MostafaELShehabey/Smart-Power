@@ -47,9 +47,8 @@ def size_for(brand: str | None, watt: float | None) -> dict | None:
 
 
 def _is_panel(doc) -> bool:
-	return doc.get("item_group") == PANELS or frappe.db.get_value(
-		"Item Group", doc.get("item_group"), "parent_item_group"
-	) == PANELS
+	group = doc.get("item_group")
+	return group == PANELS or frappe.db.get_value("Item Group", group, "parent_item_group") == PANELS
 
 
 def fill_item(doc, method=None) -> None:
