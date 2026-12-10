@@ -25,6 +25,7 @@ from frappe.utils import cint, cstr, flt
 from smart_power.sp_core.services import lists
 from smart_power.sp_core.setup.seed import defaults
 from smart_power.sp_sales.customer import find_by_mobile, is_valid_mobile, normalize_mobile
+from smart_power.sp_sales.followers import check_follower
 
 CASE = "SP Case"
 LIST_VALUE = "SP List Value"
@@ -33,6 +34,8 @@ CLOSED_STATUSES = ("Won", "Lost")
 ADMIN_ROLE = "SP Admin"
 QUOTE_CREATOR_ROLE = "SP Quote Creator"
 FOLLOWUP_ALL_ROLE = "SP Followup All"
+SYSTEM_USER = "System User"
+NOT_TEAM = ("Administrator", "Guest")
 INSTALLATION_MANAGER_ROLE = "SP Installation Manager"
 MARKETING_ROLE = "SP Marketing Agent"
 MARKETING_CHANNEL = "Marketing"
@@ -258,14 +261,14 @@ def _users_with(role: str) -> list[str]:
 
 @frappe.whitelist()
 def followup_owners() -> list[dict]:
-	"""Enabled users who follow up customers: the choices for the case's follow-up owner.
-	`lead` marks the follow-up lead (SP Followup All, كاميليا), marketing's default."""
+	"""The whole team (enabled system users): the choices for the case's follow-up owner and its
+	co-followers (10-12-2026: whoever takes the request picks any colleague; one picked gets the
+	follow-up role). `lead` marks the follow-up lead (SP Followup All, كاميليا), marketing's default."""
 	frappe.has_permission(CASE, "create", throw=True)
-	users = frappe.get_all("Has Role", {"role": FOLLOWUP_ROLE, "parenttype": "User"}, pluck="parent")
 	leads = set(_users_with(FOLLOWUP_ALL_ROLE))
 	owners = frappe.get_all(
 		"User",
-		filters={"name": ("in", users or [""]), "enabled": 1},
+		filters={"user_type": SYSTEM_USER, "enabled": 1, "name": ("not in", NOT_TEAM)},
 		fields=["name", "full_name"],
 		order_by="full_name asc",
 	)
@@ -330,13 +333,16 @@ def create_quote_request(request: dict | str) -> dict:
 			)
 			new_customer = True
 
+		owner = request.get("follow_up_owner") or _default_followup_owner()
+		if request.get("follow_up_owner"):
+			check_follower(owner)  # any member of the team; gives them the follow-up role (10-12-2026)
 		case = frappe.get_doc(
 			{
 				"doctype": CASE,
 				"customer": customer,
 				"channel": request.get("channel"),
 				"requested_by": frappe.session.user,
-				"follow_up_owner": request.get("follow_up_owner") or _default_followup_owner(),
+				"follow_up_owner": owner,
 				# follower 2, 3 … in the order picked (co-followers, 9-12-2026)
 				"co_followers": [{"user": u} for u in _user_list(request.get("co_followers"))],
 				"source": request.get("source") or None,

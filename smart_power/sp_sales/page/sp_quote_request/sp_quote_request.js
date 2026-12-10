@@ -1,4 +1,4 @@
-// C3 Quote request (SP-47): system type first, then only that type's fields; the mobile
+// C3 Quote request (SP-47): the customer, then the system type and only that type's fields; the mobile
 // finds a returning customer instead of making a duplicate. Saving opens the case.
 // The rules are on the server (smart_power.sp_sales.quote_request).
 
@@ -40,28 +40,7 @@ class SPQuoteRequest {
 		this.form = new frappe.ui.FieldGroup({
 			parent: this.$main,
 			fields: [
-				{ fieldtype: "Section Break", label: __("System Type") },
-				{
-					fieldname: "system_type",
-					fieldtype: "Link",
-					options: "SP List Value",
-					label: __("System Type"),
-					reqd: 1,
-					get_query: () => ({ filters: { list_name: "System Type", is_active: 1 } }),
-					change: () => this.load_request_fields(),
-				},
-				{ fieldtype: "HTML", fieldname: "details_area" },
-				{ fieldtype: "Section Break", label: __("Location and Payment") },
-				{ fieldname: "location_text", fieldtype: "Data", label: __("Location") },
-				{
-					fieldname: "payment_method",
-					fieldtype: "Link",
-					options: "SP List Value",
-					label: __("Payment Method"),
-					get_query: () => ({ filters: { list_name: "Financing Type", is_active: 1 } }),
-				},
-				{ fieldtype: "Column Break" },
-				{ fieldname: "geo", fieldtype: "Geolocation", label: __("Location Pin") },
+				// the customer first, then the station, the case, and the location last (10-12-2026)
 				{ fieldtype: "Section Break", label: __("Customer") },
 				{
 					fieldname: "mobile",
@@ -90,6 +69,17 @@ class SPQuoteRequest {
 					label: __("Region"),
 					get_query: () => ({ filters: { list_name: "Region", is_active: 1 } }),
 				},
+				{ fieldtype: "Section Break", label: __("Station Details") },
+				{
+					fieldname: "system_type",
+					fieldtype: "Link",
+					options: "SP List Value",
+					label: __("System Type"),
+					reqd: 1,
+					get_query: () => ({ filters: { list_name: "System Type", is_active: 1 } }),
+					change: () => this.load_request_fields(),
+				},
+				{ fieldtype: "HTML", fieldname: "details_area" },
 				{ fieldtype: "Section Break", label: __("Case") },
 				{
 					fieldname: "channel",
@@ -145,6 +135,17 @@ class SPQuoteRequest {
 				{ fieldname: "site_visit_needed", fieldtype: "Check", label: __("Site Visit Needed") },
 				{ fieldname: "request_notes", fieldtype: "Small Text", label: __("Request Notes") },
 				{ fieldname: "photos_area", fieldtype: "HTML", label: __("Photos") },
+				{ fieldtype: "Section Break", label: __("Location and Payment") },
+				{ fieldname: "location_text", fieldtype: "Data", label: __("Location") },
+				{
+					fieldname: "payment_method",
+					fieldtype: "Link",
+					options: "SP List Value",
+					label: __("Payment Method"),
+					get_query: () => ({ filters: { list_name: "Financing Type", is_active: 1 } }),
+				},
+				{ fieldtype: "Column Break" },
+				{ fieldname: "geo", fieldtype: "Geolocation", label: __("Location Pin") },
 			],
 		});
 		this.form.make();
