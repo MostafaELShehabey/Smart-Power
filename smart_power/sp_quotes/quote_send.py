@@ -220,7 +220,7 @@ def notify(doc, case) -> None:
 	from smart_power.sp_sales.followers import followers
 
 	# the requester and every follower (the co-followers too)
-	users = sorted({u for u in (case.get("requested_by"), *followers(case.name)) if u})
+	users = sorted({u for u in (case.get("requested_by"), *followers(case)) if u})
 	if not users:
 		return
 	send(

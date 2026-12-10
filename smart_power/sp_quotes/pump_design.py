@@ -230,6 +230,8 @@ def flow_at(points, head: float) -> tuple[float | None, float | None]:
 def pump_powers() -> list[float]:
 	"""The powers of the submersible pumps in the price list, smallest first: the request's choices
 	(9-12-2026) and the powers tried when only the flow is asked."""
+	if not frappe.db.exists("Item Group", PUMPS):
+		return []
 	groups = [PUMPS, *get_descendants_of("Item Group", PUMPS)]
 	items = frappe.get_all(
 		"Item", {"item_group": ("in", groups), "disabled": 0, "sp_hp": (">", 0)}, ["name", "sp_hp"]

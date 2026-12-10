@@ -36,6 +36,9 @@ PRICE_CHECK_ACTION = "Price Check Only"
 PANELS_LINE = "panels"  # a template's panels line counts its quantity in watts
 WATTS_PER_KW = 1000  # sp-allow-number: a unit conversion
 CACHE_SECONDS = 3600  # sp-allow-number: an hour; a price change starts a new cache key
+# the pump's power is not required on a formal quote (the flow can stand for it, 9-12-2026), but
+# the quick price asks it
+ALWAYS_ASKED = ("hp",)
 
 
 def check_access() -> None:
@@ -52,7 +55,8 @@ def indicative_form(system_type: str) -> dict:
 		return {"template": None, "inputs": []}
 	inputs = frappe.get_all(
 		"SP Calc Template Input",
-		filters={"parent": template, "parenttype": TEMPLATE, "reqd": 1},
+		filters={"parent": template, "parenttype": TEMPLATE},
+		or_filters={"reqd": 1, "input_key": ("in", ALWAYS_ASKED)},
 		fields=["input_key", "label", "input_type", "options", "help"],
 		order_by="idx asc",
 	)

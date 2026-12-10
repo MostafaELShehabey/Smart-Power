@@ -118,7 +118,7 @@ class TestQueueColumns(IntegrationTestCase):
 
 		pump = summarize_request("System Type-PUMP", {"hp": 5, "well_depth_m": 60})
 		self.assertEqual(len(pump["key_data"]), 2)
-		self.assertEqual(len(pump["missing_fields"]), 2)
+		self.assertEqual(len(pump["missing_fields"]), 3)  # the flow, the water level, the pump depth
 		hybrid = summarize_request("System Type-HYBRID", {}, load_count=0)
 		self.assertEqual(len(hybrid["missing_fields"]), 1)
 		self.assertEqual(summarize_request("System Type-HYBRID", {}, load_count=3)["missing_fields"], [])

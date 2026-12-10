@@ -26,7 +26,7 @@ class TestRequestFields(IntegrationTestCase):
 		self.assertEqual(names, ["hp", "required_flow_m3h", "well_depth_m", "water_level_m", "pump_depth_m"])
 		self.assertEqual(request_fields(by_code("System Type", "LIGHTING")), [])
 
-	def test_the_flow_stands_for_the_power(self):
+	def test_flow_stands_for_the_power(self):
 		# 9-12-2026: with the required flow the power is not required
 		cleaned = clean_details(PUMP, {"required_flow_m3h": "30", "well_depth_m": 120, "water_level_m": 40})
 		self.assertEqual(cleaned["required_flow_m3h"], 30.0)
@@ -34,7 +34,7 @@ class TestRequestFields(IntegrationTestCase):
 		with self.assertRaises(frappe.MandatoryError):
 			clean_details(PUMP, {"well_depth_m": 120, "water_level_m": 40})
 
-	def test_the_power_is_picked_from_the_pumps(self):
+	def test_hp_is_picked_from_the_pumps(self):
 		hp = next(f for f in get_request_fields(PUMP) if f["fieldname"] == "hp")
 		self.assertEqual(hp["fieldtype"], "Select")
 		self.assertEqual(hp["options"].split("\n")[0], "")
