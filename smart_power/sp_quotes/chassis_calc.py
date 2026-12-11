@@ -136,6 +136,13 @@ def apply(doc) -> None:
 		frappe.throw(
 			_("Factory {0} takes 1 to {1} supports per stand.").format(doc.factory, f["max_supports"])
 		)
+	if doc.panel_item and not (flt(doc.panel_width_m) and flt(doc.panel_length_m)):
+		# the panel's size from its item, else from its brand's catalogue (10-12-2026)
+		from smart_power.sp_quotes.panel_sizes import panel_size
+
+		size = panel_size(doc.panel_item)
+		doc.panel_length_m = flt(doc.panel_length_m) or size.get("length_m")
+		doc.panel_width_m = flt(doc.panel_width_m) or size.get("width_m")
 	if flt(doc.panel_width_m) <= 0:
 		frappe.throw(_("Give the panel width, or a panel item with its size."))
 	if doc.quotation and not doc.customer_name:

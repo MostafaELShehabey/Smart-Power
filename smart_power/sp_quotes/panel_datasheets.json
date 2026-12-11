@@ -1,0 +1,23 @@
+{
+ "_source": "Panel catalogues in the company's PANEL catalogue folder, read 10-12-2026 (Eng. Mohamed). Sizes in metres, thickness in mm, weight in kg. Where two sheets of one family share a size they are one row.",
+ "datasheets": [
+  {"brand": "JA", "series": "JAM66D45 LB", "watt_from": 595, "watt_to": 655, "length_m": 2.382, "width_m": 1.134, "thickness_mm": 30, "weight_kg": 33.1, "notes": "JAM66D45 595-620 LB (Global-EN-20240326A) and 630-655 LB (20260121A)"},
+  {"brand": "JA", "series": "JAM66D46 LB", "watt_from": 695, "watt_to": 720, "length_m": 2.384, "width_m": 1.303, "thickness_mm": 33, "weight_kg": 38.2, "notes": "JAM66D46 695-720 LB (Global-EN-20250701A)"},
+  {"brand": "JA", "series": "JAM72S30 GR", "watt_from": 540, "watt_to": 565, "length_m": 2.278, "width_m": 1.134, "thickness_mm": 30, "weight_kg": 27.3, "notes": "JAM72S30 540-565/GR (Global_EN_20220921A)"},
+  {"brand": "TONGWEI", "series": "TWMNH-66HD", "watt_from": 610, "watt_to": 630, "length_m": 2.382, "width_m": 1.134, "thickness_mm": 30, "weight_kg": 32.5, "notes": "TWMNH-66HD 610-630W (Preview-20250410)"},
+  {"brand": "TONGWEI", "series": "TWMNF-66HD", "watt_from": 700, "watt_to": 720, "length_m": 2.384, "width_m": 1.303, "thickness_mm": 33, "weight_kg": 37.9, "notes": "TWMNF-66HD 700-720W (Preview-20240703)"},
+  {"brand": "CANADIAN", "series": "CS7N-TB-AG", "watt_from": 685, "watt_to": 715, "length_m": 2.384, "width_m": 1.303, "thickness_mm": 33, "weight_kg": 37.8, "notes": "TOPBiHiKu7 CS7N-TB-AG 685-715W (V1.7)"},
+  {"brand": "JINKO", "series": "JKM-N-66HL4M-BDV", "watt_from": 600, "watt_to": 625, "length_m": 2.382, "width_m": 1.134, "thickness_mm": 30, "weight_kg": 32.4, "notes": "JKM600-625N-66HL4M-BDV-F1-EN"},
+  {"brand": "JINKO", "series": "JKM-N-66HL4M-(V)", "watt_from": 610, "watt_to": 635, "length_m": 2.382, "width_m": 1.134, "thickness_mm": 35, "weight_kg": 28.2, "notes": "Tiger Neo JKM610-635N-66HL4M-(V)-F2-EN"},
+  {"brand": "LONGI", "series": "LR8-66HGD (Hi-MO 7)", "watt_from": 595, "watt_to": 625, "length_m": 2.382, "width_m": 1.134, "thickness_mm": 30, "weight_kg": 33.5, "notes": "LR8-66HGD 595-625M (20240705V03)"},
+  {"brand": "LONGI", "series": "LR7-72HVD (Hi-MO X10)", "watt_from": 640, "watt_to": 665, "length_m": 2.382, "width_m": 1.134, "thickness_mm": 30, "weight_kg": 33.5, "notes": "LR7-72HVD 640-665M (20250313 BGV03)"},
+  {"brand": "TRINA", "series": "Vertex backsheet", "watt_from": 585, "watt_to": 605, "length_m": 2.172, "width_m": 1.303, "thickness_mm": 35, "weight_kg": 30.9, "notes": "TRINA 605 W Vertex datasheet (TSM_EN_2020_PA2)"},
+  {"brand": "TRINA", "series": "Vertex N NEG19RC.20", "watt_from": 610, "watt_to": 630, "length_m": 2.382, "width_m": 1.134, "thickness_mm": 30, "weight_kg": 33.0, "notes": "Vertex NEG19RC.20 605-630 (TSM_EN_2024_C_S3); 605 W is left to the Vertex backsheet sheet"},
+  {"brand": "TRINA", "series": "Vertex N NEG21C.20", "watt_from": 685, "watt_to": 720, "length_m": 2.384, "width_m": 1.303, "thickness_mm": 33, "weight_kg": 38.3, "notes": "Vertex NEG21C.20 695-720 (TSM_EN_2024_B_S1) and TRINA 710 bifacial 685-710 (TSM_EN_2023_D)"},
+  {"brand": "RISEN", "series": "RSM132-8-BNDG", "watt_from": 695, "watt_to": 720, "length_m": 2.384, "width_m": 1.303, "thickness_mm": 33, "weight_kg": 38.3, "notes": "RSM132-8-695-720BNDG (REM132-BNDG-EN-H2-1-2024)"},
+  {"brand": "ASTRO", "series": "CHSM66N(DG)F-BH", "watt_from": 700, "watt_to": 725, "length_m": 2.384, "width_m": 1.303, "thickness_mm": 33, "notes": "Size from the catalogue's file name: CHSM66N(DG)F-BH 700-725, 2384x1303x33"},
+  {"brand": "AIKO", "series": "A-MAH72Mw", "watt_from": 590, "watt_to": 610, "length_m": 2.278, "width_m": 1.134, "thickness_mm": 30, "notes": "Size from the catalogue's file name: A-MAH72Mw 590-610, 2278x1134x30"},
+  {"brand": "AIKO", "series": "A-GRH78Dw", "watt_from": 765, "watt_to": 800, "length_m": 2.465, "width_m": 1.303, "thickness_mm": 33, "notes": "Size from the catalogue's file name: A-GRH78Dw 765-800, 2465x1303x33"},
+  {"brand": "ZN SHINE", "series": "ZXM8-GPLDD132", "watt_from": 695, "watt_to": 730, "length_m": 2.384, "width_m": 1.303, "thickness_mm": 30, "notes": "Size from the catalogue's file name: ZXM8-GPLDD132 695-730, 2384x1303x30"}
+ ]
+}

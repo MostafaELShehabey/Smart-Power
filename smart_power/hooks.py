@@ -293,6 +293,8 @@ doc_events = {
 			"smart_power.sp_stock.item.validate",
 			# one searchable spelling of its code and names (SP-41)
 			"smart_power.sp_core.search_key.set_item_key",
+			# a panel's length and width from its brand's catalogue (10-12-2026)
+			"smart_power.sp_quotes.panel_sizes.fill_item",
 		]
 	},
 	# Quotation belongs to an SP Case (SP-54)
