@@ -30,6 +30,7 @@ SEED_FILE = os.path.join(os.path.dirname(__file__), "price_book_seed.json")
 # the header and footer of the company's paper, on every page of a printed list
 PAPER_HEADER = "/assets/smart_power/images/sp_paper_header.png"
 PAPER_FOOTER = "/assets/smart_power/images/sp_paper_footer.png"
+PRINT_TEMPLATE = "smart_power/templates/print/price_book.html"
 MODEL_COLUMN = "__model__"  # the print's model column, in the names of the columns left out
 ITEM_FIELDS = [
 	"name",
@@ -251,10 +252,6 @@ def _money(value) -> str:
 	return "–" if value is None else frappe.utils.fmt_money(value, precision=0)  # noqa: RUF001
 
 
-def _print_template(name: str) -> str:
-	return frappe.read_file(frappe.get_app_path("smart_power", "templates", "print", name))
-
-
 @frappe.whitelist()
 def print_tables(
 	tab: str,
@@ -316,8 +313,7 @@ def print_tables(
 	if not out:
 		frappe.throw(_("Choose at least one table."))
 	only = out[0]["title"] if len(out) == 1 else tab
-	return frappe.render_template(
-		_print_template("price_book.html"),
+	return frappe.get_template(PRINT_TEMPLATE).render(
 		{
 			"title": _("Price List: {0} - {1}").format(only, labels[price]),
 			"date_line": _("Date: {0}").format(frappe.utils.formatdate(today())),
