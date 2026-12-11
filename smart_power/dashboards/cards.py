@@ -143,13 +143,13 @@ def cash_on_hand(user: str) -> dict | None:
 	if not rows:
 		return None
 	balance = sum(flt(r["balance"]) for r in rows)
-	held = max(r["days_held"] for r in rows)
+	since = min((r["held_since"] for r in rows if r.get("held_since")), default=None)
 	over = any(r["over"] for r in rows)
 	return {
 		"value": balance,
 		"fieldtype": CURRENCY,
 		"indicator": RED if over else (ORANGE if balance else GREEN),
-		"note": _("{0} days held").format(held) if balance else "",
+		"note": _("held since {0}").format(frappe.utils.formatdate(since)) if balance and since else "",
 		"route": ["sp-profile"],
 	}
 

@@ -136,12 +136,14 @@ class SPCommandDashboard {
 						{ label: __("Holder"), value: (r) => esc(r.holder_name || r.account_name) },
 						{ label: __("Balance"), right: true, value: (r) => money(r.balance) },
 						{
-							label: __("Days Held"),
+							label: __("Held Since"),
 							right: true,
 							value: (r) =>
-								`<span class="indicator-pill ${r.over ? "red" : "gray"}">${esc(
-									__("{0} days", [r.days_held])
-								)}</span>`,
+								r.held_since
+									? `<span class="indicator-pill ${r.over ? "red" : "gray"}">${esc(
+											frappe.datetime.str_to_user(r.held_since)
+									  )}</span>`
+									: "",
 						},
 					],
 					d.transit,

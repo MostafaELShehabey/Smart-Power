@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, get_fullname
 
-from smart_power.sp_stations.installments import OPEN_STATUSES, allocation, overdue_of
+from smart_power.sp_stations.installments import OPEN_STATUSES, OVERDUE, allocation, overdue_of
 
 STATION, CHEQUE, CALL = "SP Station", "SP Cheque", "SP Call Log"
 SEES_ALL = ("SP Admin", "System Manager", "SP Accountant")
@@ -62,6 +62,7 @@ def collections(owner: str | None = None) -> dict:
 def _station_row(doc) -> dict:
 	schedule = allocation(doc)
 	overdue, days = overdue_of(schedule)
+	late = [r["due_date"] for r in schedule if r["status"] == OVERDUE]
 	last = frappe.get_all(
 		CALL,
 		{"station": doc.name},
@@ -82,6 +83,7 @@ def _station_row(doc) -> dict:
 		"remaining": flt(doc.remaining_amount),
 		"overdue_amount": overdue,
 		"overdue_days": days,
+		"overdue_since": min(late) if late else None,  # shown as a date, never as a day count
 		"next_due_date": doc.next_due_date,
 		"next_due_amount": flt(doc.next_due_amount),
 		"schedule": [

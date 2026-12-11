@@ -24,7 +24,17 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, cstr, date_diff, flt, get_fullname, getdate, now_datetime, nowdate
+from frappe.utils import (
+	add_days,
+	cstr,
+	date_diff,
+	flt,
+	formatdate,
+	get_fullname,
+	getdate,
+	now_datetime,
+	nowdate,
+)
 
 from smart_power.notify import send
 from smart_power.rules import OFF, effective_level, evaluate, get_rule_setting, registry
@@ -144,6 +154,8 @@ def detail(flag: dict) -> str:
 	if kind == UNUSUAL:
 		return _("Above {0} times the average {1}").format(v.get("factor"), _money(v.get("average")))
 	if kind == CASH_HELD:
+		if v.get("since"):  # the date, never the day count
+			return _("Held since {0} (limit {1} days)").format(formatdate(v["since"]), v.get("limit"))
 		return _("Held {0} days (limit {1})").format(v.get("days"), v.get("limit"))
 	return ""
 
@@ -174,7 +186,7 @@ def _cash_held(doc) -> dict | None:
 	held, limit = days_held(account), limit_days(account)
 	if not limit or held <= limit:
 		return None
-	return {"days": held, "limit": limit}
+	return {"days": held, "since": str(oldest), "limit": limit}
 
 
 def flags_of(doc_or_row) -> list[dict]:

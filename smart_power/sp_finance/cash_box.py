@@ -211,14 +211,16 @@ def amount_limit() -> float:
 def held(doc) -> dict:
 	"""How the box stands against its limits (the page's banner and the rule)."""
 	from smart_power.sp_finance.transfer import in_hand, pending_out
-	from smart_power.sp_finance.transit import days_held, limit_days
+	from smart_power.sp_finance.transit import days_held, limit_days, oldest_open_date
 
 	balance = in_hand(doc.cash_account)  # the deposits waiting for the admin are out of the box
 	days, day_limit, cash_limit = days_held(doc.cash_account), limit_days(doc.cash_account), amount_limit()
+	since = oldest_open_date(doc.cash_account) if days else None
 	return {
 		"balance": balance,
 		"pending_deposits": pending_out(doc.cash_account),
 		"days": days,
+		"since": since,  # shown as a date, never as a day count
 		"day_limit": day_limit,
 		"cash_limit": cash_limit,
 		"over_days": bool(day_limit and days > day_limit),

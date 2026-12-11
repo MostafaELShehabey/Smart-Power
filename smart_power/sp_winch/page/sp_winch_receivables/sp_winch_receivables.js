@@ -61,7 +61,7 @@ class SPWinchReceivables {
 		}
 		const $table = $(`<table class="table table-hover sp-wrv-table"><thead><tr>
 			<th>${esc(__("Customer"))}</th><th>${esc(__("Phone"))}</th><th>${esc(__("Jobs"))}</th>
-			<th class="text-right">${esc(__("Open"))}</th><th>${esc(__("Age"))}</th>
+			<th class="text-right">${esc(__("Open"))}</th><th>${esc(__("Oldest Unpaid Since"))}</th>
 			<th>${esc(__("Last Note"))}</th><th></th>
 		</tr></thead><tbody></tbody></table>`).appendTo(this.$body);
 		this.data.customers.forEach((row) => {
@@ -80,9 +80,8 @@ class SPWinchReceivables {
 						)} <span class="text-muted">(${esc(__(j.status))})</span></div>`
 				)
 				.join("");
-			const age = row.age_months
-				? __("{0} months", [row.age_months])
-				: __("{0} days", [row.age_days]);
+			// the date of the oldest unpaid job, never its age in days or months
+			const age = row.oldest ? __("since {0}", [frappe.datetime.str_to_user(row.oldest)]) : "";
 			const $tr = $(`<tr class="${row.old ? "sp-wrv-old" : ""}">
 				<td><a href="/app/customer/${encodeURIComponent(row.customer)}">${esc(row.customer_name || row.customer)}</a></td>
 				<td>${row.phone ? `<a href="tel:${esc(row.phone)}">${esc(row.phone)}</a>` : ""}</td>

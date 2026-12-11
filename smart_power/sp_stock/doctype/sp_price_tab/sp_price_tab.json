@@ -1,0 +1,109 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:tab_name",
+ "creation": "2026-12-11 10:00:00.000000",
+ "description": "A tab of the Smart Power Price List, like a tab of the Drive sheet (خردوات، بطاريات …). Its tables are kept in SP Price Table.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "tab_name",
+  "sort_order",
+  "order_rest_by_date",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "tab_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Tab",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "The tab's place in the price list: smaller comes first.",
+   "fieldname": "sort_order",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Order"
+  },
+  {
+   "default": "0",
+   "description": "The tables marked Keep on Top stay first in their order (Felicity, then Dyness Low Voltage, then High Voltage); the other tables follow by their newest discount date, newest first, and a table with no date goes last. This is the batteries tab rule.",
+   "fieldname": "order_rest_by_date",
+   "fieldtype": "Check",
+   "label": "Order the Other Tables by Newest Date"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [
+  {
+   "link_doctype": "SP Price Table",
+   "link_fieldname": "tab"
+  }
+ ],
+ "modified": "2026-12-11 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SP Stock",
+ "name": "SP Price Tab",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SP Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SP Pricing Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Desk User",
+   "share": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "sort_order",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "tab_name",
+ "track_changes": 1
+}

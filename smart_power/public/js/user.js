@@ -11,7 +11,8 @@ frappe.ui.form.on("User", {
 		frm.dashboard.set_headline(
 			rows
 				.map((r) => {
-					const held = r.days_held ? ` · ${esc(__("{0} days", [r.days_held]))}` : "";
+					const since = r.held_since ? frappe.datetime.str_to_user(r.held_since) : "";
+					const held = since ? ` · ${esc(__("since {0}", [since]))}` : "";
 					return `${esc(__(r.sp_account_kind === "Custody" ? "My custody" : "My cash"))}: <b>${esc(
 						format_currency(r.balance, r.account_currency)
 					)}</b> (${esc(r.account_name)}${held})`;

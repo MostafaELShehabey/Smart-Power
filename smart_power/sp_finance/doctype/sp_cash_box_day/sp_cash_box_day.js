@@ -37,7 +37,10 @@ frappe.ui.form.on("SP Cash Box Day", {
 function sp_cb_banner(frm, h) {
 	if (!h.over_days && !h.over_cash) return;
 	const parts = [];
-	if (h.over_days) parts.push(__("cash held {0} days (limit {1})", [h.days, h.day_limit]));
+	if (h.over_days)
+		parts.push(
+			__("cash held since {0} (limit {1} days)", [frappe.datetime.str_to_user(h.since), h.day_limit])
+		);
 	if (h.over_cash) parts.push(__("{0} in the box (limit {1})", [format_currency(h.balance), format_currency(h.cash_limit)]));
 	frm.set_intro(`${__("Deposit the cash")}: ${parts.join(" · ")}`, "red");
 }

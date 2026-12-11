@@ -76,7 +76,9 @@ class SPCollections {
 					${
 						s.overdue_amount
 							? `<span class="text-danger">${esc(__("Overdue"))}: <b>${money(s.overdue_amount)}</b> · ${esc(
-									__("{0} days", [s.overdue_days])
+									s.overdue_since
+										? __("since {0}", [frappe.datetime.str_to_user(s.overdue_since)])
+										: __("{0} days", [s.overdue_days])
 							  )}</span>`
 							: ""
 					}

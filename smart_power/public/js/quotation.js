@@ -10,7 +10,12 @@ frappe.ui.form.on("Quotation", {
 			(doc) => ({ stale: "red", aging: "orange" })[doc.sp_price_status] || "",
 			(doc) =>
 				["stale", "aging"].includes(doc.sp_price_status)
-					? `${doc.item_code} 🕒 ${__("{0} days", [doc.sp_price_age_days])}`
+					? `${doc.item_code} 🕒 ${frappe.datetime.str_to_user(
+							frappe.datetime.add_days(
+								frm.doc.transaction_date || frappe.datetime.get_today(),
+								-(doc.sp_price_age_days || 0)
+							)
+					  )}`
 					: doc.item_code
 		);
 	},

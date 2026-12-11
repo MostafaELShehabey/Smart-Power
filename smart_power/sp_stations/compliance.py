@@ -96,7 +96,7 @@ def _remind(row, left: int, users: list[str]) -> None:
 		title = " ".join(p for p in (_(row.doc_type), row.number) if p)
 		if left < 0:
 			return _("{0} expired on {1}").format(title, formatdate(row.expiry_date))
-		return _("{0} expires in {1} days, on {2}").format(title, left, formatdate(row.expiry_date))
+		return _("{0} expires on {1}").format(title, formatdate(row.expiry_date))
 
 	send(EVENT, users, DOCUMENT, row.name, subject)
 
