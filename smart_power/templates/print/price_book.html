@@ -1,8 +1,8 @@
 {#- A printed price list (smart_power.sp_stock.price_book.print_tables): tables of one tab of the
     Smart Power Price List, one price column, the items worded as the price list words them, and
-    the flow table of the pumps. The company's paper (its header and footer pictures) on every page: the header fixed at the top
-    and the footer at the bottom of each printed page, with the room they take kept free on every
-    page by the page table's head and foot (which the browser repeats). Calibri, navy and orange,
+    the flow table of the pumps. The company's paper (its header and footer pictures) on every page: the header fixed at the top,
+    its room kept free by the page table's head (which the browser repeats), and the footer in the
+    page's bottom margin with the page number over it. Calibri, navy and orange,
     A4 portrait. -#}
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -10,19 +10,20 @@
 <meta charset="utf-8">
 <title>{{ title | e }}</title>
 <style>
-	/* the page number under the footer, on every page: «صفحة 1 من 3» */
-	@page { size: A4 portrait; margin: 0 0 9mm 0; @bottom-center { content: "{{ page_word }} " counter(page) " {{ of_word }} " counter(pages); vertical-align: top; padding-top: 1mm; font-family: Calibri, Carlito, sans-serif; font-weight: bold; font-size: 9pt; color: #1f4678; } }
+	/* the page number just above the footer, on every page: «صفحة 1 من 3» (Eng. Mohamed, 11-12-2026).
+	   The footer is the background of the bottom margin (27 mm), the number over it: a fixed footer
+	   cannot sit in the margin, and only a margin box counts the pages */
+	@page { size: A4 portrait; margin: 0 0 27mm 0; @bottom-center { content: "{{ page_word }} " counter(page) " {{ of_word }} " counter(pages); vertical-align: top; padding-top: 1.5mm; width: 210mm;{% if footer %} background: url("{{ footer }}") no-repeat center bottom / 210mm auto;{% endif %} font-family: Calibri, Carlito, sans-serif; font-weight: bold; font-size: 9pt; color: #1f4678; } }
 	/* the paper: header.png 2828 × 404 and footer.png 2828 × 268 across 210 mm → 30 mm and 20 mm */
 	.sp-pb-lh-head { position: fixed; top: 0; left: 0; right: 0; }
-	.sp-pb-lh-foot { position: fixed; bottom: 0; left: 0; right: 0; }
 	/* edge to edge, the whole width of the page (Eng. Mohamed, 11-12-2026) */
-	.sp-pb-lh-head img, .sp-pb-lh-foot img { width: 210mm; height: auto; display: block; }
+	.sp-pb-lh-head img { width: 210mm; height: auto; display: block; }
 	table.sp-pb-page { width: 100%; border: 0; }
 	table.sp-pb-page > tbody > tr { page-break-inside: auto; }
 	table.sp-pb-page > thead > tr > td, table.sp-pb-page > tfoot > tr > td, table.sp-pb-page > tbody > tr > td { border: 0; padding: 0; }
 	.sp-pb-room-head { height: 33mm; }
-	.sp-pb-room-foot { height: 23mm; }
-	@media screen { .sp-pb-lh-head, .sp-pb-lh-foot { position: static; } .sp-pb-room-head, .sp-pb-room-foot { height: 0; } }
+	.sp-pb-room-foot { height: 3mm; }
+	@media screen { .sp-pb-lh-head { position: static; } .sp-pb-room-head, .sp-pb-room-foot { height: 0; } }
 	* { box-sizing: border-box; }
 	body { margin: 0; font-family: Calibri, Carlito, sans-serif; font-weight: bold; color: #1f4678; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 	.sp-pb-sheet { padding: 0 12mm; }
@@ -85,6 +86,5 @@
 </div>
 </td></tr></tbody>
 </table>
-<div class="sp-pb-lh-foot">{% if footer %}<img src="{{ footer }}" alt="">{% endif %}</div>
 </body>
 </html>
