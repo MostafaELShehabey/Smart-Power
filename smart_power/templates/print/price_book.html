@@ -1,14 +1,26 @@
 {#- A printed price list (smart_power.sp_stock.price_book.print_tables): tables of one tab of the
     Smart Power Price List, one price column, the items worded as the price list words them, and
-    the flow table of the pumps. The company letterhead on top and at the end; Calibri, navy and
-    orange, A4 portrait. -#}
+    the flow table of the pumps. The company letterhead on every page: the header fixed at the top
+    and the footer at the bottom of each printed page, with the room they take kept free on every
+    page by the page table's head and foot (which the browser repeats). Calibri, navy and orange,
+    A4 portrait. -#}
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <title>{{ title | e }}</title>
 <style>
-	@page { size: A4 portrait; margin: 8mm 0; }
+	@page { size: A4 portrait; margin: 0; }
+	/* the letterhead: 2000 × 314 and 2000 × 200 drawings across 210 mm → about 33 mm and 21 mm */
+	.sp-pb-lh-head { position: fixed; top: 0; left: 0; right: 0; }
+	.sp-pb-lh-foot { position: fixed; bottom: 0; left: 0; right: 0; }
+	.sp-pb-lh-head svg, .sp-pb-lh-foot svg { width: 210mm !important; display: block; }
+	table.sp-pb-page { width: 100%; border: 0; }
+	table.sp-pb-page > tbody > tr { page-break-inside: auto; }
+	table.sp-pb-page > thead > tr > td, table.sp-pb-page > tfoot > tr > td, table.sp-pb-page > tbody > tr > td { border: 0; padding: 0; }
+	.sp-pb-room-head { height: 36mm; }
+	.sp-pb-room-foot { height: 24mm; }
+	@media screen { .sp-pb-lh-head, .sp-pb-lh-foot { position: static; } .sp-pb-room-head, .sp-pb-room-foot { height: 0; } }
 	* { box-sizing: border-box; }
 	body { margin: 0; font-family: Calibri, Carlito, sans-serif; font-weight: bold; color: #1f4678; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 	.sp-pb-sheet { padding: 0 12mm; }
@@ -29,7 +41,11 @@
 </style>
 </head>
 <body>
-{{ header }}
+<div class="sp-pb-lh-head">{{ header }}</div>
+<table class="sp-pb-page">
+<thead><tr><td><div class="sp-pb-room-head"></div></td></tr></thead>
+<tfoot><tr><td><div class="sp-pb-room-foot"></div></td></tr></tfoot>
+<tbody><tr><td>
 <div class="sp-pb-sheet">
 	<div class="sp-pb-print-title">{{ title | e }}</div>
 	<div class="sp-pb-print-date">{{ date_line | e }}</div>
@@ -65,6 +81,8 @@
 	</div>
 	{%- endfor %}
 </div>
-<div class="sp-pb-print-end">{{ footer }}</div>
+</td></tr></tbody>
+</table>
+<div class="sp-pb-lh-foot">{{ footer }}</div>
 </body>
 </html>
