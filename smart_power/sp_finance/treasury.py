@@ -13,7 +13,7 @@ from frappe import _
 from frappe.utils import flt
 
 from smart_power.sp_finance.accounts import CUSTODY, OFFICIAL, TRANSIT
-from smart_power.sp_finance.transit import days_held, limit_days
+from smart_power.sp_finance.transit import held, limit_days
 
 ADMIN_ROLES = ("SP Admin", "System Manager")
 
@@ -66,7 +66,8 @@ def treasury(company: str | None = None) -> dict:
 			"bank_account": banks.get(r.name),
 		}
 		if r.sp_account_kind == TRANSIT:
-			row["days_held"] = days_held(r.name) if row["balance"] > 0 else 0
+			since, days = held(r.name) if row["balance"] > 0 else (None, 0)
+			row["days_held"], row["held_since"] = days, since
 			row["limit"] = limit_days(r.name)
 			row["over"] = bool(row["limit"] and row["days_held"] > row["limit"])
 		out[r.sp_account_kind].append(row)

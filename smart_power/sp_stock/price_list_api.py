@@ -138,6 +138,7 @@ def build_row(item: dict, price_rows: dict, on_date, sees_cost: bool) -> dict:
 			row["margin_pct"] = flt((row["btc"] - row["cost"]) / row["btc"] * prices.PCT, 1)
 	age = date_diff(on_date, min(dates)) if dates else None
 	row["age_days"] = age
+	row["age_date"] = min(dates) if dates else None  # what users see: the date, never the day count
 	row["age_status"] = prices.age_status(age, category)
 	row["list_date"] = row.pop("list_price_date")
 	return strip_cost(row) if not sees_cost else row

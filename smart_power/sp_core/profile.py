@@ -36,7 +36,7 @@ def _money(user: str) -> list[dict]:
 	from erpnext.accounts.utils import get_balance_on
 
 	from smart_power.sp_finance.accounts import HOLDER_KINDS, TRANSIT
-	from smart_power.sp_finance.transit import days_held, limit_days, oldest_open_date
+	from smart_power.sp_finance import transit
 
 	out = []
 	for r in frappe.get_all(
@@ -48,9 +48,9 @@ def _money(user: str) -> list[dict]:
 		balance = flt(get_balance_on(r.name, company=r.company, ignore_account_permission=True))
 		if r.sp_account_kind == TRANSIT:
 			# cash held counts the day it came in (SP-116), against the X6 limit
-			held, limit = days_held(r.name), limit_days(r.name)
+			(oldest, held), limit = transit.held(r.name), transit.limit_days(r.name)
 		else:
-			oldest = oldest_open_date(r.name)
+			oldest = transit.oldest_open_date(r.name)
 			held, limit = (date_diff(today(), oldest) if oldest else 0), flt(r.sp_max_days_held)
 		out.append(
 			{
@@ -59,6 +59,7 @@ def _money(user: str) -> list[dict]:
 				"kind": r.sp_account_kind,
 				"balance": balance,
 				"days_held": held if balance > 0 else 0,
+				"held_since": oldest if balance > 0 else None,  # shown as a date, never as a day count
 				"limit": limit,
 				"over": bool(limit and balance > 0 and held > limit),
 			}

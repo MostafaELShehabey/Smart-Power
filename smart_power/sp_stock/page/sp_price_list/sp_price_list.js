@@ -117,7 +117,7 @@ class SPPriceList {
 			age_status: this.page.add_field({
 				fieldname: "age_status",
 				fieldtype: "Select",
-				label: __("Age"),
+				label: __("Price Status"),
 				options: [""].concat(Object.keys(SP_AGE_CHIP)).map((value) => ({ value, label: value ? SP_AGE_CHIP[value].label : "" })),
 				change: on_change,
 			}),
@@ -155,7 +155,7 @@ class SPPriceList {
 		const head = [__("Code"), __("Name"), __("Price Category")]
 			.concat(columns.map((c) => c[1]))
 			.concat(this.meta.sees_cost ? [__("Margin %")] : [])
-			.concat([__("Age"), ""]);
+			.concat([__("Price Date"), ""]);
 		const $table = $(`<table class="table table-bordered table-hover sp-price-table">
 			<thead><tr>${head.map((h) => `<th>${frappe.utils.escape_html(h)}</th>`).join("")}</tr></thead>
 			<tbody></tbody></table>`);
@@ -201,8 +201,8 @@ class SPPriceList {
 		}
 		const chip = SP_AGE_CHIP[row.age_status] || SP_AGE_CHIP.no_price;
 		const clock = row.age_status === "stale" ? `${frappe.utils.icon("es-line-time", "xs")} ` : "";
-		const days = row.age_days == null ? "" : ` · ${__("{0} days", [row.age_days])}`;
-		$tr.append(`<td><span class="indicator-pill ${chip.color}">${clock}${chip.label}${days}</span></td>`);
+		const since = row.age_date ? ` · ${frappe.datetime.str_to_user(row.age_date)}` : "";
+		$tr.append(`<td><span class="indicator-pill ${chip.color}">${clock}${chip.label}${since}</span></td>`);
 		const $actions = $("<td></td>");
 		$(`<button class="btn btn-xs btn-default">${__("History")}</button>`)
 			.on("click", () => this.show_history(row))

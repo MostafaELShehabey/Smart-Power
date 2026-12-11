@@ -78,6 +78,7 @@ class TestProfile(IntegrationTestCase):
 		journal(cash, receivable, 700, add_days(today(), -4))
 		row = next(m for m in self.mine(self.mostafa)["money"] if m["account"] == cash)
 		self.assertEqual((row["balance"], row["days_held"], row["over"]), (700, 5, True))
+		self.assertEqual(row["held_since"], frappe.utils.getdate(add_days(today(), -4)))  # a date, not days
 		self.assertNotIn(cash, [m["account"] for m in self.mine(self.other)["money"]])
 
 	def test_roles_are_shown_read_only_in_my_language(self):

@@ -246,7 +246,15 @@ function sp_quote_technical_fields(technical, has_reason) {
 function sp_quote_price_age_fields(price_age) {
 	const esc = frappe.utils.escape_html;
 	const names = (rows) =>
-		rows.map((r) => `${r.item_name} (${__("{0} days, limit {1}", [r.age_days, r.max_days])})`).join(", ");
+		rows
+			.map(
+				(r) =>
+					`${r.item_name} (${__("price of {0}, limit {1} days", [
+						frappe.datetime.str_to_user(r.price_date),
+						r.max_days,
+					])})`
+			)
+			.join(", ");
 	if ((price_age.block || []).length) {
 		return [
 			{

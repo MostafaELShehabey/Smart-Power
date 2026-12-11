@@ -4737,3 +4737,14 @@ priced,ليه سعر,
 "The watts run from the smaller to the larger, e.g. 630 to 655.","تُكتب القدرات من الأصغر إلى الأكبر، مثل 630 إلى 655.",
 "Give the panel's length and width in metres, e.g. 2.382 and 1.134.","اكتب طول اللوح وعرضه بالمتر، مثل 2.382 و1.134.",
 "No catalogue covers this panel yet: add it under Panel Datasheets, or type the size.","لا يوجد كتالوج يغطي هذا اللوح بعد: أضفه في كتالوجات الألواح، أو اكتب المقاس.",
+"price of {0}, limit {1} days",سعر {0}، الحد {1} يوم
+"{0} (price of {1}, limit {2} days)",{0} (سعر {1}، الحد {2} يوم)
+{0}: the price is of {1}.,{0}: السعر بتاريخ {1}.
+since {0},من {0}
+Held Since,محتفظ بها من
+limit {0} days,الحد {0} يوم
+cash held since {0} (limit {1} days),نقدية محتفظ بها من {0} (الحد {1} يوم)
+held since {0},محتفظ بها من {0}
+{0} expires on {1},{0} ينتهي في {1}
+Held since {0} (limit {1} days),محتفظ بها من {0} (الحد {1} يوم)
+Oldest Unpaid Since,أقدم مديونية من

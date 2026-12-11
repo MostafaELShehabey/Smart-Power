@@ -268,17 +268,18 @@ def my_balances() -> list[dict]:
 		filters={"sp_holder": frappe.session.user, "sp_account_kind": ("in", HOLDER_KINDS), "is_group": 0},
 		fields=["name", "account_name", "sp_account_kind", "company", "account_currency"],
 	)
-	from smart_power.sp_finance.transit import days_held, limit_days
+	from smart_power.sp_finance import transit
 
 	out = []
 	for r in rows:
-		held = days_held(r.name) if r.sp_account_kind == TRANSIT else 0
-		limit = limit_days(r.name) if r.sp_account_kind == TRANSIT else 0
+		since, held = transit.held(r.name) if r.sp_account_kind == TRANSIT else (None, 0)
+		limit = transit.limit_days(r.name) if r.sp_account_kind == TRANSIT else 0
 		out.append(
 			{
 				**r,
 				"balance": flt(get_balance_on(r.name, company=r.company, ignore_account_permission=True)),
 				"days_held": held,
+				"held_since": since,  # shown as a date, never as a day count
 				"over": bool(limit and held > limit),
 			}
 		)

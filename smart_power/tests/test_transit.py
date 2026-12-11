@@ -95,6 +95,8 @@ class TestTransit(IntegrationTestCase):
 		data = treasury(COMPANY)
 		row = next(r for r in data["transit"] if r["account"] == self.cash)
 		self.assertEqual((row["days_held"], row["over"], row["balance"]), (4, True, 5000))
+		# the screen shows the date the cash came in, not the day count
+		self.assertEqual(row["held_since"], frappe.utils.getdate(add_days(today(), -3)))
 		official = {r["account_name"]: r for r in data["official"]}
 		self.assertEqual(len(official), 4)
 		self.assertTrue(official["Smart Power Bank Misr"]["bank_account"])  # for reconciliation

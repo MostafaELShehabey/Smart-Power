@@ -179,6 +179,7 @@ def _money(company, from_date, to_date) -> tuple[list, list, list]:
 			"holder_name": r["holder_name"],
 			"balance": r["balance"],
 			"days_held": r["days_held"],
+			"held_since": r.get("held_since"),
 			"limit": r["limit"],
 			"over": r["over"],
 		}

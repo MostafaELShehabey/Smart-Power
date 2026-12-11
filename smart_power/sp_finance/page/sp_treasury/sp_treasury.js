@@ -101,12 +101,16 @@ class SPTreasury {
 		const balance = { label: __("Balance"), right: true, value: (r) => money(r.balance, r.currency) };
 		const holder = { label: __("Holder"), value: (r) => esc(r.holder_name || "") };
 		const days = {
-			label: __("Days Held"),
+			label: __("Held Since"),
 			right: true,
 			value: (r) =>
-				r.days_held
-					? `<span class="indicator-pill ${r.over ? "red" : "gray"}">${esc(__("{0} days", [r.days_held]))}</span>${
-							r.limit ? ` <span class="small text-muted">/ ${esc(String(r.limit))}</span>` : ""
+				r.held_since
+					? `<span class="indicator-pill ${r.over ? "red" : "gray"}">${esc(
+							frappe.datetime.str_to_user(r.held_since)
+					  )}</span>${
+							r.limit
+								? ` <span class="small text-muted">/ ${esc(__("limit {0} days", [r.limit]))}</span>`
+								: ""
 					  }`
 					: "",
 		};

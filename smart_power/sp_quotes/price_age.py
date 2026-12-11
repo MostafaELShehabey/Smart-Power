@@ -11,7 +11,7 @@
 
 import frappe
 from frappe import _
-from frappe.utils import cint, today
+from frappe.utils import cint, formatdate, today
 
 from smart_power.sp_stock.prices import STALE, get_price
 
@@ -78,7 +78,10 @@ def stale_lines(doc, on_date=None) -> list[dict]:
 
 def describe(lines: list[dict]) -> str:
 	return ", ".join(
-		_("{0} ({1} days, limit {2})").format(r["item_name"], r["age_days"], r["max_days"]) for r in lines
+		_("{0} (price of {1}, limit {2} days)").format(
+			r["item_name"], formatdate(r.get("price_date")), r["max_days"]
+		)
+		for r in lines
 	)
 
 

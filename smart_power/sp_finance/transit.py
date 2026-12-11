@@ -40,9 +40,14 @@ def oldest_open_date(account: str):
 	return None
 
 
-def days_held(account: str, on=None) -> int:
+def held(account: str, on=None) -> tuple:
+	"""(the date the oldest cash came in, the days held counting that day). Screens show the date."""
 	oldest = oldest_open_date(account)
-	return date_diff(on or today(), oldest) + 1 if oldest else 0
+	return oldest, (date_diff(on or today(), oldest) + 1 if oldest else 0)
+
+
+def days_held(account: str, on=None) -> int:
+	return held(account, on)[1]
 
 
 def limit_days(account: str) -> int:

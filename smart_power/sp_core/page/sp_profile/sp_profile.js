@@ -49,7 +49,7 @@ class SPProfile {
 			$money.append(`<div class="text-muted small">${esc(__("You hold no company money."))}</div>`);
 		}
 		d.money.forEach((m) => {
-			const days = m.days_held ? __("{0} days", [m.days_held]) : "";
+			const days = m.held_since ? __("since {0}", [frappe.datetime.str_to_user(m.held_since)]) : "";
 			$money.append(`<div class="sp-pf-money ${m.over ? "sp-pf-over" : ""}">
 				<div>
 					<div>${esc(m.account_name)}</div>
@@ -58,7 +58,7 @@ class SPProfile {
 				<div class="text-right">
 					<div class="sp-pf-amount">${esc(format_currency(m.balance))}</div>
 					${days ? `<div class="small ${m.over ? "text-danger" : "text-muted"}">${esc(days)}${
-						m.limit ? " / " + esc(__("limit {0}", [m.limit])) : ""
+						m.limit ? " / " + esc(__("limit {0} days", [m.limit])) : ""
 					}</div>` : ""}
 				</div>
 			</div>`);

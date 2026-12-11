@@ -26,7 +26,7 @@ import re
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint, date_diff, flt, getdate, today
+from frappe.utils import cint, date_diff, flt, formatdate, getdate, today
 from frappe.utils.nestedset import get_descendants_of
 
 from smart_power.sp_core.services.settings import brand_priority, get_settings
@@ -426,7 +426,8 @@ def check_age(row, item_code, dates, on_date, results) -> None:
 		return
 	age = date_diff(on_date, min(dates))
 	if age_status(age, category_of(item_code)) == STALE:
-		results.append(rule(row, WARN, _("{0}: price is {1} days old.").format(item_code, age), stale=1))
+		oldest = formatdate(min(dates))
+		results.append(rule(row, WARN, _("{0}: the price is of {1}.").format(item_code, oldest), stale=1))
 
 
 def check_override(row, override: dict, where: str) -> None:

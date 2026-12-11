@@ -230,6 +230,7 @@ def get_price(
 		cost_date=cost.date if cost else None,
 		cost_supplier=cost.supplier if cost else None,
 		age_days=age,
+		age_date=min(dates) if dates else None,  # what users see: the date, never the day count
 		is_stale=status == STALE,
 		age_status=status,
 		category=category,
