@@ -1,0 +1,226 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "hash",
+ "creation": "2026-12-11 10:00:00.000000",
+ "description": "A table of a price list tab, like a table of the Drive sheet: its supplier, the supplier's discount and its date, the rule under the column titles, notes and its items. The prices are the items' List Price, P1, BTB and BTC.",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "tab",
+  "sort_order",
+  "pinned",
+  "column_break_supplier",
+  "supplier",
+  "supplier_text",
+  "brand",
+  "discount_section",
+  "discount_pct",
+  "column_break_discount",
+  "discount_date",
+  "rule_section",
+  "rule_btc",
+  "rule_btb",
+  "column_break_rule",
+  "rule_p1",
+  "rule_list",
+  "notes_section",
+  "notes",
+  "items_section",
+  "items"
+ ],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Table",
+   "reqd": 1
+  },
+  {
+   "fieldname": "tab",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Tab",
+   "options": "SP Price Tab",
+   "reqd": 1
+  },
+  {
+   "description": "The table's place inside its tab: smaller comes first. The agencies' tables come first (FERAT, SHAKTI, Sudarshan, TUREN, Felisty then Dyness), never by date.",
+   "fieldname": "sort_order",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Order"
+  },
+  {
+   "default": "0",
+   "description": "In a tab ordered by date, this table stays on top, in its order.",
+   "fieldname": "pinned",
+   "fieldtype": "Check",
+   "label": "Keep on Top"
+  },
+  {
+   "fieldname": "column_break_supplier",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "The supplier whose prices this table shows. A row can name another supplier.",
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Supplier",
+   "options": "Supplier"
+  },
+  {
+   "description": "The supplier as the sheet writes it, e.g. El Marwa - المستورد الرئيسي لـ Huawei.",
+   "fieldname": "supplier_text",
+   "fieldtype": "Data",
+   "label": "Supplier (as in the sheet)"
+  },
+  {
+   "fieldname": "brand",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Brand",
+   "options": "Brand"
+  },
+  {
+   "description": "Smart Power's discount on the supplier's list. When a new discount comes, change the % and its date.",
+   "fieldname": "discount_section",
+   "fieldtype": "Section Break",
+   "label": "Supplier Discount"
+  },
+  {
+   "fieldname": "discount_pct",
+   "fieldtype": "Percent",
+   "label": "Discount %"
+  },
+  {
+   "fieldname": "column_break_discount",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "The date Smart Power got this discount and set the prices with it.",
+   "fieldname": "discount_date",
+   "fieldtype": "Date",
+   "label": "Discount Date"
+  },
+  {
+   "collapsible": 1,
+   "description": "The small numbers under the column titles in the sheet, e.g. 0.25 under the customer price.",
+   "fieldname": "rule_section",
+   "fieldtype": "Section Break",
+   "label": "Table Rule"
+  },
+  {
+   "fieldname": "rule_btc",
+   "fieldtype": "Float",
+   "label": "Rule: Customer Price"
+  },
+  {
+   "fieldname": "rule_btb",
+   "fieldtype": "Float",
+   "label": "Rule: Companies Price"
+  },
+  {
+   "fieldname": "column_break_rule",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "rule_p1",
+   "fieldtype": "Float",
+   "label": "Rule: Smart Power Price"
+  },
+  {
+   "fieldname": "rule_list",
+   "fieldtype": "Float",
+   "label": "Rule: List Price"
+  },
+  {
+   "fieldname": "notes_section",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  },
+  {
+   "description": "The items in the order the table shows them: drag a row to move it.",
+   "fieldname": "items_section",
+   "fieldtype": "Section Break",
+   "label": "Items"
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Items",
+   "options": "SP Price Table Item"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-12-11 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SP Stock",
+ "name": "SP Price Table",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SP Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SP Pricing Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Desk User",
+   "share": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "tab,supplier",
+ "show_title_field_in_link": 1,
+ "sort_field": "sort_order",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "title",
+ "track_changes": 1
+}

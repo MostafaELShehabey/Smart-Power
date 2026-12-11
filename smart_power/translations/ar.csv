@@ -4748,3 +4748,43 @@ held since {0},محتفظ بها من {0}
 {0} expires on {1},{0} ينتهي في {1}
 Held since {0} (limit {1} days),محتفظ بها من {0} (الحد {1} يوم)
 Oldest Unpaid Since,أقدم مديونية من
+SP Price Tab,تاب لستة الأسعار
+SP Price Table,جدول لستة الأسعار
+SP Price Table Item,بند جدول لستة الأسعار
+Tab,التاب
+Order,الترتيب
+Table,الجدول
+Keep on Top,ثابت فوق
+Order the Other Tables by Newest Date,ترتيب باقي الجداول بأحدث تاريخ
+Supplier (as in the sheet),المورد (زي ما هو مكتوب في الشيت)
+Supplier Discount,خصم المورد
+Discount Date,تاريخ الخصم
+Table Rule,قاعدة الجدول
+Rule: Customer Price,القاعدة: سعر العميل
+Rule: Companies Price,القاعدة: سعر الشركات
+Rule: Smart Power Price,القاعدة: سعر سمارت باور
+Rule: List Price,القاعدة: سعر اللستة
+The tab's place in the price list: smaller comes first.,مكان التاب في اللستة: الرقم الأصغر الأول.
+"The tables marked Keep on Top stay first in their order (Felicity, then Dyness Low Voltage, then High Voltage); the other tables follow by their newest discount date, newest first, and a table with no date goes last. This is the batteries tab rule.",الجداول المعلَّم عليها «ثابت فوق» بتفضل الأول بترتيبها (فليستي، وبعدها داينس Low Voltage، وبعدها High Voltage)، وباقي الجداول بعدها بأحدث تاريخ خصم، والجدول اللي ملوش تاريخ في الآخر. ودي قاعدة تاب البطاريات.
+"The table's place inside its tab: smaller comes first. The agencies' tables come first (FERAT, SHAKTI, Sudarshan, TUREN, Felisty then Dyness), never by date.",مكان الجدول جوه التاب: الرقم الأصغر الأول. جداول الوكالات الأول (فيرات، شاكتي، صدرشان، توران، فليستي وبعدها داينس)، ومش بالتاريخ.
+"In a tab ordered by date, this table stays on top, in its order.",في التاب اللي بيترتب بالتاريخ، الجدول ده بيفضل فوق بترتيبه.
+The supplier whose prices this table shows. A row can name another supplier.,المورد اللي الجدول بيعرض أسعاره. وأي بند ممكن يبقى له مورد تاني.
+"The supplier as the sheet writes it, e.g. El Marwa - المستورد الرئيسي لـ Huawei.","المورد زي ما الشيت كاتبه، مثلًا El Marwa - المستورد الرئيسي لـ Huawei."
+"Smart Power's discount on the supplier's list. When a new discount comes, change the % and its date.",خصم سمارت باور على لستة المورد. لما ييجي خصم جديد، غيّر النسبة وتاريخها.
+The date Smart Power got this discount and set the prices with it.,اليوم اللي سمارت باور أخدت فيه الخصم وحطت بيه الأسعار.
+"The small numbers under the column titles in the sheet, e.g. 0.25 under the customer price.",الأرقام الصغيرة اللي تحت عناوين الأعمدة في الشيت، مثلًا 0.25 تحت سعر العميل.
+The items in the order the table shows them: drag a row to move it.,البنود بالترتيب اللي الجدول بيعرضها بيه: اسحب البند علشان تنقله.
+Empty takes the table's supplier.,لو فاضي بياخد مورد الجدول.
+Row {0}: {1} is already in this table.,البند {0}: {1} موجود في الجدول ده قبل كده.
+{0} is not in this list.,{0} مش موجود في القائمة دي.
+Smart Power Price List,لستة اسعار سمارت باور
+New Table,جدول جديد
+Edit Tabs,تعديل التابات
+All Items,كل الأصناف
+Search this tab,ابحث في التاب ده
+This tab has no tables yet.,التاب ده لسه مفيهوش جداول.
+Discount {0}%,خصم {0}%
+Discount date {0},تاريخ الخصم {0}
+Move Up,لفوق
+Move Down,لتحت
+Edit Table,تعديل الجدول

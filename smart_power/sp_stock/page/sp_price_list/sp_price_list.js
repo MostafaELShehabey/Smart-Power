@@ -25,17 +25,31 @@ const SP_PRICE_COLUMNS = [
 	["btc", __("BTC"), "btc", "btc_date", null],
 ];
 
+// Smart Power Price List (لستة اسعار سمارت باور): the Drive sheet's tabs on top. A tab shows its
+// tables in their order (smart_power.sp_stock.price_book), each with its supplier, discount %
+// and date, the rule under the column titles and a notes column, like the sheet. The last tab,
+// All Items, is the one-row-per-item list with its filters.
+const SP_BOOK_API = "smart_power.sp_stock.price_book";
+const SP_ALL_ITEMS = "__all__";
+// the sheet's column order: customer, companies, Smart Power, list; with each column's rule field
+const SP_BOOK_KEYS = [
+	["btc", "rule_btc"],
+	["btb", "rule_btb"],
+	["cost", "rule_p1"],
+	["list", "rule_list"],
+];
+
 frappe.pages["sp-price-list"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({
 		parent: wrapper,
-		title: __("Price List"),
+		title: __("Smart Power Price List"),
 		single_column: true,
 	});
 	wrapper.sp_price_list = new SPPriceList(page);
 };
 
 frappe.pages["sp-price-list"].on_page_show = function (wrapper) {
-	wrapper.sp_price_list && wrapper.sp_price_list.refresh();
+	wrapper.sp_price_list && wrapper.sp_price_list.load_tabs();
 };
 
 class SPPriceList {
@@ -44,17 +58,197 @@ class SPPriceList {
 		this.rows = [];
 		this.start = 0;
 		this.make_filters();
+		$(`<style>
+			.sp-pb-nav { margin-bottom: 12px; flex-wrap: wrap; }
+			.sp-pb-nav .nav-link { cursor: pointer; }
+			.sp-pb-table { margin-bottom: 24px; }
+			.sp-pb-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+			.sp-pb-head .sp-pb-title { font-weight: bold; font-size: 1.1em; color: #1f4678; }
+			.sp-pb-head .sp-pb-actions { margin-inline-start: auto; }
+			.sp-pb-rule td { color: #f2a23a; font-size: 0.85em; }
+			.sp-pb-note, .sp-pb-notes { white-space: pre-wrap; min-width: 160px; }
+			.sp-pb-notes { margin-bottom: 6px; }
+		</style>`).appendTo(this.page.main);
+		this.$nav = $('<ul class="nav nav-tabs sp-pb-nav"></ul>').appendTo(this.page.main);
 		this.$body = $('<div class="sp-price-list"></div>').appendTo(this.page.main);
 		this.page.add_inner_button(__("Stale first"), () => {
 			this.stale_first = !this.stale_first;
 			this.refresh();
 		});
-		this.refresh().then(() => {
-			if (this.meta.can_edit) {
+		this.load_tabs().then(() => {
+			if (this.book.can_edit) {
+				this.page.add_inner_button(__("New Table"), () =>
+					frappe.new_doc("SP Price Table", this.view === SP_ALL_ITEMS ? {} : { tab: this.view })
+				);
+				this.page.add_inner_button(__("Edit Tabs"), () => frappe.set_route("List", "SP Price Tab"));
+			}
+			if (this.book.can_edit_prices) {
 				this.page.add_inner_button(__("Import from Excel"), () => this.open_import());
 			}
 		});
 	}
+
+	async load_tabs() {
+		const { message } = await frappe.call(`${SP_BOOK_API}.get_tabs`);
+		this.book = message;
+		const names = message.tabs.map((t) => t.name);
+		if (!this.view || (this.view !== SP_ALL_ITEMS && !names.includes(this.view))) {
+			this.view = names[0] || SP_ALL_ITEMS;
+		}
+		this.render_nav();
+		return this.refresh();
+	}
+
+	render_nav() {
+		const esc = frappe.utils.escape_html;
+		this.$nav.empty();
+		const tabs = this.book.tabs.map((t) => ({ name: t.name, label: t.name })).concat([{ name: SP_ALL_ITEMS, label: __("All Items") }]);
+		tabs.forEach((t) => {
+			$(`<li class="nav-item"><a class="nav-link ${t.name === this.view ? "active" : ""}">${esc(t.label)}</a></li>`)
+				.on("click", () => {
+					this.view = t.name;
+					this.render_nav();
+					this.refresh();
+				})
+				.appendTo(this.$nav);
+		});
+		// the filters belong to All Items; a tab has its own search box
+		Object.values(this.filters).forEach((field) => field.$wrapper.toggle(this.view === SP_ALL_ITEMS));
+	}
+
+	refresh(more = false) {
+		if (this.view && this.view !== SP_ALL_ITEMS) return this.refresh_tab();
+		return this.refresh_items(more);
+	}
+
+	// --- a tab, as the sheet shows it -------------------------------------------------------
+
+	async refresh_tab() {
+		const { message } = await frappe.call(`${SP_BOOK_API}.get_tab`, { tab: this.view });
+		this.tab_data = message;
+		this.render_tab();
+	}
+
+	render_tab() {
+		const esc = frappe.utils.escape_html;
+		const data = this.tab_data;
+		this.$body.empty();
+		const $search = $(`<input type="text" class="form-control input-sm" style="max-width: 320px; margin-bottom: 12px;" placeholder="${esc(__("Search this tab"))}">`)
+			.val(this.tab_search || "")
+			.on("input", frappe.utils.debounce(() => {
+				this.tab_search = $search.val();
+				this.filter_tab();
+			}, 300)) // sp-allow-number: typing delay in ms
+			.appendTo(this.$body);
+		if (!data.tables.length) {
+			this.$body.append(`<p class="text-muted">${esc(__("This tab has no tables yet."))}</p>`);
+			return;
+		}
+		data.tables.forEach((t) => this.$body.append(this.render_book_table(t, data.sees_cost)));
+		this.filter_tab();
+	}
+
+	filter_tab() {
+		const text = (this.tab_search || "").trim().toLowerCase();
+		this.$body.find(".sp-pb-table").each((_i, el) => {
+			let shown = 0;
+			$(el).find("tbody tr").each((_j, tr) => {
+				const match = !text || $(tr).text().toLowerCase().includes(text);
+				$(tr).toggle(match);
+				shown += match ? 1 : 0;
+			});
+			$(el).toggle(!text || shown > 0);
+		});
+	}
+
+	book_columns(sees_cost) {
+		return SP_BOOK_KEYS.filter(([key]) => sees_cost || ["btb", "btc"].includes(key)).map(([key, rule]) => {
+			const column = SP_PRICE_COLUMNS.find((c) => c[0] === key);
+			return { key, rule, label: column[1], value: column[2] };
+		});
+	}
+
+	render_book_table(t, sees_cost) {
+		const esc = frappe.utils.escape_html;
+		const columns = this.book_columns(sees_cost);
+		const $wrap = $('<div class="sp-pb-table"></div>');
+		const $head = $('<div class="sp-pb-head"></div>').appendTo($wrap);
+		$head.append(`<span class="sp-pb-title">${esc(t.title)}</span>`);
+		const supplier = t.supplier_text || t.supplier;
+		if (supplier) $head.append(`<span class="text-muted"><bdi>${esc(supplier)}</bdi></span>`);
+		if (t.discount_pct) {
+			$head.append(`<span class="indicator-pill orange">${esc(__("Discount {0}%", [t.discount_pct]))}</span>`);
+		}
+		if (t.discount_date) {
+			$head.append(`<span class="text-muted">${esc(__("Discount date {0}", [frappe.datetime.str_to_user(t.discount_date)]))}</span>`);
+		}
+		if (this.book.can_edit) {
+			const $actions = $('<span class="sp-pb-actions"></span>').appendTo($head);
+			const button = (label, action) =>
+				$(`<button class="btn btn-xs btn-default" style="margin-inline-start: 4px;">${esc(label)}</button>`)
+					.on("click", action)
+					.appendTo($actions);
+			button(__("Move Up"), () => this.move_table(t, "up"));
+			button(__("Move Down"), () => this.move_table(t, "down"));
+			button(__("Edit Table"), () => frappe.set_route("Form", "SP Price Table", t.name));
+		}
+		if (t.notes) $wrap.append(`<div class="sp-pb-notes text-muted">${esc(t.notes)}</div>`);
+
+		const head = [__("Item"), __("Model"), __("Unit")]
+			.concat(columns.map((c) => c.label))
+			.concat([__("Date")])
+			.concat(sees_cost ? [__("Supplier")] : [])
+			.concat([__("Notes"), ""]);
+		const $table = $(`<table class="table table-bordered table-hover sp-price-table">
+			<thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody></tbody></table>`);
+		// the rule row under the column titles, as the sheet writes it (0.25 → 25%)
+		if (columns.some((c) => t[c.rule])) {
+			const pct = (v) => (v ? `${Math.round(v * 100 * 100) / 100}%` : "");
+			const cells = ["", "", ""].concat(columns.map((c) => pct(t[c.rule]))).concat(sees_cost ? ["", "", "", ""] : ["", "", ""]);
+			$table.find("thead").append(`<tr class="sp-pb-rule">${cells.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`);
+		}
+		const $tbody = $table.find("tbody");
+		t.rows.forEach((row) => $tbody.append(this.render_book_row(row, t, columns, sees_cost)));
+		return $wrap.append($table);
+	}
+
+	render_book_row(row, t, columns, sees_cost) {
+		const esc = frappe.utils.escape_html;
+		const $tr = $("<tr></tr>").attr("data-item", row.item_code);
+		$tr.append(`<td><a href="/desk/item/${encodeURIComponent(row.item_code)}">${esc(row.sp_name_ar || row.item_name || row.item_code)}</a></td>`);
+		$tr.append(`<td><bdi>${esc(row.model || "")}</bdi></td>`);
+		$tr.append(`<td>${esc(row.uom || "")}</td>`);
+		columns.forEach((c) => {
+			const value = row[c.value];
+			const $td = $(`<td class="sp-price-cell"><bdi>${value == null ? "–" : format_currency(value)}</bdi></td>`);
+			if (this.book.can_edit_prices) {
+				$td.addClass("sp-editable")
+					.attr("title", __("Click to change"))
+					.on("click", () =>
+						this.edit_price(row, c.key, { supplier: row.cost_supplier || t.supplier, on_saved: () => this.refresh_tab() })
+					);
+			}
+			$tr.append($td);
+		});
+		// the date in the price list is the discount date (rules v6): the P1 date, else the sale price's
+		const date = (sees_cost && row.cost_date) || row.btc_date || row.btb_date;
+		$tr.append(`<td><bdi>${date ? frappe.datetime.str_to_user(date) : ""}</bdi></td>`);
+		if (sees_cost) $tr.append(`<td><bdi>${esc(row.cost_supplier || row.list_supplier || "")}</bdi></td>`);
+		$tr.append(`<td class="sp-pb-note">${esc(row.note || "")}</td>`);
+		const $actions = $("<td></td>");
+		$(`<button class="btn btn-xs btn-default">${__("History")}</button>`)
+			.on("click", () => this.show_history(row))
+			.appendTo($actions);
+		$tr.append($actions);
+		return $tr;
+	}
+
+	async move_table(t, direction) {
+		await frappe.call({ method: `${SP_BOOK_API}.move_table`, type: "POST", args: { table: t.name, direction } });
+		this.refresh_tab();
+	}
+
+	// --- All Items ----------------------------------------------------------------------------
 
 	open_import() {
 		const esc = frappe.utils.escape_html;
@@ -133,7 +327,7 @@ class SPPriceList {
 		return values;
 	}
 
-	async refresh(more = false) {
+	async refresh_items(more = false) {
 		// returns once the rows are drawn
 		this.start = more ? this.start + SP_PAGE_LENGTH : 0;
 		const { message } = await frappe.call(`${SP_PRICE_API}.get_rows`, {
@@ -211,7 +405,8 @@ class SPPriceList {
 		return $tr;
 	}
 
-	edit_price(row, key) {
+	edit_price(row, key, opts = {}) {
+		// opts.supplier: a table's supplier for the buying prices; opts.on_saved: redraw after saving
 		const [, label, value_field, , supplier_field] = SP_PRICE_COLUMNS.find((c) => c[0] === key);
 		const current = row[value_field];
 		const cost_side = ["list", "cost"].includes(key);
@@ -226,7 +421,7 @@ class SPPriceList {
 					options: "Supplier",
 					label: __("Supplier"),
 					hidden: cost_side ? 0 : 1,
-					default: cost_side ? row[supplier_field] : null,
+					default: cost_side ? opts.supplier || row[supplier_field] : null,
 				},
 				{
 					fieldname: "reason",
@@ -258,8 +453,12 @@ class SPPriceList {
 					freeze: true,
 				});
 				dialog.hide();
-				Object.assign(row, message.row);
-				this.render();
+				if (opts.on_saved) {
+					opts.on_saved();
+				} else {
+					Object.assign(row, message.row);
+					this.render();
+				}
 				const derived = Object.keys(message.derived || {});
 				frappe.show_alert({
 					message: derived.length ? __("Saved. Also updated: {0}", [derived.join(", ").toUpperCase()]) : __("Saved"),

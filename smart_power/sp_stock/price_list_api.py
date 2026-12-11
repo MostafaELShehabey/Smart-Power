@@ -107,7 +107,9 @@ def _pick(rows: list | None, supplier: str | None):
 	return rows[0]
 
 
-def build_row(item: dict, price_rows: dict, on_date, sees_cost: bool) -> dict:
+def build_row(item: dict, price_rows: dict, on_date, sees_cost: bool, supplier: str | None = None) -> dict:
+	"""One item's prices. The buying prices are those of `supplier` (a price list table's), else
+	of the item's main supplier, else the newest."""
 	category = item.sp_price_age_category or frappe.get_cached_value(
 		"Item Group", item.item_group, "sp_price_age_category"
 	)
@@ -123,7 +125,8 @@ def build_row(item: dict, price_rows: dict, on_date, sees_cost: bool) -> dict:
 	visible_keys = PRICE_KEYS if sees_cost else (BTB, BTC)
 	dates = []
 	for key in PRICE_KEYS:
-		picked = _pick(price_rows.get((item.name, key)), item.sp_main_supplier if key in COST_SIDE else None)
+		preferred = (supplier or item.sp_main_supplier) if key in COST_SIDE else None
+		picked = _pick(price_rows.get((item.name, key)), preferred)
 		prefix = {LIST: "list_price", COST: "cost", BTB: "btb", BTC: "btc"}[key]
 		row[prefix] = picked.price_list_rate if picked else None
 		row[f"{prefix}_date"] = picked.date if picked else None

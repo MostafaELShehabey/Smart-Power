@@ -110,3 +110,4 @@ smart_power.patches.pump_depth_optional
 smart_power.patches.case_co_followers
 smart_power.patches.pump_request_flow
 smart_power.patches.panel_datasheets
+smart_power.patches.price_book
