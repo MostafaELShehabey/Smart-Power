@@ -22,7 +22,7 @@ from frappe import _
 from frappe.utils import cint, flt, getdate, today
 
 from smart_power.permissions import can_see_cost
-from smart_power.sp_stock import price_list_api
+from smart_power.sp_stock import price_list_api, prices
 
 TAB, TABLE, ROW = "SP Price Tab", "SP Price Table", "SP Price Table Item"
 SEED_FILE = os.path.join(os.path.dirname(__file__), "price_book_seed.json")
@@ -38,9 +38,37 @@ ITEM_FIELDS = [
 	"sp_price_age_category",
 ]
 # what only cost roles see of a table: the supplier, its discount and the buying-side rules
-TABLE_COST_FIELDS = ("supplier", "supplier_text", "discount_pct", "discount_date", "rule_p1", "rule_list")
-TABLE_FIELDS = ["name", "title", "tab", "sort_order", "pinned", "brand", "notes", "rule_btc", "rule_btb"]
+TABLE_COST_FIELDS = (
+	"supplier",
+	"supplier_text",
+	"discount_pct",
+	"discount_date",
+	"rule_p1",
+	"rule_list",
+	"calc_p1",
+	"round_to",
+)
+TABLE_FIELDS = [
+	"name",
+	"title",
+	"tab",
+	"sort_order",
+	"pinned",
+	"brand",
+	"notes",
+	"rule_btc",
+	"rule_btb",
+	"calc_btc",
+	"calc_btb",
+	"spec_columns",
+]
 UP, DOWN = "up", "down"
+# price key → the table's discount on the list price, its "worked out from it" tick, the row's price
+DISCOUNTS = {
+	prices.BTC: ("rule_btc", "calc_btc", "btc"),
+	prices.BTB: ("rule_btb", "calc_btb", "btb"),
+	prices.COST: ("rule_p1", "calc_p1", "cost"),
+}
 
 
 # --- order ------------------------------------------------------------------------------------
@@ -141,7 +169,7 @@ def get_tab(tab: str) -> dict:
 	rows = frappe.get_all(
 		ROW,
 		filters={"parenttype": TABLE, "parent": ("in", [t.name for t in tables] or [""])},
-		fields=["parent", "item_code", "supplier", "note", "idx"],
+		fields=["parent", "item_code", "supplier", "note", "description", "specs", "idx"],
 		order_by="idx asc",
 	)
 	codes = list({r.item_code for r in rows})
@@ -161,12 +189,182 @@ def get_tab(tab: str) -> dict:
 				continue
 			supplier = r.supplier or t.supplier
 			line = price_list_api.build_row(item, prices, on_date, sees_cost, supplier=supplier)
-			line.update(model=item.sp_model, note=r.note)
+			line.update(model=item.sp_model, note=r.note, description=r.description, specs=r.specs)
 			lines.append(line)
 		if not sees_cost:
 			t = {k: v for k, v in t.items() if k not in TABLE_COST_FIELDS}
 		out.append({**t, "rows": lines})
 	return {"tab": tab, "tables": out, "sees_cost": sees_cost}
+
+
+# --- printing -------------------------------------------------------------------------------
+
+
+def spec_lines(text: str | None) -> list[list[str]]:
+	"""«a | b | c» lines → cells; empty lines are left out."""
+	lines = [[cell.strip() for cell in line.split("|")] for line in (text or "").splitlines()]
+	return [line for line in lines if any(line)]
+
+
+def _width(cells: list, n: int) -> list:
+	return (cells + [""] * n)[:n]
+
+
+def _row_specs(text: str | None, n: int) -> list:
+	lines = spec_lines(text)
+	return _width(lines[0] if lines else [], n)
+
+
+def _money(value) -> str:
+	return "–" if value is None else frappe.utils.fmt_money(value, precision=0)
+
+
+def _print_template(name: str) -> str:
+	return frappe.read_file(frappe.get_app_path("smart_power", "templates", "print", name))
+
+
+@frappe.whitelist()
+def print_tables(tab: str, price: str, tables: str | None = None, specs: int = 1) -> str:
+	"""A printable page of a tab's tables (all of them, or the names in `tables`) with one price
+	column, the items worded as the price list words them, and the tables' spec columns (the
+	pumps' flow table) when `specs` is on."""
+	labels = {
+		prices.BTC: _("Customer Price"),
+		prices.BTB: _("Companies Price"),
+		prices.COST: _("Smart Power Price"),
+		prices.LIST: _("List Price"),
+	}
+	value = {prices.BTC: "btc", prices.BTB: "btb", prices.COST: "cost", prices.LIST: "list_price"}
+	if price not in value:
+		frappe.throw(_("Choose the price to print."))
+	if price in prices.COST_SIDE and not can_see_cost():
+		frappe.throw(_("Only users who see the cost print that price."), frappe.PermissionError)
+	wanted = set(frappe.parse_json(tables) or []) if tables else set()
+	data = get_tab(tab)
+	out = []
+	for t in data["tables"]:
+		if wanted and t["name"] not in wanted:
+			continue
+		head = spec_lines(t.get("spec_columns")) if cint(specs) else []
+		n = max((len(line) for line in head), default=0)
+		rows = [
+			{
+				"description": r.get("description") or r.get("sp_name_ar") or r.get("item_name"),
+				"model": r.get("model") or "",
+				"specs": _row_specs(r.get("specs"), n),
+				"price": _money(r.get(value[price])),
+			}
+			for r in t["rows"]
+		]
+		out.append(
+			{
+				"title": t["title"],
+				"notes": t.get("notes"),
+				"head": [_width(line, n) for line in head],
+				"head_rows": max(len(head), 1),
+				"with_model": any(r["model"] for r in rows) and not n,
+				"rows": rows,
+			}
+		)
+	only = out[0]["title"] if len(out) == 1 else tab
+	return frappe.render_template(
+		_print_template("price_book.html"),
+		{
+			"title": _("Price List: {0} - {1}").format(only, labels[price]),
+			"date_line": _("Date: {0}").format(frappe.utils.formatdate(today())),
+			"labels": {
+				"no": _("No."),
+				"description": _("Description"),
+				"model": _("Model"),
+				"price": labels[price],
+			},
+			"tables": out,
+			"header": frappe.render_template(_print_template("letterhead_header.html"), {}),
+			"footer": frappe.render_template(_print_template("letterhead_footer.html"), {}),
+		},
+	)
+
+
+# --- the discounts ----------------------------------------------------------------------------
+
+
+def discount_changes(doc) -> list[dict]:
+	"""The prices of a table that follow its discounts, as the discounts now say: list price less
+	the discount, rounded as the table says (else as the item's price category). Only prices whose
+	tick is on, of items that have a list price, and only those that differ."""
+	keys = [key for key, (_field, calc, _value) in DISCOUNTS.items() if doc.get(calc)]
+	codes = list({r.item_code for r in doc.items})
+	if not keys or not codes:
+		return []
+	items = {i.name: i for i in frappe.get_all("Item", filters={"name": ("in", codes)}, fields=ITEM_FIELDS)}
+	on_date = getdate(today())
+	price_rows = price_list_api._price_rows(codes, on_date)
+	out = []
+	for r in doc.items:
+		item = items.get(r.item_code)
+		if not item:
+			continue
+		supplier = r.supplier or doc.supplier
+		line = price_list_api.build_row(item, price_rows, on_date, True, supplier=supplier)
+		if not line.get("list_price"):
+			continue
+		step = flt(doc.round_to) or prices.rounding_step(line.get("category"))
+		for key in keys:
+			field, _calc, value = DISCOUNTS[key]
+			new = prices.round_price(flt(line["list_price"]) * (1 - flt(doc.get(field))), step)
+			old = line.get(value)
+			if old is not None and prices._same(old, new):
+				continue
+			out.append(
+				{
+					"item_code": item.name,
+					"description": r.description or item.sp_name_ar or item.item_name,
+					"key": key,
+					"old": old,
+					"new": new,
+					"supplier": line.get("cost_supplier") or supplier or item.sp_main_supplier,
+				}
+			)
+	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def set_discounts(
+	table: str,
+	discounts: str,
+	discount_date: str | None = None,
+	reason: str | None = None,
+	save: int = 0,
+) -> dict:
+	"""Change a table's discounts on the list price, given in percent ({"btc": 25, "btb": 28,
+	"cost": 33}), and its discount date. The prices worked out from the list price follow.
+	Without save nothing is written: it returns the prices that would change, to be checked first."""
+	doc = frappe.get_doc(TABLE, table)
+	doc.check_permission("write")
+	if not can_see_cost():
+		frappe.throw(_("Only users who see the cost change a table's discounts."), frappe.PermissionError)
+	wanted = frappe.parse_json(discounts) or {}
+	for key, (field, _calc, _value) in DISCOUNTS.items():
+		if wanted.get(key) is not None and wanted.get(key) != "":
+			doc.set(field, flt(wanted[key]) / prices.PCT)
+	if discount_date:
+		doc.discount_date = discount_date
+	changes = discount_changes(doc)
+	if cint(save):
+		if changes:
+			frappe.has_permission("Item Price", "write", throw=True)
+		doc.save()
+		why = (reason or "").strip() or _("The table's discount changed.")
+		for c in changes:
+			prices.set_price(
+				c["item_code"],
+				c["key"],
+				c["new"],
+				supplier=c["supplier"],
+				price_date=doc.discount_date,
+				reason=why,
+			)
+	return {"changes": changes}
 
 
 # --- the first tabs and tables, from the Drive sheet -----------------------------------------
@@ -203,7 +401,7 @@ def seed_price_book() -> int:
 		for table_order, spec in enumerate(tab["tables"], start=1):
 			supplier = _supplier(spec.get("supplier"))
 			items, seen = [], set()
-			for code, row_supplier, note in spec["items"]:
+			for code, row_supplier, note, *sheet in spec["items"]:
 				if not frappe.db.exists("Item", code):
 					continue
 				differs = row_supplier and row_supplier != spec.get("supplier")
@@ -212,8 +410,18 @@ def seed_price_book() -> int:
 				if key in seen:
 					continue
 				seen.add(key)
-				items.append({"item_code": code, "supplier": own, "note": note or None})
+				description, specs = (sheet + [None, None])[:2]
+				items.append(
+					{
+						"item_code": code,
+						"supplier": own,
+						"note": note or None,
+						"description": description or None,
+						"specs": specs or None,
+					}
+				)
 			rule = spec.get("rule") or {}
+			calc = spec.get("calc") or {}
 			doc = frappe.get_doc(
 				{
 					"doctype": TABLE,
@@ -229,6 +437,11 @@ def seed_price_book() -> int:
 					"rule_btb": rule.get("btb"),
 					"rule_p1": rule.get("p1"),
 					"rule_list": rule.get("list"),
+					"calc_btc": cint(calc.get("btc")),
+					"calc_btb": cint(calc.get("btb")),
+					"calc_p1": cint(calc.get("p1")),
+					"round_to": flt(spec.get("round_to")),
+					"spec_columns": spec.get("spec_columns"),
 					"notes": spec.get("notes"),
 					"items": items,
 				}

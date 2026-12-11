@@ -112,6 +112,64 @@ class TestPriceBook(IntegrationTestCase):
 		code = make_item("SP-PB-" + frappe.generate_hash(length=6)).name
 		self.assertRaises(frappe.ValidationError, make_table, tab, "Twice", items=[code, code])
 
+	def test_a_new_discount_works_out_the_prices_from_the_list_price(self):
+		"""The sheet: Ferat pumps are 33/28/25% off the list price, rounded to 10. A new discount is
+		shown old → new first, and saved only when asked."""
+		tab = make_tab("_SP PB pumps").name
+		code = make_item("SP-PB-" + frappe.generate_hash(length=6)).name
+		prices.set_price(code, prices.LIST, 23585)
+		for key, rate in ((COST, 15800), (BTB, 16980), (BTC, 17690)):
+			prices.set_price(code, key, rate)
+		table = make_table(
+			tab,
+			"Ferat SP 15",
+			items=[code],
+			rule_p1=0.33,
+			rule_btb=0.28,
+			rule_btc=0.25,
+			calc_p1=1,
+			calc_btb=1,
+			calc_btc=1,
+			round_to=10,
+		)
+		frappe.set_user(self.aya)
+		self.assertEqual(book.discount_changes(table), [])  # the sheet's own prices follow its discounts
+		wanted = frappe.as_json({"cost": 35, "btb": 30, "btc": 27})
+		preview = book.set_discounts(table.name, wanted)["changes"]
+		self.assertEqual({c["key"]: c["new"] for c in preview}, {COST: 15330, BTB: 16510, BTC: 17220})
+		self.assertEqual(prices.latest_price(code, BTC).rate, 17690)  # nothing saved yet
+		book.set_discounts(table.name, wanted, discount_date=frappe.utils.today(), save=1)
+		self.assertEqual(prices.latest_price(code, BTC).rate, 17220)
+		self.assertEqual(prices.latest_price(code, COST).rate, 15330)
+		self.assertAlmostEqual(frappe.db.get_value(book.TABLE, table.name, "rule_btc"), 0.27)
+		frappe.set_user(self.camelia)
+		self.assertRaises(frappe.PermissionError, book.set_discounts, table.name, wanted)
+
+	def test_a_price_not_worked_out_from_the_discount_stays(self):
+		tab = make_tab("_SP PB inverters").name
+		code = make_item("SP-PB-" + frappe.generate_hash(length=6)).name
+		prices.set_price(code, prices.LIST, 10000)
+		prices.set_price(code, BTC, 9255)
+		table = make_table(tab, "Veichi", items=[code], rule_btc=0.15)  # not ticked
+		self.assertEqual(book.discount_changes(table), [])
+
+	def test_a_printed_list_has_one_price_the_sheets_wording_and_the_flow_table(self):
+		tab = make_tab("_SP PB print").name
+		code = make_item("SP-PB-" + frappe.generate_hash(length=6)).name
+		prices.set_price(code, COST, 15800)
+		prices.set_price(code, BTC, 17690)
+		table = make_table(tab, "Ferat SP 15", spec_columns="PUMP TYPE | HP | 0 | 12\n | | 0 | 3.33")
+		description = "طلمبة فيرات تركي موديل SP 15/6"
+		table.append("items", {"item_code": code, "description": description, "specs": "SP 15/6 | 5.5 | 65 | 57"})
+		table.save()
+		frappe.set_user(self.camelia)
+		page = book.print_tables(tab, BTC)
+		for text in (description, "PUMP TYPE", "3.33", "57"):
+			self.assertIn(text, page)
+		self.assertIn(frappe.utils.fmt_money(17690, precision=0), page)
+		self.assertNotIn(frappe.utils.fmt_money(15800, precision=0), page)
+		self.assertRaises(frappe.PermissionError, book.print_tables, tab, COST)
+
 	def test_the_sheets_tabs_are_seeded_once_in_its_order(self):
 		if frappe.db.count(book.TAB):
 			self.skipTest("the price list already has tabs on this site")

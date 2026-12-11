@@ -1,0 +1,70 @@
+{#- A printed price list (smart_power.sp_stock.price_book.print_tables): tables of one tab of the
+    Smart Power Price List, one price column, the items worded as the price list words them, and
+    the flow table of the pumps. The company letterhead on top and at the end; Calibri, navy and
+    orange, A4 portrait. -#}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>{{ title | e }}</title>
+<style>
+	@page { size: A4 portrait; margin: 8mm 0; }
+	* { box-sizing: border-box; }
+	body { margin: 0; font-family: Calibri, Carlito, sans-serif; font-weight: bold; color: #1f4678; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+	.sp-pb-sheet { padding: 0 12mm; }
+	.sp-pb-print-title { text-align: center; font-size: 17pt; margin: 6mm 0 1mm; }
+	.sp-pb-print-date { text-align: center; font-size: 10pt; margin-bottom: 4mm; }
+	.sp-pb-print-table { margin-bottom: 6mm; }
+	.sp-pb-print-table h2 { font-size: 12.5pt; background: #1f4678; color: #fff; margin: 0; padding: 4px 8px; }
+	.sp-pb-print-table .sp-pb-print-note { font-size: 9.5pt; padding: 3px 0; white-space: pre-wrap; }
+	table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+	thead { display: table-header-group; }
+	tr { page-break-inside: avoid; }
+	th { background: #f2a23a; color: #1f4678; }
+	th, td { border: 1px solid #1f4678; padding: 3px 4px; text-align: center; vertical-align: middle; }
+	td.sp-pb-desc { text-align: right; }
+	td.sp-pb-price { white-space: nowrap; }
+	.sp-pb-spec { direction: ltr; unicode-bidi: isolate; }
+	.sp-pb-print-end { margin-top: 6mm; }
+</style>
+</head>
+<body>
+{{ header }}
+<div class="sp-pb-sheet">
+	<div class="sp-pb-print-title">{{ title | e }}</div>
+	<div class="sp-pb-print-date">{{ date_line | e }}</div>
+	{%- for t in tables %}
+	<div class="sp-pb-print-table">
+		<h2>{{ t.title | e }}</h2>
+		{%- if t.notes %}<div class="sp-pb-print-note">{{ t.notes | e }}</div>{% endif %}
+		<table>
+			<thead>
+				<tr>
+					<th rowspan="{{ t.head_rows }}">{{ labels.no | e }}</th>
+					<th rowspan="{{ t.head_rows }}">{{ labels.description | e }}</th>
+					{%- if t.with_model %}<th rowspan="{{ t.head_rows }}">{{ labels.model | e }}</th>{% endif %}
+					{%- for cell in (t.head[0] if t.head else []) %}<th class="sp-pb-spec">{{ cell | e }}</th>{% endfor %}
+					<th rowspan="{{ t.head_rows }}">{{ labels.price | e }}</th>
+				</tr>
+				{%- for line in t.head[1:] %}
+				<tr>{% for cell in line %}<th class="sp-pb-spec">{{ cell | e }}</th>{% endfor %}</tr>
+				{%- endfor %}
+			</thead>
+			<tbody>
+				{%- for row in t.rows %}
+				<tr>
+					<td>{{ loop.index }}</td>
+					<td class="sp-pb-desc">{{ row.description | e }}</td>
+					{%- if t.with_model %}<td class="sp-pb-spec">{{ row.model | e }}</td>{% endif %}
+					{%- for cell in row.specs %}<td class="sp-pb-spec">{{ cell | e }}</td>{% endfor %}
+					<td class="sp-pb-price">{{ row.price | e }}</td>
+				</tr>
+				{%- endfor %}
+			</tbody>
+		</table>
+	</div>
+	{%- endfor %}
+</div>
+<div class="sp-pb-print-end">{{ footer }}</div>
+</body>
+</html>

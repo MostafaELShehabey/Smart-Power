@@ -16,16 +16,21 @@ class SPPriceTable(Document):
 		from smart_power.sp_stock.doctype.sp_price_table_item.sp_price_table_item import SPPriceTableItem
 
 		brand: DF.Link | None
+		calc_btb: DF.Check
+		calc_btc: DF.Check
+		calc_p1: DF.Check
 		discount_date: DF.Date | None
 		discount_pct: DF.Percent
 		items: DF.Table[SPPriceTableItem]
 		notes: DF.SmallText | None
 		pinned: DF.Check
+		round_to: DF.Float
 		rule_btb: DF.Float
 		rule_btc: DF.Float
 		rule_list: DF.Float
 		rule_p1: DF.Float
 		sort_order: DF.Int
+		spec_columns: DF.SmallText | None
 		supplier: DF.Link | None
 		supplier_text: DF.Data | None
 		tab: DF.Link

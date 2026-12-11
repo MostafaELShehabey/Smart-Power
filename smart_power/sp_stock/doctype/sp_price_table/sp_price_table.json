@@ -22,12 +22,18 @@
   "discount_date",
   "rule_section",
   "rule_btc",
+  "calc_btc",
   "rule_btb",
+  "calc_btb",
   "column_break_rule",
   "rule_p1",
+  "calc_p1",
   "rule_list",
+  "round_to",
   "notes_section",
   "notes",
+  "spec_section",
+  "spec_columns",
   "items_section",
   "items"
  ],
@@ -110,20 +116,30 @@
   },
   {
    "collapsible": 1,
-   "description": "The small numbers under the column titles in the sheet, e.g. 0.25 under the customer price.",
+   "description": "The small numbers under the column titles in the sheet: 0.25 under the customer price is 25% off the list price. A ticked price is worked out from the list price less its discount, so changing the discount changes the prices.",
    "fieldname": "rule_section",
    "fieldtype": "Section Break",
-   "label": "Table Rule"
+   "label": "Discounts off the List Price"
   },
   {
    "fieldname": "rule_btc",
    "fieldtype": "Float",
-   "label": "Rule: Customer Price"
+   "label": "Discount: Customer Price"
+  },
+  {
+   "fieldname": "calc_btc",
+   "fieldtype": "Check",
+   "label": "Customer Price = List Price less its Discount"
   },
   {
    "fieldname": "rule_btb",
    "fieldtype": "Float",
-   "label": "Rule: Companies Price"
+   "label": "Discount: Companies Price"
+  },
+  {
+   "fieldname": "calc_btb",
+   "fieldtype": "Check",
+   "label": "Companies Price = List Price less its Discount"
   },
   {
    "fieldname": "column_break_rule",
@@ -132,12 +148,23 @@
   {
    "fieldname": "rule_p1",
    "fieldtype": "Float",
-   "label": "Rule: Smart Power Price"
+   "label": "Discount: Smart Power Price"
+  },
+  {
+   "fieldname": "calc_p1",
+   "fieldtype": "Check",
+   "label": "Smart Power Price = List Price less its Discount"
   },
   {
    "fieldname": "rule_list",
    "fieldtype": "Float",
-   "label": "Rule: List Price"
+   "label": "Discount: List Price"
+  },
+  {
+   "description": "The worked-out prices are rounded to this, as the sheet rounds them (10: they end in 0). Empty uses the item's price category.",
+   "fieldname": "round_to",
+   "fieldtype": "Float",
+   "label": "Round the Prices to"
   },
   {
    "fieldname": "notes_section",
@@ -147,6 +174,18 @@
    "fieldname": "notes",
    "fieldtype": "Small Text",
    "label": "Notes"
+  },
+  {
+   "collapsible": 1,
+   "description": "The table's own columns between the item and the prices, as the sheet has them: the pumps' flow table (pump type, motor, HP, outlet, the flow and the head at each flow) or the pipes' pressure. One line per title row, the cells separated by |. Each item writes its values in the same order.",
+   "fieldname": "spec_section",
+   "fieldtype": "Section Break",
+   "label": "Spec Columns (Flow Table)"
+  },
+  {
+   "fieldname": "spec_columns",
+   "fieldtype": "Small Text",
+   "label": "Spec Column Titles"
   },
   {
    "description": "The items in the order the table shows them: drag a row to move it.",
@@ -164,7 +203,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-11 10:00:00.000000",
+ "modified": "2026-12-11 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Stock",
  "name": "SP Price Table",

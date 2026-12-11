@@ -71,6 +71,8 @@ class SPPriceList {
 			.sp-pb-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 			.sp-pb-bar .sp-pb-picker { max-width: 420px; }
 			.sp-pb-bar .sp-pb-search { max-width: 280px; }
+			.sp-pb-spec { direction: ltr; text-align: center; white-space: nowrap; }
+			.sp-pb-rule.sp-editable { cursor: pointer; }
 		</style>`).appendTo(this.page.main);
 		this.$nav = $('<ul class="nav nav-tabs sp-pb-nav"></ul>').appendTo(this.page.main);
 		this.$body = $('<div class="sp-price-list"></div>').appendTo(this.page.main);
@@ -161,6 +163,9 @@ class SPPriceList {
 				this.filter_tab();
 			}, 300)) // sp-allow-number: typing delay in ms
 			.appendTo($bar);
+		$(`<button class="btn btn-sm btn-default">${esc(__("Print"))}</button>`)
+			.on("click", () => this.print_tables())
+			.appendTo($bar);
 		if (!data.tables.length) {
 			$picker.hide();
 			this.$body.append(`<p class="text-muted">${esc(__("This tab has no tables yet."))}</p>`);
@@ -190,14 +195,28 @@ class SPPriceList {
 
 	book_columns(sees_cost) {
 		return SP_BOOK_KEYS.filter(([key]) => sees_cost || ["btb", "btc"].includes(key)).map(([key, rule]) => {
-			const column = SP_PRICE_COLUMNS.find((c) => c[0] === key);
-			return { key, rule, label: column[1], value: column[2] };
+			const [, label, value] = SP_PRICE_COLUMNS.find((c) => c[0] === key);
+			return { key, rule, label, value };
 		});
+	}
+
+	// «a | b | c» lines (a table's spec column titles, an item's values) → cells
+	spec_lines(text) {
+		return (text || "")
+			.split("\n")
+			.map((line) => line.split("|").map((cell) => cell.trim()))
+			.filter((line) => line.some(Boolean));
 	}
 
 	render_book_table(t, sees_cost) {
 		const esc = frappe.utils.escape_html;
 		const columns = this.book_columns(sees_cost);
+		// the table's own columns between the item and the prices: the pumps' flow table
+		const spec_head = this.spec_lines(t.spec_columns);
+		const n_specs = Math.max(0, ...spec_head.map((line) => line.length));
+		const fit = (cells) => cells.concat(Array(n_specs).fill("")).slice(0, n_specs);
+		t.spec_head = spec_head.map(fit);
+		t.fit_specs = (text) => fit(this.spec_lines(text)[0] || []);
 		const $wrap = $('<div class="sp-pb-table"></div>').attr("data-table", t.name);
 		const $head = $('<div class="sp-pb-head"></div>').appendTo($wrap);
 		$head.append(`<span class="sp-pb-title">${esc(t.title)}</span>`);
@@ -217,22 +236,37 @@ class SPPriceList {
 					.appendTo($actions);
 			button(__("Move Up"), () => this.move_table(t, "up"));
 			button(__("Move Down"), () => this.move_table(t, "down"));
+			if (sees_cost) button(__("Discounts"), () => this.edit_discounts(t));
 			button(__("Edit Table"), () => frappe.set_route("Form", "SP Price Table", t.name));
 		}
 		if (t.notes) $wrap.append(`<div class="sp-pb-notes text-muted">${esc(t.notes)}</div>`);
 
 		const head = [__("Item"), __("Model"), __("Unit")]
+			.concat(t.spec_head[0] || [])
 			.concat(columns.map((c) => c.label))
 			.concat([__("Date")])
 			.concat(sees_cost ? [__("Supplier")] : [])
 			.concat([__("Notes"), ""]);
+		const after_specs = columns.length + (sees_cost ? 4 : 3); // sp-allow-number: date, supplier, notes, history
+		const blank = (count) => Array(count).fill("");
 		const $table = $(`<table class="table table-bordered table-hover sp-price-table">
 			<thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody></tbody></table>`);
-		// the rule row under the column titles, as the sheet writes it (0.25 → 25%)
+		// the flow table's other title lines (m3/h, L/S), under the first
+		t.spec_head.slice(1).forEach((line) => {
+			const cells = blank(3).concat(line).concat(blank(after_specs)); // sp-allow-number: item, model, unit
+			$table.find("thead").append(`<tr>${cells.map((v) => `<th class="sp-pb-spec">${esc(v)}</th>`).join("")}</tr>`);
+		});
+		// the discounts under the column titles, as the sheet writes them (0.25 → 25%); a click changes them
 		if (columns.some((c) => t[c.rule])) {
 			const pct = (v) => (v ? `${Math.round(v * 100 * 100) / 100}%` : "");
-			const cells = ["", "", ""].concat(columns.map((c) => pct(t[c.rule]))).concat(sees_cost ? ["", "", "", ""] : ["", "", ""]);
-			$table.find("thead").append(`<tr class="sp-pb-rule">${cells.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`);
+			const cells = blank(3 + n_specs) // sp-allow-number: item, model, unit
+				.concat(columns.map((c) => pct(t[c.rule])))
+				.concat(blank(after_specs - columns.length));
+			const $rule = $(`<tr class="sp-pb-rule">${cells.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`);
+			if (this.book.can_edit && sees_cost) {
+				$rule.addClass("sp-editable").attr("title", __("Click to change the discounts")).on("click", () => this.edit_discounts(t));
+			}
+			$table.find("thead").append($rule);
 		}
 		const $tbody = $table.find("tbody");
 		t.rows.forEach((row) => $tbody.append(this.render_book_row(row, t, columns, sees_cost)));
@@ -245,9 +279,12 @@ class SPPriceList {
 	render_book_row(row, t, columns, sees_cost) {
 		const esc = frappe.utils.escape_html;
 		const $tr = $('<tr class="sp-pb-row"></tr>').attr("data-item", row.item_code);
-		$tr.append(`<td><a href="/desk/item/${encodeURIComponent(row.item_code)}">${esc(row.sp_name_ar || row.item_name || row.item_code)}</a></td>`);
+		// the item as the price list words it, else its name
+		const name = row.description || row.sp_name_ar || row.item_name || row.item_code;
+		$tr.append(`<td><a href="/desk/item/${encodeURIComponent(row.item_code)}">${esc(name)}</a></td>`);
 		$tr.append(`<td><bdi>${esc(row.model || "")}</bdi></td>`);
 		$tr.append(`<td>${esc(row.uom || "")}</td>`);
+		t.fit_specs(row.specs).forEach((cell) => $tr.append(`<td class="sp-pb-spec"><bdi>${esc(cell)}</bdi></td>`));
 		columns.forEach((c) => {
 			const value = row[c.value];
 			const $td = $(`<td class="sp-price-cell"><bdi>${value == null ? "–" : format_currency(value)}</bdi></td>`);
@@ -276,6 +313,133 @@ class SPPriceList {
 	async move_table(t, direction) {
 		await frappe.call({ method: `${SP_BOOK_API}.move_table`, type: "POST", args: { table: t.name, direction } });
 		this.refresh_tab();
+	}
+
+	// A table's discounts on the list price, as the sheet writes them under the column titles. The
+	// prices worked out from them are shown old → new before anything is saved.
+	edit_discounts(t) {
+		const esc = frappe.utils.escape_html;
+		const pct = (v) => Math.round((v || 0) * 100 * 100) / 100;
+		const keys = [
+			["btc", "rule_btc", "calc_btc", __("Customer Price")],
+			["btb", "rule_btb", "calc_btb", __("Companies Price")],
+			["cost", "rule_p1", "calc_p1", __("Smart Power Price")],
+		];
+		const fields = [];
+		keys.forEach(([key, rule, calc, label]) => {
+			fields.push({
+				fieldtype: "Float",
+				fieldname: key,
+				label: __("Discount %: {0}", [label]),
+				default: pct(t[rule]),
+				description: t[calc] ? __("The price is worked out from the list price less this discount.") : __("This price is not worked out from the discount in this table."),
+			});
+		});
+		fields.push(
+			{ fieldtype: "Date", fieldname: "discount_date", label: __("Discount Date"), default: t.discount_date || frappe.datetime.get_today() },
+			{ fieldtype: "Data", fieldname: "reason", label: __("Reason") },
+			{ fieldtype: "HTML", fieldname: "preview" }
+		);
+		const args = (values, save) => ({
+			table: t.name,
+			discounts: JSON.stringify({ btc: values.btc, btb: values.btb, cost: values.cost }),
+			discount_date: values.discount_date,
+			reason: values.reason || "",
+			save: save ? 1 : 0,
+		});
+		const labels = Object.fromEntries(keys.map(([key, , , label]) => [key, label]));
+		const show = (changes) => {
+			if (!changes.length) {
+				dialog.fields_dict.preview.$wrapper.html(`<p class="text-muted">${esc(__("No price changes."))}</p>`);
+				return;
+			}
+			const money = (v) => (v == null ? "–" : format_currency(v));
+			const body = changes
+				.map((c) => `<tr><td>${esc(c.description)}</td><td>${esc(labels[c.key])}</td><td><bdi>${money(c.old)}</bdi></td><td><bdi>${money(c.new)}</bdi></td></tr>`)
+				.join("");
+			dialog.fields_dict.preview.$wrapper.html(
+				`<p>${esc(__("{0} prices will change:", [changes.length]))}</p>
+				<div style="max-height: 320px; overflow: auto;"><table class="table table-bordered table-sm">
+				<thead><tr><th>${esc(__("Item"))}</th><th>${esc(__("Price"))}</th><th>${esc(__("Now"))}</th><th>${esc(__("After"))}</th></tr></thead>
+				<tbody>${body}</tbody></table></div>`
+			);
+		};
+		const dialog = new frappe.ui.Dialog({
+			title: __("Discounts: {0}", [t.title]),
+			fields,
+			secondary_action_label: __("Show the New Prices"),
+			secondary_action: async () => {
+				const { message } = await frappe.call({ method: `${SP_BOOK_API}.set_discounts`, type: "POST", args: args(dialog.get_values(true), false) });
+				show(message.changes);
+			},
+			primary_action_label: __("Save"),
+			primary_action: async (values) => {
+				const { message } = await frappe.call({
+					method: `${SP_BOOK_API}.set_discounts`,
+					type: "POST",
+					args: args(values, true),
+					freeze: true,
+				});
+				dialog.hide();
+				frappe.show_alert({ message: __("Saved. {0} prices changed.", [message.changes.length]), indicator: "green" });
+				this.refresh_tab();
+			},
+		});
+		dialog.show();
+	}
+
+	// Print some tables of this tab with one price column, the items worded as the price list words
+	// them, and the pumps' flow table (smart_power.sp_stock.price_book.print_tables).
+	print_tables() {
+		const data = this.tab_data;
+		if (!data || !data.tables.length) return;
+		const prices = [
+			["btc", __("Customer Price")],
+			["btb", __("Companies Price")],
+		].concat(data.sees_cost ? [["cost", __("Smart Power Price")], ["list", __("List Price")]] : []);
+		const picked = (this.picked || {})[this.view];
+		const dialog = new frappe.ui.Dialog({
+			title: __("Print the Price List"),
+			fields: [
+				{
+					fieldtype: "Select",
+					fieldname: "price",
+					label: __("Price to Print"),
+					options: prices.map(([value, label]) => ({ value, label })),
+					default: "btc",
+					reqd: 1,
+				},
+				{ fieldtype: "Check", fieldname: "specs", label: __("With the flow table and the spec columns"), default: 1 },
+				{
+					fieldtype: "MultiCheck",
+					fieldname: "tables",
+					label: __("Tables"),
+					columns: 1,
+					options: data.tables.map((t) => ({ label: t.title, value: t.name, checked: !picked || t.name === picked })),
+				},
+			],
+			primary_action_label: __("Print"),
+			primary_action: async (values) => {
+				if (!values.tables || !values.tables.length) {
+					frappe.msgprint(__("Choose at least one table."));
+					return;
+				}
+				// the window opens before the call, so the browser does not take it for a pop-up
+				const win = window.open("", "_blank");
+				const { message } = await frappe.call({
+					method: `${SP_BOOK_API}.print_tables`,
+					args: { tab: this.view, price: values.price, tables: JSON.stringify(values.tables), specs: values.specs },
+					freeze: true,
+				});
+				win.document.open();
+				win.document.write(message);
+				win.document.close();
+				if (win.document.readyState === "complete") win.print();
+				else win.onload = () => win.print();
+				dialog.hide();
+			},
+		});
+		dialog.show();
 	}
 
 	// --- All Items ----------------------------------------------------------------------------

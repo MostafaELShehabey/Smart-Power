@@ -4759,11 +4759,11 @@ Order the Other Tables by Newest Date,ترتيب باقي الجداول بأح�
 Supplier (as in the sheet),المورد (زي ما هو مكتوب في الشيت)
 Supplier Discount,خصم المورد
 Discount Date,تاريخ الخصم
-Table Rule,قاعدة الجدول
-Rule: Customer Price,القاعدة: سعر العميل
-Rule: Companies Price,القاعدة: سعر الشركات
-Rule: Smart Power Price,القاعدة: سعر سمارت باور
-Rule: List Price,القاعدة: سعر اللستة
+Discounts off the List Price,نسب الخصم من سعر اللستة
+Discount: Customer Price,الخصم: سعر العميل
+Discount: Companies Price,الخصم: سعر الشركات
+Discount: Smart Power Price,الخصم: سعر سمارت باور
+Discount: List Price,الخصم: سعر اللستة
 The tab's place in the price list: smaller comes first.,مكان التاب في اللستة: الرقم الأصغر الأول.
 "The tables marked Keep on Top stay first in their order (Felicity, then Dyness Low Voltage, then High Voltage); the other tables follow by their newest discount date, newest first, and a table with no date goes last. This is the batteries tab rule.",الجداول المعلَّم عليها «ثابت فوق» بتفضل الأول بترتيبها (فليستي، وبعدها داينس Low Voltage، وبعدها High Voltage)، وباقي الجداول بعدها بأحدث تاريخ خصم، والجدول اللي ملوش تاريخ في الآخر. ودي قاعدة تاب البطاريات.
 "The table's place inside its tab: smaller comes first. The agencies' tables come first (FERAT, SHAKTI, Sudarshan, TUREN, Felisty then Dyness), never by date.",مكان الجدول جوه التاب: الرقم الأصغر الأول. جداول الوكالات الأول (فيرات، شاكتي، صدرشان، توران، فليستي وبعدها داينس)، ومش بالتاريخ.
@@ -4772,7 +4772,7 @@ The supplier whose prices this table shows. A row can name another supplier.,ا�
 "The supplier as the sheet writes it, e.g. El Marwa - المستورد الرئيسي لـ Huawei.","المورد زي ما الشيت كاتبه، مثلًا El Marwa - المستورد الرئيسي لـ Huawei."
 "Smart Power's discount on the supplier's list. When a new discount comes, change the % and its date.",خصم سمارت باور على لستة المورد. لما ييجي خصم جديد، غيّر النسبة وتاريخها.
 The date Smart Power got this discount and set the prices with it.,اليوم اللي سمارت باور أخدت فيه الخصم وحطت بيه الأسعار.
-"The small numbers under the column titles in the sheet, e.g. 0.25 under the customer price.",الأرقام الصغيرة اللي تحت عناوين الأعمدة في الشيت، مثلًا 0.25 تحت سعر العميل.
+"The small numbers under the column titles in the sheet: 0.25 under the customer price is 25% off the list price. A ticked price is worked out from the list price less its discount, so changing the discount changes the prices.","الأرقام الصغيرة اللي تحت عناوين الأعمدة في الشيت: 0.25 تحت سعر العميل يعني خصم 25% من سعر اللستة. السعر اللي عليه علامة بيتحسب من سعر اللستة ناقص الخصم بتاعه، فلما الخصم يتغير الأسعار بتتغير."
 The items in the order the table shows them: drag a row to move it.,البنود بالترتيب اللي الجدول بيعرضها بيه: اسحب البند علشان تنقله.
 Empty takes the table's supplier.,لو فاضي بياخد مورد الجدول.
 Row {0}: {1} is already in this table.,البند {0}: {1} موجود في الجدول ده قبل كده.
@@ -4790,3 +4790,38 @@ Move Down,لتحت
 Edit Table,تعديل الجدول
 All Tables,كل الجداول
 No items in this table yet.,لسه مفيش بنود في الجدول ده.
+Customer Price = List Price less its Discount,سعر العميل = سعر اللستة ناقص الخصم
+Companies Price = List Price less its Discount,سعر الشركات = سعر اللستة ناقص الخصم
+Smart Power Price = List Price less its Discount,سعر سمارت باور = سعر اللستة ناقص الخصم
+Round the Prices to,قرّب الأسعار لأقرب
+"The worked-out prices are rounded to this, as the sheet rounds them (10: they end in 0). Empty uses the item's price category.","الأسعار المحسوبة بتتقرب للرقم ده زي ما الشيت بيقربها (10: بتنتهي بصفر). لو فاضي بياخد تقريب فئة سعر الصنف."
+Spec Columns (Flow Table),أعمدة المواصفات (جدول التصرف)
+Spec Column Titles,عناوين أعمدة المواصفات
+"The table's own columns between the item and the prices, as the sheet has them: the pumps' flow table (pump type, motor, HP, outlet, the flow and the head at each flow) or the pipes' pressure. One line per title row, the cells separated by |. Each item writes its values in the same order.","أعمدة الجدول اللي بين البند والأسعار زي ما هي في الشيت: جدول تصرف الطلمبات (نوع الطلمبة، والموتور، والحصان، والمخرج، والتصرف والرفع عند كل تصرف) أو ضغط المواسير. سطر لكل صف عناوين، والخانات بينها |. وكل بند بيكتب قيمه بنفس الترتيب."
+Description (as in the price list),التوصيف (زي لستة الأسعار)
+"The item's wording as the price list writes it, printed as it is. Empty takes the item's name.","توصيف البند زي ما هو مكتوب في لستة الأسعار، وبيتطبع زي ما هو. لو فاضي بياخد اسم الصنف."
+Spec Values,قيم المواصفات
+"The item's values under the table's spec columns, in their order, separated by |.","قيم البند تحت أعمدة مواصفات الجدول، بنفس ترتيبها، وبينها |."
+Customer Price,سعر العميل
+Companies Price,سعر الشركات
+Smart Power Price,سعر سمارت باور
+Choose the price to print.,اختار السعر اللي هيتطبع.
+Only users who see the cost print that price.,السعر ده بيطبعه بس اللي مسموح لهم يشوفوا التكلفة.
+Price List: {0} - {1},لستة أسعار: {0} - {1}
+Date: {0},التاريخ: {0}
+Only users who see the cost change a table's discounts.,نسب خصم الجدول بيغيّرها بس اللي مسموح لهم يشوفوا التكلفة.
+The table's discount changed.,نسبة خصم الجدول اتغيرت.
+Click to change the discounts,دوس علشان تغيّر نسب الخصم
+Discount %: {0},نسبة الخصم %: {0}
+The price is worked out from the list price less this discount.,السعر ده بيتحسب من سعر اللستة ناقص الخصم ده.
+This price is not worked out from the discount in this table.,السعر ده في الجدول ده مش بيتحسب من نسبة الخصم.
+No price changes.,مفيش أسعار هتتغير.
+{0} prices will change:,{0} سعر هيتغير:
+Discounts: {0},نسب الخصم: {0}
+Show the New Prices,اعرض الأسعار الجديدة
+Saved. {0} prices changed.,اتحفظ. {0} سعر اتغير.
+Print the Price List,طباعة لستة الأسعار
+Price to Print,السعر اللي هيتطبع
+With the flow table and the spec columns,مع جدول التصرف وأعمدة المواصفات
+Tables,الجداول
+Choose at least one table.,اختار جدول واحد على الأقل.

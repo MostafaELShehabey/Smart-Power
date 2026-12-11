@@ -13,12 +13,14 @@ class SPPriceTableItem(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
+		description: DF.SmallText | None
 		item_code: DF.Link
 		item_name: DF.Data | None
 		note: DF.SmallText | None
 		parent: DF.Data
 		parentfield: DF.Data
 		parenttype: DF.Data
+		specs: DF.SmallText | None
 		supplier: DF.Link | None
 	# end: auto-generated types
 
