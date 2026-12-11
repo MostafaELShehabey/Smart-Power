@@ -68,6 +68,9 @@ class SPPriceList {
 			.sp-pb-rule td { color: #f2a23a; font-size: 0.85em; }
 			.sp-pb-note, .sp-pb-notes { white-space: pre-wrap; min-width: 160px; }
 			.sp-pb-notes { margin-bottom: 6px; }
+			.sp-pb-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+			.sp-pb-bar .sp-pb-picker { max-width: 420px; }
+			.sp-pb-bar .sp-pb-search { max-width: 280px; }
 		</style>`).appendTo(this.page.main);
 		this.$nav = $('<ul class="nav nav-tabs sp-pb-nav"></ul>').appendTo(this.page.main);
 		this.$body = $('<div class="sp-price-list"></div>').appendTo(this.page.main);
@@ -133,14 +136,33 @@ class SPPriceList {
 		const esc = frappe.utils.escape_html;
 		const data = this.tab_data;
 		this.$body.empty();
-		const $search = $(`<input type="text" class="form-control input-sm" style="max-width: 320px; margin-bottom: 12px;" placeholder="${esc(__("Search this tab"))}">`)
+		this.picked = this.picked || {}; // the table picked in each tab
+		if (!data.tables.some((t) => t.name === this.picked[this.view])) delete this.picked[this.view];
+		const $bar = $('<div class="sp-pb-bar"></div>').appendTo(this.$body);
+		// the table picker: one choice per table of the tab, instead of scrolling down to it
+		const $picker = $(`<select class="form-control input-sm sp-pb-picker"></select>`)
+			.append(`<option value="">${esc(__("All Tables"))}</option>`)
+			.append(
+				data.tables.map(
+					(t) => `<option value="${esc(t.name)}">${esc(t.title)} (${t.rows.length})</option>`
+				)
+			)
+			.val(this.picked[this.view] || "")
+			.on("change", () => {
+				this.picked[this.view] = $picker.val();
+				this.filter_tab();
+				window.scrollTo({ top: 0 });
+			})
+			.appendTo($bar);
+		const $search = $(`<input type="text" class="form-control input-sm sp-pb-search" placeholder="${esc(__("Search this tab"))}">`)
 			.val(this.tab_search || "")
 			.on("input", frappe.utils.debounce(() => {
 				this.tab_search = $search.val();
 				this.filter_tab();
 			}, 300)) // sp-allow-number: typing delay in ms
-			.appendTo(this.$body);
+			.appendTo($bar);
 		if (!data.tables.length) {
+			$picker.hide();
 			this.$body.append(`<p class="text-muted">${esc(__("This tab has no tables yet."))}</p>`);
 			return;
 		}
@@ -150,9 +172,14 @@ class SPPriceList {
 
 	filter_tab() {
 		const text = (this.tab_search || "").trim().toLowerCase();
+		const picked = (this.picked || {})[this.view];
 		this.$body.find(".sp-pb-table").each((_i, el) => {
+			if (picked && $(el).attr("data-table") !== picked) {
+				$(el).hide();
+				return;
+			}
 			let shown = 0;
-			$(el).find("tbody tr").each((_j, tr) => {
+			$(el).find("tbody tr.sp-pb-row").each((_j, tr) => {
 				const match = !text || $(tr).text().toLowerCase().includes(text);
 				$(tr).toggle(match);
 				shown += match ? 1 : 0;
@@ -171,7 +198,7 @@ class SPPriceList {
 	render_book_table(t, sees_cost) {
 		const esc = frappe.utils.escape_html;
 		const columns = this.book_columns(sees_cost);
-		const $wrap = $('<div class="sp-pb-table"></div>');
+		const $wrap = $('<div class="sp-pb-table"></div>').attr("data-table", t.name);
 		const $head = $('<div class="sp-pb-head"></div>').appendTo($wrap);
 		$head.append(`<span class="sp-pb-title">${esc(t.title)}</span>`);
 		const supplier = t.supplier_text || t.supplier;
@@ -209,12 +236,15 @@ class SPPriceList {
 		}
 		const $tbody = $table.find("tbody");
 		t.rows.forEach((row) => $tbody.append(this.render_book_row(row, t, columns, sees_cost)));
+		if (!t.rows.length) {
+			$tbody.append(`<tr><td colspan="${head.length}" class="text-muted">${esc(__("No items in this table yet."))}</td></tr>`);
+		}
 		return $wrap.append($table);
 	}
 
 	render_book_row(row, t, columns, sees_cost) {
 		const esc = frappe.utils.escape_html;
-		const $tr = $("<tr></tr>").attr("data-item", row.item_code);
+		const $tr = $('<tr class="sp-pb-row"></tr>').attr("data-item", row.item_code);
 		$tr.append(`<td><a href="/desk/item/${encodeURIComponent(row.item_code)}">${esc(row.sp_name_ar || row.item_name || row.item_code)}</a></td>`);
 		$tr.append(`<td><bdi>${esc(row.model || "")}</bdi></td>`);
 		$tr.append(`<td>${esc(row.uom || "")}</td>`);
