@@ -1,5 +1,7 @@
 """Smart Power Price List (لستة اسعار سمارت باور): the Drive sheet's tabs and tables on the system."""
 
+import re
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
@@ -11,6 +13,11 @@ from smart_power.tests.test_prices import make_item
 from smart_power.tests.utils import load_erpnext_test_data, make_user
 
 load_erpnext_test_data()
+
+
+def printed_text(page: str) -> str:
+	"""The printed page without its embedded paper images: their base64 can hold any short text."""
+	return re.sub(r"data:[^\"')]+", "", page)
 
 
 def make_tab(name, **kw):
@@ -164,7 +171,7 @@ class TestPriceBook(IntegrationTestCase):
 		table.append("items", {"item_code": code, "description": description, "specs": specs})
 		table.save()
 		frappe.set_user(self.camelia)
-		page = book.print_tables(tab, BTC)
+		page = printed_text(book.print_tables(tab, BTC))
 		for text in (description, "PUMP TYPE", "3.33", "57"):
 			self.assertIn(text, page)
 		self.assertIn(frappe.utils.fmt_money(17690, precision=0), page)
@@ -191,8 +198,10 @@ class TestPriceBook(IntegrationTestCase):
 		):
 			table.append("items", {"item_code": code, "description": name, "specs": specs})
 		table.save()
-		page = book.print_tables(
-			tab, BTC, rows=frappe.as_json({table.name: [first]}), hide=frappe.as_json(["MOTOR"])
+		page = printed_text(
+			book.print_tables(
+				tab, BTC, rows=frappe.as_json({table.name: [first]}), hide=frappe.as_json(["MOTOR"])
+			)
 		)
 		self.assertIn("first pump", page)
 		self.assertNotIn("second pump", page)

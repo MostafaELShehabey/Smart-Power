@@ -248,7 +248,7 @@ def _keep(cells: list, columns: list[int]) -> list:
 
 
 def _money(value) -> str:
-	return "–" if value is None else frappe.utils.fmt_money(value, precision=0)
+	return "–" if value is None else frappe.utils.fmt_money(value, precision=0)  # noqa: RUF001
 
 
 def _print_template(name: str) -> str:
@@ -462,7 +462,7 @@ def seed_price_book() -> int:
 				if key in seen:
 					continue
 				seen.add(key)
-				description, specs = (sheet + [None, None])[:2]
+				description, specs = [*sheet, None, None][:2]
 				items.append(
 					{
 						"item_code": code,

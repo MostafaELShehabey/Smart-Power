@@ -35,8 +35,8 @@ def _money(user: str) -> list[dict]:
 	"""My transit and custody accounts: balance, days held, and whether past the limit."""
 	from erpnext.accounts.utils import get_balance_on
 
-	from smart_power.sp_finance.accounts import HOLDER_KINDS, TRANSIT
 	from smart_power.sp_finance import transit
+	from smart_power.sp_finance.accounts import HOLDER_KINDS, TRANSIT
 
 	out = []
 	for r in frappe.get_all(
