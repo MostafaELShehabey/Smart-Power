@@ -22,10 +22,15 @@ from frappe import _
 from frappe.utils import cint, flt, getdate, today
 
 from smart_power.permissions import can_see_cost
+from smart_power.sp_core.printing import embed_image
 from smart_power.sp_stock import price_list_api, prices
 
 TAB, TABLE, ROW = "SP Price Tab", "SP Price Table", "SP Price Table Item"
 SEED_FILE = os.path.join(os.path.dirname(__file__), "price_book_seed.json")
+# the header and footer of the company's paper, on every page of a printed list
+PAPER_HEADER = "/assets/smart_power/images/sp_paper_header.png"
+PAPER_FOOTER = "/assets/smart_power/images/sp_paper_footer.png"
+MODEL_COLUMN = "__model__"  # the print's model column, in the names of the columns left out
 ITEM_FIELDS = [
 	"name",
 	"item_name",
@@ -193,7 +198,8 @@ def get_tab(tab: str) -> dict:
 			lines.append(line)
 		if not sees_cost:
 			t = {k: v for k, v in t.items() if k not in TABLE_COST_FIELDS}
-		out.append({**t, "rows": lines})
+		names = [g["name"] for g in spec_groups(spec_lines(t.get("spec_columns")))]
+		out.append({**t, "rows": lines, "spec_names": names})
 	return {"tab": tab, "tables": out, "sees_cost": sees_cost}
 
 
@@ -215,6 +221,32 @@ def _row_specs(text: str | None, n: int) -> list:
 	return _width(lines[0] if lines else [], n)
 
 
+def _is_number(text: str) -> bool:
+	try:
+		float(text)
+	except (TypeError, ValueError):
+		return False
+	return True
+
+
+def spec_groups(head: list[list[str]]) -> list[dict]:
+	"""A table's spec columns as the print offers them, each with its name and its columns: the
+	name is the column's first title, else the one under it; untitled columns with numbers under
+	them go with the title before them (the flow readings: FLOW 0, 12, 15, 18, 21)."""
+	groups: list[dict] = []
+	for i in range(max((len(line) for line in head), default=0)):
+		cells = [line[i] if i < len(line) else "" for line in head]
+		if not cells[0] and groups and any(_is_number(c) for c in cells[1:]):
+			groups[-1]["columns"].append(i)
+			continue
+		groups.append({"name": cells[0] or next((c for c in cells[1:] if c), ""), "columns": [i]})
+	return groups
+
+
+def _keep(cells: list, columns: list[int]) -> list:
+	return [cells[i] for i in columns]
+
+
 def _money(value) -> str:
 	return "–" if value is None else frappe.utils.fmt_money(value, precision=0)
 
@@ -224,10 +256,18 @@ def _print_template(name: str) -> str:
 
 
 @frappe.whitelist()
-def print_tables(tab: str, price: str, tables: str | None = None, specs: int = 1) -> str:
-	"""A printable page of a tab's tables (all of them, or the names in `tables`) with one price
-	column, the items worded as the price list words them, and the tables' spec columns (the
-	pumps' flow table) when `specs` is on."""
+def print_tables(
+	tab: str,
+	price: str,
+	tables: str | None = None,
+	rows: str | None = None,
+	hide: str | None = None,
+) -> str:
+	"""A printable page of a tab's tables with one price column, the items worded as the price
+	list words them, and the tables' spec columns (the pumps' flow table).
+
+	tables: the table names to print (all when empty). rows: {table: [item codes]} to print only
+	some rows of a table. hide: the column names left out (a spec column's name, or MODEL_COLUMN)."""
 	labels = {
 		prices.BTC: _("Customer Price"),
 		prices.BTB: _("Companies Price"),
@@ -240,32 +280,41 @@ def print_tables(tab: str, price: str, tables: str | None = None, specs: int = 1
 	if price in prices.COST_SIDE and not can_see_cost():
 		frappe.throw(_("Only users who see the cost print that price."), frappe.PermissionError)
 	wanted = set(frappe.parse_json(tables) or []) if tables else set()
+	picked_rows = (frappe.parse_json(rows) or {}) if rows else {}
+	hidden = set(frappe.parse_json(hide) or []) if hide else set()
 	data = get_tab(tab)
 	out = []
 	for t in data["tables"]:
 		if wanted and t["name"] not in wanted:
 			continue
-		head = spec_lines(t.get("spec_columns")) if cint(specs) else []
+		head = spec_lines(t.get("spec_columns"))
 		n = max((len(line) for line in head), default=0)
-		rows = [
+		head = [_width(line, n) for line in head]
+		columns = [i for g in spec_groups(head) if g["name"] not in hidden for i in g["columns"]]
+		head = [_keep(line, columns) for line in head if any(_keep(line, columns))]
+		only_rows = picked_rows.get(t["name"])
+		lines = [
 			{
 				"description": r.get("description") or r.get("sp_name_ar") or r.get("item_name"),
 				"model": r.get("model") or "",
-				"specs": _row_specs(r.get("specs"), n),
+				"specs": _keep(_row_specs(r.get("specs"), n), columns),
 				"price": _money(r.get(value[price])),
 			}
 			for r in t["rows"]
+			if only_rows is None or r["item_code"] in only_rows
 		]
 		out.append(
 			{
 				"title": t["title"],
 				"notes": t.get("notes"),
-				"head": [_width(line, n) for line in head],
+				"head": head,
 				"head_rows": max(len(head), 1),
-				"with_model": any(r["model"] for r in rows) and not n,
-				"rows": rows,
+				"with_model": MODEL_COLUMN not in hidden and not n and any(r["model"] for r in lines),
+				"rows": lines,
 			}
 		)
+	if not out:
+		frappe.throw(_("Choose at least one table."))
 	only = out[0]["title"] if len(out) == 1 else tab
 	return frappe.render_template(
 		_print_template("price_book.html"),
@@ -279,8 +328,11 @@ def print_tables(tab: str, price: str, tables: str | None = None, specs: int = 1
 				"price": labels[price],
 			},
 			"tables": out,
-			"header": frappe.render_template(_print_template("letterhead_header.html"), {}),
-			"footer": frappe.render_template(_print_template("letterhead_footer.html"), {}),
+			"page_word": _("Page"),
+			"of_word": _("of"),
+			# the company's own paper, as the quotes print it (header.png and footer.png)
+			"header": embed_image(PAPER_HEADER),
+			"footer": embed_image(PAPER_FOOTER),
 		},
 	)
 

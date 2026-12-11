@@ -160,7 +160,8 @@ class TestPriceBook(IntegrationTestCase):
 		prices.set_price(code, BTC, 17690)
 		table = make_table(tab, "Ferat SP 15", spec_columns="PUMP TYPE | HP | 0 | 12\n | | 0 | 3.33")
 		description = "طلمبة فيرات تركي موديل SP 15/6"
-		table.append("items", {"item_code": code, "description": description, "specs": "SP 15/6 | 5.5 | 65 | 57"})
+		specs = "SP 15/6 | 5.5 | 65 | 57"
+		table.append("items", {"item_code": code, "description": description, "specs": specs})
 		table.save()
 		frappe.set_user(self.camelia)
 		page = book.print_tables(tab, BTC)
@@ -169,6 +170,34 @@ class TestPriceBook(IntegrationTestCase):
 		self.assertIn(frappe.utils.fmt_money(17690, precision=0), page)
 		self.assertNotIn(frappe.utils.fmt_money(15800, precision=0), page)
 		self.assertRaises(frappe.PermissionError, book.print_tables, tab, COST)
+
+	def test_the_flow_readings_are_one_column_to_print_or_leave_out(self):
+		titles = "PUMP TYPE | MOTOR | | | Q | FLOW | | \n F6-SP 15 | TYPE | HP | OUT | m3/h | 0 | 12 | 15"
+		head = book.spec_lines(titles)
+		groups = {g["name"]: g["columns"] for g in book.spec_groups(head)}
+		self.assertEqual(
+			groups, {"PUMP TYPE": [0], "MOTOR": [1], "HP": [2], "OUT": [3], "Q": [4], "FLOW": [5, 6, 7]}
+		)
+
+	def test_the_printed_list_leaves_out_the_columns_and_rows_not_ticked(self):
+		tab = make_tab("_SP PB print some").name
+		first, second = (make_item("SP-PB-" + frappe.generate_hash(length=6)).name for _ in range(2))
+		for code in (first, second):
+			prices.set_price(code, BTC, 17690)
+		table = make_table(tab, "Ferat SP 15", spec_columns="PUMP TYPE | MOTOR | FLOW | \n | TYPE | 0 | 12")
+		for code, name, specs in (
+			(first, "first pump", "SP 15/6 | 6IN | 65 | 57"),
+			(second, "second pump", "SP 15/7 | 4IN | 76 | 67"),
+		):
+			table.append("items", {"item_code": code, "description": name, "specs": specs})
+		table.save()
+		page = book.print_tables(
+			tab, BTC, rows=frappe.as_json({table.name: [first]}), hide=frappe.as_json(["MOTOR"])
+		)
+		self.assertIn("first pump", page)
+		self.assertNotIn("second pump", page)
+		self.assertNotIn("6IN", page)  # the motor column is left out
+		self.assertIn("57", page)  # the flow readings stay
 
 	def test_the_sheets_tabs_are_seeded_once_in_its_order(self):
 		if frappe.db.count(book.TAB):

@@ -38,6 +38,12 @@ const SP_BOOK_KEYS = [
 	["cost", "rule_p1"],
 	["list", "rule_list"],
 ];
+// printing: in a pumps tab the motor column is left out until the user ticks it (Eng. Mohamed's
+// rule for printing the pumps' price list); the model column's name
+// (smart_power.sp_stock.price_book.MODEL_COLUMN)
+const SP_PRINT_PUMPS = /طلمبات/;
+const SP_PRINT_HIDDEN = ["MOTOR"];
+const SP_PRINT_MODEL = "__model__";
 
 frappe.pages["sp-price-list"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({
@@ -389,8 +395,10 @@ class SPPriceList {
 	}
 
 	// Print some tables of this tab with one price column, the items worded as the price list words
-	// them, and the pumps' flow table (smart_power.sp_stock.price_book.print_tables).
+	// them, and the tables' spec columns (smart_power.sp_stock.price_book.print_tables). The user
+	// picks the tables, the columns and the rows; the choice of columns is kept for the tab.
 	print_tables() {
+		const esc = frappe.utils.escape_html;
 		const data = this.tab_data;
 		if (!data || !data.tables.length) return;
 		const prices = [
@@ -398,8 +406,13 @@ class SPPriceList {
 			["btb", __("Companies Price")],
 		].concat(data.sees_cost ? [["cost", __("Smart Power Price")], ["list", __("List Price")]] : []);
 		const picked = (this.picked || {})[this.view];
+		const memory = `sp_price_print_hidden:${this.view}`;
+		// the columns this user left out last time in this tab, else the rule's
+		const hidden = new Set(JSON.parse(localStorage.getItem(memory) || "null") || (SP_PRINT_PUMPS.test(this.view) ? SP_PRINT_HIDDEN : []));
+		const chosen = new Set(data.tables.filter((t) => !picked || t.name === picked).map((t) => t.name));
 		const dialog = new frappe.ui.Dialog({
 			title: __("Print the Price List"),
+			size: "large",
 			fields: [
 				{
 					fieldtype: "Select",
@@ -409,26 +422,33 @@ class SPPriceList {
 					default: "btc",
 					reqd: 1,
 				},
-				{ fieldtype: "Check", fieldname: "specs", label: __("With the flow table and the spec columns"), default: 1 },
-				{
-					fieldtype: "MultiCheck",
-					fieldname: "tables",
-					label: __("Tables"),
-					columns: 1,
-					options: data.tables.map((t) => ({ label: t.title, value: t.name, checked: !picked || t.name === picked })),
-				},
+				{ fieldtype: "HTML", fieldname: "choices" },
 			],
 			primary_action_label: __("Print"),
 			primary_action: async (values) => {
-				if (!values.tables || !values.tables.length) {
+				const $box = dialog.fields_dict.choices.$wrapper;
+				const tables = $box.find(".sp-print-table:checked").map((_i, el) => el.value).get();
+				if (!tables.length) {
 					frappe.msgprint(__("Choose at least one table."));
 					return;
 				}
+				const hide = $box.find(".sp-print-column:not(:checked)").map((_i, el) => el.value).get();
+				const rows = {};
+				tables.forEach((name) => {
+					rows[name] = $box.find(`.sp-print-row[data-table="${name}"]:checked`).map((_i, el) => el.value).get();
+				});
+				localStorage.setItem(memory, JSON.stringify(hide));
 				// the window opens before the call, so the browser does not take it for a pop-up
 				const win = window.open("", "_blank");
 				const { message } = await frappe.call({
 					method: `${SP_BOOK_API}.print_tables`,
-					args: { tab: this.view, price: values.price, tables: JSON.stringify(values.tables), specs: values.specs },
+					args: {
+						tab: this.view,
+						price: values.price,
+						tables: JSON.stringify(tables),
+						rows: JSON.stringify(rows),
+						hide: JSON.stringify(hide),
+					},
 					freeze: true,
 				});
 				win.document.open();
@@ -439,6 +459,40 @@ class SPPriceList {
 				dialog.hide();
 			},
 		});
+		// the tables, then the columns of the tables ticked, then their rows
+		const draw = () => {
+			const $box = dialog.fields_dict.choices.$wrapper.empty();
+			const tick = (cls, value, label, checked, extra = "") =>
+				`<label style="display: block; margin: 2px 0;"><input type="checkbox" class="${cls}" value="${esc(value)}" ${extra} ${checked ? "checked" : ""}> ${esc(label)}</label>`;
+			const $tables = $(`<div><b>${esc(__("Tables"))}</b></div>`).appendTo($box);
+			data.tables.forEach((t) => $tables.append(tick("sp-print-table", t.name, t.title, chosen.has(t.name))));
+			const picked_tables = data.tables.filter((t) => chosen.has(t.name));
+			const names = [];
+			picked_tables.forEach((t) => (t.spec_names || []).forEach((n) => n && !names.includes(n) && names.push(n)));
+			const $columns = $(`<div style="margin-top: 10px;"><b>${esc(__("Columns"))}</b></div>`).appendTo($box);
+			$columns.append(`<div class="text-muted small">${esc(__("The item, its description and the price are always printed."))}</div>`);
+			$columns.append(tick("sp-print-column", SP_PRINT_MODEL, __("Model"), !hidden.has(SP_PRINT_MODEL)));
+			names.forEach((n) => $columns.append(tick("sp-print-column", n, n, !hidden.has(n))));
+			const $rows = $(`<div style="margin-top: 10px;"><b>${esc(__("Rows"))}</b></div>`).appendTo($box);
+			picked_tables.forEach((t) => {
+				const $group = $(`<details style="margin: 4px 0;"><summary>${esc(t.title)} (${t.rows.length})</summary></details>`).appendTo($rows);
+				const $all = $(`<label style="display: block;"><input type="checkbox" checked> <i>${esc(__("All"))}</i></label>`).appendTo($group);
+				t.rows.forEach((r) =>
+					$group.append(tick("sp-print-row", r.item_code, r.description || r.sp_name_ar || r.item_name, true, `data-table="${esc(t.name)}"`))
+				);
+				$all.find("input").on("change", (e) => $group.find(".sp-print-row").prop("checked", e.target.checked));
+			});
+			$box.find(".sp-print-table").on("change", (e) => {
+				if (e.target.checked) chosen.add(e.target.value);
+				else chosen.delete(e.target.value);
+				draw();
+			});
+			$box.find(".sp-print-column").on("change", (e) => {
+				if (e.target.checked) hidden.delete(e.target.value);
+				else hidden.add(e.target.value);
+			});
+		};
+		draw();
 		dialog.show();
 	}
 

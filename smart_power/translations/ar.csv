@@ -4822,6 +4822,7 @@ Show the New Prices,اعرض الأسعار الجديدة
 Saved. {0} prices changed.,اتحفظ. {0} سعر اتغير.
 Print the Price List,طباعة لستة الأسعار
 Price to Print,السعر اللي هيتطبع
-With the flow table and the spec columns,مع جدول التصرف وأعمدة المواصفات
 Tables,الجداول
 Choose at least one table.,اختار جدول واحد على الأقل.
+The item, its description and the price are always printed.,البند وتوصيفه والسعر بيتطبعوا دايمًا.
+Columns,الأعمدة
