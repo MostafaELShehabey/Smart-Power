@@ -27,8 +27,9 @@
 	* { box-sizing: border-box; }
 	body { margin: 0; font-family: Calibri, Carlito, sans-serif; font-weight: bold; color: #1f4678; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 	.sp-pb-sheet { padding: 0 12mm; }
-	.sp-pb-print-title { text-align: center; font-size: 17pt; margin: 6mm 0 1mm; }
-	.sp-pb-print-date { text-align: center; font-size: 10pt; margin-bottom: 4mm; }
+	/* the date top right, right under the header; the title alone in the middle (Eng. Mohamed, 12-12-2026) */
+	.sp-pb-print-date { text-align: right; font-size: 11pt; margin: 3mm 0 0; }
+	.sp-pb-print-title { text-align: center; font-size: 17pt; margin: 2mm 0 4mm; }
 	.sp-pb-print-table { margin-bottom: 6mm; }
 	.sp-pb-print-table h2 { font-size: 12.5pt; background: #1f4678; color: #fff; margin: 0; padding: 4px 8px; }
 	.sp-pb-print-table .sp-pb-print-note { font-size: 9.5pt; padding: 3px 0; white-space: pre-wrap; }
@@ -51,8 +52,8 @@
 <tfoot><tr><td><div class="sp-pb-room-foot"></div></td></tr></tfoot>
 <tbody><tr><td>
 <div class="sp-pb-sheet">
+	<div class="sp-pb-print-date">{{ date_label | e }}: <bdi dir="ltr">{{ date | e }}</bdi></div>
 	<div class="sp-pb-print-title">{{ title | e }}</div>
-	<div class="sp-pb-print-date">{{ date_line | e }}</div>
 	{%- for t in tables %}
 	<div class="sp-pb-print-table">
 		<h2>{{ t.title | e }}</h2>

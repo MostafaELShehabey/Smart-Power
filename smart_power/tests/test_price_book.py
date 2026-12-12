@@ -255,6 +255,12 @@ class TestPriceBook(IntegrationTestCase):
 			self.assertEqual(book.sheet_prices(tab["name"]), 0)  # an older offer changes nothing
 		self.assertEqual(prices.latest_price(code, COST, supplier=SUPPLIER).rate, 7.6)
 
+	def test_a_printed_title_carries_no_date(self):
+		sheet = "لستة اسعار مواسير Sudarshan بتاريخ 4-4-2026"
+		self.assertEqual(book.print_title(sheet), "لستة اسعار مواسير Sudarshan")
+		self.assertEqual(book.print_title("مواتير ستار ابرو 30/8/2025"), "مواتير ستار ابرو")
+		self.assertEqual(book.print_title("طلمبات SP 15/6"), "طلمبات SP 15/6")
+
 	def test_an_item_the_system_had_not_is_made_and_put_where_the_sheet_has_it(self):
 		from unittest.mock import patch
 

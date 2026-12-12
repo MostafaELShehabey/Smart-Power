@@ -32,6 +32,13 @@ PAPER_HEADER = "/assets/smart_power/images/sp_paper_header.png"
 PAPER_FOOTER = "/assets/smart_power/images/sp_paper_footer.png"
 PRINT_TEMPLATE = "smart_power/templates/print/price_book.html"
 MODEL_COLUMN = "__model__"  # the print's model column, in the names of the columns left out
+# a printed list's dates: «12-12-2026», as the company writes them
+DATE_FORMAT = "dd-mm-yyyy"
+# a table the sheet titles with its date («لستة اسعار مواسير Sudarshan بتاريخ 4-4-2026»): printed
+# without it, the print's own date being the one date on the paper (Eng. Mohamed, 12-12-2026)
+TITLE_DATE = re.compile(r"\s*(?:بتاريخ|تاريخ)?\s*\d{1,2}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*\d{2,4}\s*$")
+# a title that already says «لستة أسعار»
+LIST_WORDS = re.compile(r"^\s*(?:لستة|ليستة|قائمة)\s+[أا]سعار")
 # the other columns a printed list may carry, in their order after the prices
 PRINT_EXTRAS = ("unit", "date", "supplier", "notes")
 ITEM_FIELDS = [
@@ -254,6 +261,11 @@ def _money(value) -> str:
 	return "–" if value is None else frappe.utils.fmt_money(value, precision=0)  # noqa: RUF001
 
 
+def print_title(title: str | None) -> str:
+	"""A table's title as printed: without the date the sheet put in it."""
+	return TITLE_DATE.sub("", title or "").strip() or (title or "")
+
+
 @frappe.whitelist()
 def print_tables(
 	tab: str,
@@ -315,7 +327,7 @@ def print_tables(
 		]
 		out.append(
 			{
-				"title": t["title"],
+				"title": print_title(t["title"]),
 				"notes": t.get("notes"),
 				"head": head,
 				"head_rows": max(len(head), 1),
@@ -326,11 +338,15 @@ def print_tables(
 	if not out:
 		frappe.throw(_("Choose at least one table."))
 	only = out[0]["title"] if len(out) == 1 else tab
+	# the title is the list's name only: no price, no date (Eng. Mohamed, 12-12-2026)
+	title = only if LIST_WORDS.match(only) else _("Price list of {0}").format(only)
 	extra_labels = {"unit": _("Unit"), "date": _("Date"), "supplier": _("Supplier"), "notes": _("Notes")}
 	return frappe.get_template(PRINT_TEMPLATE).render(
 		{
-			"title": _("Price List: {0} - {1}").format(only, " / ".join(labels[key] for key in keys)),
-			"date_line": _("Date: {0}").format(frappe.utils.formatdate(today())),
+			"title": title,
+			# the one date: the day it is printed, top right under the header
+			"date_label": _("Date"),
+			"date": frappe.utils.formatdate(today(), DATE_FORMAT),
 			"labels": {
 				"no": _("Ser."),  # «م» and «البيان», as the sheet heads them (12-12-2026)
 				"description": _("Price List Statement"),
