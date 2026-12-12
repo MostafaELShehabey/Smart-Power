@@ -232,6 +232,22 @@ class TestPriceBook(IntegrationTestCase):
 		frappe.set_user(self.camelia)
 		self.assertRaises(frappe.PermissionError, book.print_tables, tab, frappe.as_json([BTC, COST]))
 
+	def test_a_price_per_watt_prints_its_piasters(self):
+		tab = make_tab("_SP PB print piasters").name
+		watt, round_watt, inverter = (
+			make_item("SP-PB-" + frappe.generate_hash(length=6)).name for _ in range(3)
+		)
+		prices.set_price(watt, BTC, 8.4)
+		prices.set_price(round_watt, BTC, 8)
+		prices.set_price(inverter, BTC, 17690)
+		make_table(tab, "Panels", items=[watt, round_watt])
+		make_table(tab, "Inverters", items=[inverter])
+		page = printed_text(book.print_tables(tab, BTC))
+		self.assertIn(frappe.utils.fmt_money(8.4, precision=2), page)  # 8.40, not 8
+		self.assertIn(frappe.utils.fmt_money(8, precision=2), page)  # 8.00 in the same column
+		self.assertIn(frappe.utils.fmt_money(17690, precision=0), page)
+		self.assertNotIn(frappe.utils.fmt_money(17690, precision=2), page)  # a whole table stays whole
+
 	def test_an_item_the_sheet_repeats_shows_once_where_it_last_shows(self):
 		first, second = (make_item("SP-PB-" + frappe.generate_hash(length=6)).name for _ in range(2))
 		items = [[first, "", "", "old offer"], [second, "", ""], [first, "", "", "new"]]
