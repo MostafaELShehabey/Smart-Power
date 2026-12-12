@@ -79,6 +79,7 @@ class SPPriceList {
 			.sp-pb-bar .sp-pb-search { max-width: 280px; }
 			.sp-pb-spec { direction: ltr; text-align: center; white-space: nowrap; }
 			.sp-pb-rule.sp-editable { cursor: pointer; }
+			.sp-pb-note.sp-editable { cursor: pointer; }
 		</style>`).appendTo(this.page.main);
 		this.$nav = $('<ul class="nav nav-tabs sp-pb-nav"></ul>').appendTo(this.page.main);
 		this.$body = $('<div class="sp-price-list"></div>').appendTo(this.page.main);
@@ -226,14 +227,10 @@ class SPPriceList {
 		const $wrap = $('<div class="sp-pb-table"></div>').attr("data-table", t.name);
 		const $head = $('<div class="sp-pb-head"></div>').appendTo($wrap);
 		$head.append(`<span class="sp-pb-title">${esc(t.title)}</span>`);
-		const supplier = t.supplier_text || t.supplier;
+		const supplier = t.supplier || t.supplier_text; // the supplier's name, not the sheet's «… - خصم 10%»
 		if (supplier) $head.append(`<span class="text-muted"><bdi>${esc(supplier)}</bdi></span>`);
-		if (t.discount_pct) {
-			$head.append(`<span class="indicator-pill orange">${esc(__("Discount {0}%", [t.discount_pct]))}</span>`);
-		}
-		if (t.discount_date) {
-			$head.append(`<span class="text-muted">${esc(__("Discount date {0}", [frappe.datetime.str_to_user(t.discount_date)]))}</span>`);
-		}
+		// the title line has the name and supplier only: no date and no discount, as each price shows
+		// its own date and the discounts are under the column titles (Eng. Mohamed, 12-12-2026)
 		if (this.book.can_edit) {
 			const $actions = $('<span class="sp-pb-actions"></span>').appendTo($head);
 			const button = (label, action) =>
@@ -307,7 +304,14 @@ class SPPriceList {
 		const date = (sees_cost && row.cost_date) || row.btc_date || row.btb_date;
 		$tr.append(`<td><bdi>${date ? frappe.datetime.str_to_user(date) : ""}</bdi></td>`);
 		if (sees_cost) $tr.append(`<td><bdi>${esc(row.cost_supplier || row.list_supplier || "")}</bdi></td>`);
-		$tr.append(`<td class="sp-pb-note">${esc(row.note || "")}</td>`);
+		const $note = $(`<td class="sp-pb-note">${esc(row.note || "")}</td>`).appendTo($tr);
+		// the note is written here, by a click, by those who edit the list (Eng. Mohamed, 12-12-2026)
+		if (this.book.can_edit && row.row_name) {
+			$note
+				.addClass("sp-editable")
+				.attr("title", __("Click to write a note"))
+				.on("click", () => this.edit_note(row, $note));
+		}
 		const $actions = $("<td></td>");
 		$(`<button class="btn btn-xs btn-default">${__("History")}</button>`)
 			.on("click", () => this.show_history(row))
@@ -319,6 +323,25 @@ class SPPriceList {
 	async move_table(t, direction) {
 		await frappe.call({ method: `${SP_BOOK_API}.move_table`, type: "POST", args: { table: t.name, direction } });
 		this.refresh_tab();
+	}
+
+	// One item's note in its table (smart_power.sp_stock.price_book.set_note): an empty note clears it.
+	edit_note(row, $cell) {
+		const name = row.description || row.sp_name_ar || row.item_name || row.item_code;
+		frappe.prompt(
+			[{ fieldtype: "Small Text", fieldname: "note", label: __("Notes"), default: row.note || "" }],
+			async (values) => {
+				const { message } = await frappe.call({
+					method: `${SP_BOOK_API}.set_note`,
+					type: "POST",
+					args: { row: row.row_name, note: values.note || "" },
+				});
+				row.note = message;
+				$cell.text(message);
+			},
+			__("Note: {0}", [name]),
+			__("Save")
+		);
 	}
 
 	// A table's discounts on the list price, as the sheet writes them under the column titles. The
@@ -394,9 +417,10 @@ class SPPriceList {
 		dialog.show();
 	}
 
-	// Print some tables of this tab with one price column, the items worded as the price list words
-	// them, and the tables' spec columns (smart_power.sp_stock.price_book.print_tables). The user
-	// picks the tables, the columns and the rows; the choice of columns is kept for the tab.
+	// Print some tables of this tab with the price columns picked, the items worded as the price list
+	// words them, and the tables' spec columns (smart_power.sp_stock.price_book.print_tables). The
+	// user picks the tables, the prices, the columns and the rows; the choice of prices and columns is
+	// kept for the tab.
 	print_tables() {
 		const esc = frappe.utils.escape_html;
 		const data = this.tab_data;
@@ -408,55 +432,77 @@ class SPPriceList {
 		const picked = (this.picked || {})[this.view];
 		const memory = `sp_price_print_hidden:${this.view}`;
 		// the columns this user left out last time in this tab, else the rule's
-		const hidden = new Set(JSON.parse(localStorage.getItem(memory) || "null") || (SP_PRINT_PUMPS.test(this.view) ? SP_PRINT_HIDDEN : []));
+		const kept = JSON.parse(localStorage.getItem(memory) || "null");
+		const last = Array.isArray(kept) ? { hide: kept } : kept || {};
+		const hidden = new Set(last.hide || (SP_PRINT_PUMPS.test(this.view) ? SP_PRINT_HIDDEN : []));
+		const offered = (list, keys) => keys.filter((key) => list.some(([value]) => value === key));
+		const shown_prices = new Set(offered(prices, last.prices || ["btc"]));
+		// the other columns, after the prices (smart_power.sp_stock.price_book.PRINT_EXTRAS)
+		const extras = [
+			["unit", __("Unit")],
+			["date", __("Date")],
+		].concat(data.sees_cost ? [["supplier", __("Supplier")]] : [], [["notes", __("Notes")]]);
+		const shown_extras = new Set(offered(extras, last.extras || []));
+		// what is printed: the price list, or a supply-only quote when only some of a table's items are
+		// ticked (Eng. Mohamed, 12-12-2026). null: worked out from the rows, until the user picks one.
+		let kind = null;
 		const chosen = new Set(data.tables.filter((t) => !picked || t.name === picked).map((t) => t.name));
 		const dialog = new frappe.ui.Dialog({
 			title: __("Print the Price List"),
 			size: "large",
-			fields: [
-				{
-					fieldtype: "Select",
-					fieldname: "price",
-					label: __("Price to Print"),
-					options: prices.map(([value, label]) => ({ value, label })),
-					default: "btc",
-					reqd: 1,
-				},
-				{ fieldtype: "HTML", fieldname: "choices" },
-			],
+			fields: [{ fieldtype: "HTML", fieldname: "choices" }],
 			primary_action_label: __("Print"),
-			primary_action: async (values) => {
+			primary_action: async () => {
 				const $box = dialog.fields_dict.choices.$wrapper;
-				const tables = $box.find(".sp-print-table:checked").map((_i, el) => el.value).get();
+				const values = (cls) => $box.find(`.${cls}:checked`).map((_i, el) => el.value).get();
+				const tables = values("sp-print-table");
 				if (!tables.length) {
 					frappe.msgprint(__("Choose at least one table."));
 					return;
 				}
+				const picked_prices = values("sp-print-price");
+				if (!picked_prices.length) {
+					frappe.msgprint(__("Choose the price to print."));
+					return;
+				}
+				const extra = values("sp-print-extra");
 				const hide = $box.find(".sp-print-column:not(:checked)").map((_i, el) => el.value).get();
 				const rows = {};
 				tables.forEach((name) => {
 					rows[name] = $box.find(`.sp-print-row[data-table="${name}"]:checked`).map((_i, el) => el.value).get();
 				});
-				localStorage.setItem(memory, JSON.stringify(hide));
+				localStorage.setItem(memory, JSON.stringify({ hide, prices: picked_prices, extras: extra }));
 				// the window opens before the call, so the browser does not take it for a pop-up
 				const win = window.open("", "_blank");
 				const { message } = await frappe.call({
 					method: `${SP_BOOK_API}.print_tables`,
 					args: {
 						tab: this.view,
-						price: values.price,
+						price: JSON.stringify(picked_prices),
 						tables: JSON.stringify(tables),
 						rows: JSON.stringify(rows),
 						hide: JSON.stringify(hide),
+						extra: JSON.stringify(extra),
+						quote: $box.find(".sp-print-kind:checked").val() === "quote" ? 1 : 0,
 					},
 					freeze: true,
 				});
 				win.document.open();
 				win.document.write(message);
 				win.document.close();
-				if (win.document.readyState === "complete") win.print();
-				else win.onload = () => win.print();
 				dialog.hide();
+				// the page is «complete» at once, but its paper's pictures (the header, and the footer
+				// under the page numbers) load after: printing before them printed a list without
+				// them (Eng. Mohamed, 12-12-2026). Print once every picture is ready.
+				const pictures = [...win.document.images];
+				const footer = /url\("(data:image\/[^"]+)"\)/.exec(message);
+				if (footer) {
+					const pic = new win.Image();
+					pic.src = footer[1];
+					pictures.push(pic);
+				}
+				await Promise.all(pictures.map((pic) => pic.decode().catch(() => null)));
+				win.requestAnimationFrame(() => win.print());
 			},
 		});
 		// the tables, then the columns of the tables ticked, then their rows
@@ -464,15 +510,26 @@ class SPPriceList {
 			const $box = dialog.fields_dict.choices.$wrapper.empty();
 			const tick = (cls, value, label, checked, extra = "") =>
 				`<label style="display: block; margin: 2px 0;"><input type="checkbox" class="${cls}" value="${esc(value)}" ${extra} ${checked ? "checked" : ""}> ${esc(label)}</label>`;
+			const $kind = $(`<div style="margin-bottom: 10px;"><b>${esc(__("Print as"))}</b></div>`).appendTo($box);
+			[
+				["list", __("Price List")],
+				["quote", __("Supply Quotation Only")],
+			].forEach(([value, label]) =>
+				$kind.append(
+					`<label style="margin-inline-end: 16px;"><input type="radio" name="sp-print-kind" class="sp-print-kind" value="${value}"> ${esc(label)}</label>`
+				)
+			);
 			const $tables = $(`<div><b>${esc(__("Tables"))}</b></div>`).appendTo($box);
 			data.tables.forEach((t) => $tables.append(tick("sp-print-table", t.name, t.title, chosen.has(t.name))));
 			const picked_tables = data.tables.filter((t) => chosen.has(t.name));
 			const names = [];
 			picked_tables.forEach((t) => (t.spec_names || []).forEach((n) => n && !names.includes(n) && names.push(n)));
 			const $columns = $(`<div style="margin-top: 10px;"><b>${esc(__("Columns"))}</b></div>`).appendTo($box);
-			$columns.append(`<div class="text-muted small">${esc(__("The item, its description and the price are always printed."))}</div>`);
+			$columns.append(`<div class="text-muted small">${esc(__("The item and its description are always printed."))}</div>`);
 			$columns.append(tick("sp-print-column", SP_PRINT_MODEL, __("Model"), !hidden.has(SP_PRINT_MODEL)));
 			names.forEach((n) => $columns.append(tick("sp-print-column", n, n, !hidden.has(n))));
+			prices.forEach(([value, label]) => $columns.append(tick("sp-print-price", value, label, shown_prices.has(value))));
+			extras.forEach(([value, label]) => $columns.append(tick("sp-print-extra", value, label, shown_extras.has(value))));
 			const $rows = $(`<div style="margin-top: 10px;"><b>${esc(__("Rows"))}</b></div>`).appendTo($box);
 			picked_tables.forEach((t) => {
 				const $group = $(`<details style="margin: 4px 0;"><summary>${esc(t.title)} (${t.rows.length})</summary></details>`).appendTo($rows);
@@ -480,8 +537,17 @@ class SPPriceList {
 				t.rows.forEach((r) =>
 					$group.append(tick("sp-print-row", r.item_code, r.description || r.sp_name_ar || r.item_name, true, `data-table="${esc(t.name)}"`))
 				);
-				$all.find("input").on("change", (e) => $group.find(".sp-print-row").prop("checked", e.target.checked));
+				$all.find("input").on("change", (e) => $group.find(".sp-print-row").prop("checked", e.target.checked).trigger("change"));
 			});
+			// some of a table's items only: a quote; all of them: the list
+			const show_kind = () => {
+				const some = $box.find(".sp-print-row:not(:checked)").length > 0;
+				const value = kind || (some ? "quote" : "list");
+				$box.find(`.sp-print-kind[value="${value}"]`).prop("checked", true);
+			};
+			show_kind();
+			$box.find(".sp-print-row").on("change", show_kind);
+			$box.find(".sp-print-kind").on("change", (e) => (kind = e.target.value));
 			$box.find(".sp-print-table").on("change", (e) => {
 				if (e.target.checked) chosen.add(e.target.value);
 				else chosen.delete(e.target.value);
@@ -491,6 +557,10 @@ class SPPriceList {
 				if (e.target.checked) hidden.delete(e.target.value);
 				else hidden.add(e.target.value);
 			});
+			// a redraw (another table ticked) keeps the prices and columns ticked so far
+			const keep = (set) => (e) => (e.target.checked ? set.add(e.target.value) : set.delete(e.target.value));
+			$box.find(".sp-print-price").on("change", keep(shown_prices));
+			$box.find(".sp-print-extra").on("change", keep(shown_extras));
 		};
 		draw();
 		dialog.show();

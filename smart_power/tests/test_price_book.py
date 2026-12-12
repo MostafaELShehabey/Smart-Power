@@ -9,7 +9,7 @@ from smart_power.permissions import COST_KEYS
 from smart_power.sp_stock import price_book as book
 from smart_power.sp_stock import prices
 from smart_power.sp_stock.prices import BTB, BTC, COST
-from smart_power.tests.test_prices import make_item
+from smart_power.tests.test_prices import SUPPLIER, make_item
 from smart_power.tests.utils import load_erpnext_test_data, make_user
 
 load_erpnext_test_data()
@@ -207,6 +207,115 @@ class TestPriceBook(IntegrationTestCase):
 		self.assertNotIn("second pump", page)
 		self.assertNotIn("6IN", page)  # the motor column is left out
 		self.assertIn("57", page)  # the flow readings stay
+
+	def test_a_printed_list_carries_the_prices_and_the_columns_picked(self):
+		tab = make_tab("_SP PB print prices").name
+		code = make_item("SP-PB-" + frappe.generate_hash(length=6)).name
+		prices.set_price(code, BTC, 5600)
+		prices.set_price(code, BTB, 5200)
+		table = make_table(tab, "Fuses")
+		table.append("items", {"item_code": code, "description": "fuse", "note": "ضمان سنة"})
+		table.save()
+
+		def money(value):
+			return frappe.utils.fmt_money(value, precision=0)
+
+		page = book.print_tables(tab, frappe.as_json([BTB, BTC]), extra=frappe.as_json(["notes"]))
+		for text in (money(5600), money(5200), "ضمان سنة"):
+			self.assertIn(text, page)
+		plain = book.print_tables(tab, BTC)
+		self.assertNotIn("ضمان سنة", plain)  # the notes only when picked
+		self.assertNotIn(money(5200), plain)
+		quote = frappe._("Supply Quotation Only")
+		self.assertNotIn(quote, plain)
+		self.assertIn(quote, book.print_tables(tab, BTC, quote=1))  # a few items for a customer
+		frappe.set_user(self.camelia)
+		self.assertRaises(frappe.PermissionError, book.print_tables, tab, frappe.as_json([BTC, COST]))
+
+	def test_an_item_the_sheet_repeats_shows_once_where_it_last_shows(self):
+		first, second = (make_item("SP-PB-" + frappe.generate_hash(length=6)).name for _ in range(2))
+		items = [[first, "", "", "old offer"], [second, "", ""], [first, "", "", "new"]]
+		spec = {"supplier": "", "items": items}
+		rows = book._seed_items(spec)
+		self.assertEqual([r["item_code"] for r in rows], [second, first])  # the newest at the bottom
+		self.assertEqual(rows[-1]["description"], "new")
+
+	def test_the_sheets_newest_offer_is_the_price_with_its_date(self):
+		from unittest.mock import patch
+
+		code = make_item("SP-PB-" + frappe.generate_hash(length=6)).name
+		prices.set_price(code, COST, 7.9, supplier=SUPPLIER, price_date="2026-06-02")
+		newest = [code, SUPPLIER, "", "panel", "", ["2026-12-02", 7.6]]
+		tab = {"name": "_SP PB database", "tables": [{"title": "Panels", "supplier": "", "items": [newest]}]}
+		with patch.object(book, "_seed_tab", return_value=tab):
+			self.assertEqual(book.sheet_prices(tab["name"]), 1)
+			self.assertEqual(book.sheet_prices(tab["name"]), 0)  # once is enough
+		now = prices.latest_price(code, COST, supplier=SUPPLIER)
+		self.assertEqual((now.rate, str(now.date)), (7.6, "2026-12-02"))
+
+		older = [code, SUPPLIER, "", "panel", "", ["2026-04-05", 8.4]]
+		tab["tables"][0]["items"] = [older]
+		with patch.object(book, "_seed_tab", return_value=tab):
+			self.assertEqual(book.sheet_prices(tab["name"]), 0)  # an older offer changes nothing
+		self.assertEqual(prices.latest_price(code, COST, supplier=SUPPLIER).rate, 7.6)
+
+	def test_a_note_is_written_on_the_list(self):
+		tab = make_tab("_SP PB notes").name
+		code = make_item("SP-PB-" + frappe.generate_hash(length=6)).name
+		table = make_table(tab, "Fuses", [code])
+		row = book.get_tab(tab)["tables"][0]["rows"][0]["row_name"]
+		self.assertEqual(book.set_note(row, "  ضمان سنة  "), "ضمان سنة")
+		table.reload()
+		self.assertEqual(table.items[0].note, "ضمان سنة")
+		self.assertEqual(book.set_note(row, ""), "")  # an empty note clears it
+		frappe.set_user(self.camelia)
+		self.assertRaises(frappe.PermissionError, book.set_note, row, "x")
+
+	def test_a_printed_title_carries_no_date(self):
+		sheet = "لستة اسعار مواسير Sudarshan بتاريخ 4-4-2026"
+		self.assertEqual(book.print_title(sheet), "لستة اسعار مواسير Sudarshan")
+		self.assertEqual(book.print_title("مواتير ستار ابرو 30/8/2025"), "مواتير ستار ابرو")
+		self.assertEqual(book.print_title("طلمبات SP 15/6"), "طلمبات SP 15/6")
+		tab = make_tab("_SP PB plain titles").name
+		self.assertEqual(make_table(tab, "طلمبات لوبي 18-8-2026").title, "طلمبات لوبي")  # saved without it
+
+	def test_an_item_the_system_had_not_is_made_and_put_where_the_sheet_has_it(self):
+		from unittest.mock import patch
+
+		tab = make_tab("_SP PB drive items").name
+		first, last = (make_item("SP-PB-" + frappe.generate_hash(length=6)).name for _i in range(2))
+		table = make_table(tab, "Fuses", [first, last])
+		code = "SP-PB-NEW-" + frappe.generate_hash(length=6).upper()
+		group = frappe.db.get_value("Item", first, "item_group")
+		new = {
+			"code": code,
+			"name": "فيوز بالهولدر 25 أمبير " + "x" * 200,  # longer than a name field holds
+			"group": group,
+			"uom": "Nos",
+			"brand": "_SP PB Brand",
+			"model": "FUSE-SET-25A",
+			"supplier": SUPPLIER,
+			"prices": {"date": "2026-12-02", "btc": 120, "btb": 110, "list": 130},
+		}
+		rows = [[c, "", "", c, ""] for c in (first, code, last)]
+		data = {
+			"tabs": [{"name": tab, "tables": [{"title": "Fuses", "supplier": "", "items": rows}]}],
+			"new_items": [new],
+			"linked_items": [],
+		}
+		with patch.object(book.frappe, "get_file_json", return_value=data):
+			self.assertEqual(book.make_sheet_items(), [code])
+			self.assertEqual(book.make_sheet_items(), [])  # once
+			self.assertEqual(book.add_sheet_rows(tab), 1)
+			self.assertEqual(book.add_sheet_rows(tab), 0)
+		item = frappe.get_doc("Item", code)
+		made = (item.brand, item.stock_uom, item.sp_main_supplier)
+		self.assertEqual(made, ("_SP PB Brand", "Nos", SUPPLIER))
+		self.assertEqual(item.description, new["name"])
+		self.assertEqual(prices.latest_price(code, BTC).rate, 120)
+		self.assertEqual(str(prices.latest_price(code, BTC).date), "2026-12-02")
+		table.reload()
+		self.assertEqual([r.item_code for r in table.items], [first, code, last])
 
 	def test_the_sheets_tabs_are_seeded_once_in_its_order(self):
 		if frappe.db.count(book.TAB):

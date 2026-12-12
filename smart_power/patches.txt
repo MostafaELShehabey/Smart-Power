@@ -111,3 +111,6 @@ smart_power.patches.case_co_followers
 smart_power.patches.pump_request_flow
 smart_power.patches.panel_datasheets
 smart_power.patches.price_book
+smart_power.patches.price_book_database_tables
+smart_power.patches.price_book_plain_titles
+smart_power.patches.price_book_drive_items

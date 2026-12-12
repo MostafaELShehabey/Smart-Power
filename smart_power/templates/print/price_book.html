@@ -1,5 +1,5 @@
 {#- A printed price list (smart_power.sp_stock.price_book.print_tables): tables of one tab of the
-    Smart Power Price List, one price column, the items worded as the price list words them, and
+    Smart Power Price List, the price columns picked, the items worded as the price list words them, and
     the flow table of the pumps. The company's paper (its header and footer pictures) on every page: the header fixed at the top,
     its room kept free by the page table's head (which the browser repeats), and the footer in the
     page's bottom margin with the page number over it. Calibri, navy and orange,
@@ -27,18 +27,20 @@
 	* { box-sizing: border-box; }
 	body { margin: 0; font-family: Calibri, Carlito, sans-serif; font-weight: bold; color: #1f4678; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 	.sp-pb-sheet { padding: 0 12mm; }
-	.sp-pb-print-title { text-align: center; font-size: 17pt; margin: 6mm 0 1mm; }
-	.sp-pb-print-date { text-align: center; font-size: 10pt; margin-bottom: 4mm; }
+	/* the date top right, right under the header; the title alone in the middle (Eng. Mohamed, 12-12-2026) */
+	.sp-pb-print-date { text-align: right; font-size: 12pt; margin: 3mm 0 0; }
+	.sp-pb-print-title { text-align: center; font-size: 18pt; margin: 2mm 0 4mm; }
 	.sp-pb-print-table { margin-bottom: 6mm; }
-	.sp-pb-print-table h2 { font-size: 12.5pt; background: #1f4678; color: #fff; margin: 0; padding: 4px 8px; }
-	.sp-pb-print-table .sp-pb-print-note { font-size: 9.5pt; padding: 3px 0; white-space: pre-wrap; }
-	table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+	.sp-pb-print-table h2 { font-size: 13.5pt; background: #1f4678; color: #fff; margin: 0; padding: 4px 8px; }
+	.sp-pb-print-table .sp-pb-print-note { font-size: 12pt; padding: 3px 0; white-space: pre-wrap; }
+	table { width: 100%; border-collapse: collapse; font-size: 12pt; }
 	thead { display: table-header-group; }
 	tr { page-break-inside: avoid; }
 	th { background: #f2a23a; color: #1f4678; }
 	th, td { border: 1px solid #1f4678; padding: 3px 4px; text-align: center; vertical-align: middle; }
 	td.sp-pb-desc { text-align: right; }
 	td.sp-pb-price { white-space: nowrap; }
+	td.sp-pb-extra { font-size: 12pt; white-space: pre-wrap; }
 	.sp-pb-spec { direction: ltr; unicode-bidi: isolate; }
 	.sp-pb-print-end { margin-top: 6mm; }
 </style>
@@ -50,8 +52,8 @@
 <tfoot><tr><td><div class="sp-pb-room-foot"></div></td></tr></tfoot>
 <tbody><tr><td>
 <div class="sp-pb-sheet">
+	<div class="sp-pb-print-date">{{ date_label | e }}: <bdi dir="ltr">{{ date | e }}</bdi></div>
 	<div class="sp-pb-print-title">{{ title | e }}</div>
-	<div class="sp-pb-print-date">{{ date_line | e }}</div>
 	{%- for t in tables %}
 	<div class="sp-pb-print-table">
 		<h2>{{ t.title | e }}</h2>
@@ -63,7 +65,8 @@
 					<th rowspan="{{ t.head_rows }}">{{ labels.description | e }}</th>
 					{%- if t.with_model %}<th rowspan="{{ t.head_rows }}">{{ labels.model | e }}</th>{% endif %}
 					{%- for cell in (t.head[0] if t.head else []) %}<th class="sp-pb-spec">{{ cell | e }}</th>{% endfor %}
-					<th rowspan="{{ t.head_rows }}">{{ labels.price | e }}</th>
+					{%- for label in labels.prices %}<th rowspan="{{ t.head_rows }}">{{ label | e }}</th>{% endfor %}
+					{%- for label in labels.extras %}<th rowspan="{{ t.head_rows }}">{{ label | e }}</th>{% endfor %}
 				</tr>
 				{%- for line in t.head[1:] %}
 				<tr>{% for cell in line %}<th class="sp-pb-spec">{{ cell | e }}</th>{% endfor %}</tr>
@@ -76,7 +79,8 @@
 					<td class="sp-pb-desc">{{ row.description | e }}</td>
 					{%- if t.with_model %}<td class="sp-pb-spec">{{ row.model | e }}</td>{% endif %}
 					{%- for cell in row.specs %}<td class="sp-pb-spec">{{ cell | e }}</td>{% endfor %}
-					<td class="sp-pb-price">{{ row.price | e }}</td>
+					{%- for value in row.prices %}<td class="sp-pb-price">{{ value | e }}</td>{% endfor %}
+					{%- for value in row.extras %}<td class="sp-pb-extra">{{ value | e }}</td>{% endfor %}
 				</tr>
 				{%- endfor %}
 			</tbody>

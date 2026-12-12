@@ -4826,3 +4826,14 @@ Tables,الجداول
 Choose at least one table.,اختار جدول واحد على الأقل.
 "The item, its description and the price are always printed.",البند وتوصيفه والسعر بيتطبعوا دايمًا.
 Columns,الأعمدة
+The newest offer in the Drive price list,أحدث عرض في لستة الأسعار على الدرايف
+The item and its description are always printed.,البند وتوصيفه بيتطبعوا دايمًا.
+Only users who see the cost print the supplier.,المورد بيطبعه بس اللي بيشوف التكلفة.
+Ser.,م
+Price List Statement,البيان
+Price list of {0},لستة أسعار {0}
+Print as,اطبعها
+Supply Quotation Only,عرض سعر توريد فقط
+This item is no longer in the table. Refresh the list.,البند ده مابقاش في الجدول. حدّث اللستة.
+Click to write a note,اضغط علشان تكتب ملحوظة
+Note: {0},ملحوظة: {0}
