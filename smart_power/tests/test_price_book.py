@@ -225,6 +225,9 @@ class TestPriceBook(IntegrationTestCase):
 		plain = book.print_tables(tab, BTC)
 		self.assertNotIn("ضمان سنة", plain)  # the notes only when picked
 		self.assertNotIn(money(5200), plain)
+		quote = frappe._("Supply Quotation Only")
+		self.assertNotIn(quote, plain)
+		self.assertIn(quote, book.print_tables(tab, BTC, quote=1))  # a few items for a customer
 		frappe.set_user(self.camelia)
 		self.assertRaises(frappe.PermissionError, book.print_tables, tab, frappe.as_json([BTC, COST]))
 

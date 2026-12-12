@@ -416,6 +416,9 @@ class SPPriceList {
 			["date", __("Date")],
 		].concat(data.sees_cost ? [["supplier", __("Supplier")]] : [], [["notes", __("Notes")]]);
 		const shown_extras = new Set(offered(extras, last.extras || []));
+		// what is printed: the price list, or a supply-only quote when only some of a table's items are
+		// ticked (Eng. Mohamed, 12-12-2026). null: worked out from the rows, until the user picks one.
+		let kind = null;
 		const chosen = new Set(data.tables.filter((t) => !picked || t.name === picked).map((t) => t.name));
 		const dialog = new frappe.ui.Dialog({
 			title: __("Print the Price List"),
@@ -453,6 +456,7 @@ class SPPriceList {
 						rows: JSON.stringify(rows),
 						hide: JSON.stringify(hide),
 						extra: JSON.stringify(extra),
+						quote: $box.find(".sp-print-kind:checked").val() === "quote" ? 1 : 0,
 					},
 					freeze: true,
 				});
@@ -479,6 +483,15 @@ class SPPriceList {
 			const $box = dialog.fields_dict.choices.$wrapper.empty();
 			const tick = (cls, value, label, checked, extra = "") =>
 				`<label style="display: block; margin: 2px 0;"><input type="checkbox" class="${cls}" value="${esc(value)}" ${extra} ${checked ? "checked" : ""}> ${esc(label)}</label>`;
+			const $kind = $(`<div style="margin-bottom: 10px;"><b>${esc(__("Print as"))}</b></div>`).appendTo($box);
+			[
+				["list", __("Price List")],
+				["quote", __("Supply Quotation Only")],
+			].forEach(([value, label]) =>
+				$kind.append(
+					`<label style="margin-inline-end: 16px;"><input type="radio" name="sp-print-kind" class="sp-print-kind" value="${value}"> ${esc(label)}</label>`
+				)
+			);
 			const $tables = $(`<div><b>${esc(__("Tables"))}</b></div>`).appendTo($box);
 			data.tables.forEach((t) => $tables.append(tick("sp-print-table", t.name, t.title, chosen.has(t.name))));
 			const picked_tables = data.tables.filter((t) => chosen.has(t.name));
@@ -497,8 +510,17 @@ class SPPriceList {
 				t.rows.forEach((r) =>
 					$group.append(tick("sp-print-row", r.item_code, r.description || r.sp_name_ar || r.item_name, true, `data-table="${esc(t.name)}"`))
 				);
-				$all.find("input").on("change", (e) => $group.find(".sp-print-row").prop("checked", e.target.checked));
+				$all.find("input").on("change", (e) => $group.find(".sp-print-row").prop("checked", e.target.checked).trigger("change"));
 			});
+			// some of a table's items only: a quote; all of them: the list
+			const show_kind = () => {
+				const some = $box.find(".sp-print-row:not(:checked)").length > 0;
+				const value = kind || (some ? "quote" : "list");
+				$box.find(`.sp-print-kind[value="${value}"]`).prop("checked", true);
+			};
+			show_kind();
+			$box.find(".sp-print-row").on("change", show_kind);
+			$box.find(".sp-print-kind").on("change", (e) => (kind = e.target.value));
 			$box.find(".sp-print-table").on("change", (e) => {
 				if (e.target.checked) chosen.add(e.target.value);
 				else chosen.delete(e.target.value);

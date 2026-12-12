@@ -276,6 +276,7 @@ def print_tables(
 	rows: str | None = None,
 	hide: str | None = None,
 	extra: str | None = None,
+	quote: str | int | None = None,
 ) -> str:
 	"""A printable page of a tab's tables with the price columns picked, the items worded as the
 	price list words them, and the tables' spec columns (the pumps' flow table).
@@ -283,7 +284,8 @@ def print_tables(
 	price: one price key, or a JSON list of them (printed in the sheet's order: customer,
 	companies, Smart Power, list). tables: the table names to print (all when empty). rows:
 	{table: [item codes]} to print only some rows of a table. hide: the column names left out (a
-	spec column's name, or MODEL_COLUMN). extra: the other columns to print (PRINT_EXTRAS)."""
+	spec column's name, or MODEL_COLUMN). extra: the other columns to print (PRINT_EXTRAS).
+	quote: 1 prints the page as a supply-only quote («عرض سعر توريد فقط») instead of the list."""
 	labels = {
 		prices.BTC: _("Customer Price"),
 		prices.BTB: _("Companies Price"),
@@ -342,6 +344,8 @@ def print_tables(
 	only = out[0]["title"] if len(out) == 1 else tab
 	# the title is the list's name only: no price, no date (Eng. Mohamed, 12-12-2026)
 	title = only if LIST_WORDS.match(only) else _("Price list of {0}").format(only)
+	if cint(quote):  # a few items for a customer: a supply-only quote, of any tables (12-12-2026)
+		title = _("Supply Quotation Only")
 	extra_labels = {"unit": _("Unit"), "date": _("Date"), "supplier": _("Supplier"), "notes": _("Notes")}
 	return frappe.get_template(PRINT_TEMPLATE).render(
 		{
