@@ -216,6 +216,7 @@ class TestPriceBook(IntegrationTestCase):
 		table = make_table(tab, "Fuses")
 		table.append("items", {"item_code": code, "description": "fuse", "note": "ضمان سنة"})
 		table.save()
+
 		def money(value):
 			return frappe.utils.fmt_money(value, precision=0)
 

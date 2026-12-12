@@ -401,7 +401,6 @@ def _extra(row: dict, column: str, sees_cost: bool, table: dict) -> str:
 	return row.get("note") or ""
 
 
-
 # --- the discounts ----------------------------------------------------------------------------
 
 
