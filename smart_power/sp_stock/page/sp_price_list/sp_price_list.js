@@ -226,14 +226,10 @@ class SPPriceList {
 		const $wrap = $('<div class="sp-pb-table"></div>').attr("data-table", t.name);
 		const $head = $('<div class="sp-pb-head"></div>').appendTo($wrap);
 		$head.append(`<span class="sp-pb-title">${esc(t.title)}</span>`);
-		const supplier = t.supplier_text || t.supplier;
+		const supplier = t.supplier || t.supplier_text; // the supplier's name, not the sheet's «… - خصم 10%»
 		if (supplier) $head.append(`<span class="text-muted"><bdi>${esc(supplier)}</bdi></span>`);
-		if (t.discount_pct) {
-			$head.append(`<span class="indicator-pill orange">${esc(__("Discount {0}%", [t.discount_pct]))}</span>`);
-		}
-		if (t.discount_date) {
-			$head.append(`<span class="text-muted">${esc(__("Discount date {0}", [frappe.datetime.str_to_user(t.discount_date)]))}</span>`);
-		}
+		// the title line has the name and supplier only: no date and no discount, as each price shows
+		// its own date and the discounts are under the column titles (Eng. Mohamed, 12-12-2026)
 		if (this.book.can_edit) {
 			const $actions = $('<span class="sp-pb-actions"></span>').appendTo($head);
 			const button = (label, action) =>

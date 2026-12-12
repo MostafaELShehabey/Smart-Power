@@ -260,6 +260,8 @@ class TestPriceBook(IntegrationTestCase):
 		self.assertEqual(book.print_title(sheet), "لستة اسعار مواسير Sudarshan")
 		self.assertEqual(book.print_title("مواتير ستار ابرو 30/8/2025"), "مواتير ستار ابرو")
 		self.assertEqual(book.print_title("طلمبات SP 15/6"), "طلمبات SP 15/6")
+		tab = make_tab("_SP PB plain titles").name
+		self.assertEqual(make_table(tab, "طلمبات لوبي 18-8-2026").title, "طلمبات لوبي")  # saved without it
 
 	def test_an_item_the_system_had_not_is_made_and_put_where_the_sheet_has_it(self):
 		from unittest.mock import patch

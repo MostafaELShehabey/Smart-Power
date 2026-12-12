@@ -98,6 +98,8 @@ def next_order(doctype: str, filters: dict | None = None) -> int:
 
 
 def validate_table(doc) -> None:
+	# a table's title is its name only: each price carries its own date (Eng. Mohamed, 12-12-2026)
+	doc.title = print_title(doc.title)
 	# a new table, or one moved to another tab, goes to the end of its tab
 	if not doc.sort_order or (not doc.is_new() and doc.has_value_changed("tab")):
 		doc.sort_order = next_order(TABLE, {"tab": doc.tab, "name": ("!=", doc.name or "")})
@@ -371,9 +373,10 @@ def _extra(row: dict, column: str, sees_cost: bool, table: dict) -> str:
 		return row.get("uom") or ""
 	if column == "date":
 		date = (sees_cost and row.get("cost_date")) or row.get("btc_date") or row.get("btb_date")
-		return frappe.utils.formatdate(date) if date else ""
+		return frappe.utils.formatdate(date, DATE_FORMAT) if date else ""
 	if column == "supplier":
-		return row.get("cost_supplier") or row.get("list_supplier") or table.get("supplier_text") or ""
+		sheet = table.get("supplier") or table.get("supplier_text")
+		return row.get("cost_supplier") or row.get("list_supplier") or sheet or ""
 	return row.get("note") or ""
 
 
