@@ -1,5 +1,5 @@
 {#- A printed price list (smart_power.sp_stock.price_book.print_tables): tables of one tab of the
-    Smart Power Price List, one price column, the items worded as the price list words them, and
+    Smart Power Price List, the price columns picked, the items worded as the price list words them, and
     the flow table of the pumps. The company's paper (its header and footer pictures) on every page: the header fixed at the top,
     its room kept free by the page table's head (which the browser repeats), and the footer in the
     page's bottom margin with the page number over it. Calibri, navy and orange,
@@ -39,6 +39,7 @@
 	th, td { border: 1px solid #1f4678; padding: 3px 4px; text-align: center; vertical-align: middle; }
 	td.sp-pb-desc { text-align: right; }
 	td.sp-pb-price { white-space: nowrap; }
+	td.sp-pb-extra { font-size: 8.5pt; white-space: pre-wrap; }
 	.sp-pb-spec { direction: ltr; unicode-bidi: isolate; }
 	.sp-pb-print-end { margin-top: 6mm; }
 </style>
@@ -63,7 +64,8 @@
 					<th rowspan="{{ t.head_rows }}">{{ labels.description | e }}</th>
 					{%- if t.with_model %}<th rowspan="{{ t.head_rows }}">{{ labels.model | e }}</th>{% endif %}
 					{%- for cell in (t.head[0] if t.head else []) %}<th class="sp-pb-spec">{{ cell | e }}</th>{% endfor %}
-					<th rowspan="{{ t.head_rows }}">{{ labels.price | e }}</th>
+					{%- for label in labels.prices %}<th rowspan="{{ t.head_rows }}">{{ label | e }}</th>{% endfor %}
+					{%- for label in labels.extras %}<th rowspan="{{ t.head_rows }}">{{ label | e }}</th>{% endfor %}
 				</tr>
 				{%- for line in t.head[1:] %}
 				<tr>{% for cell in line %}<th class="sp-pb-spec">{{ cell | e }}</th>{% endfor %}</tr>
@@ -76,7 +78,8 @@
 					<td class="sp-pb-desc">{{ row.description | e }}</td>
 					{%- if t.with_model %}<td class="sp-pb-spec">{{ row.model | e }}</td>{% endif %}
 					{%- for cell in row.specs %}<td class="sp-pb-spec">{{ cell | e }}</td>{% endfor %}
-					<td class="sp-pb-price">{{ row.price | e }}</td>
+					{%- for value in row.prices %}<td class="sp-pb-price">{{ value | e }}</td>{% endfor %}
+					{%- for value in row.extras %}<td class="sp-pb-extra">{{ value | e }}</td>{% endfor %}
 				</tr>
 				{%- endfor %}
 			</tbody>

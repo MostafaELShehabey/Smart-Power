@@ -32,6 +32,8 @@ PAPER_HEADER = "/assets/smart_power/images/sp_paper_header.png"
 PAPER_FOOTER = "/assets/smart_power/images/sp_paper_footer.png"
 PRINT_TEMPLATE = "smart_power/templates/print/price_book.html"
 MODEL_COLUMN = "__model__"  # the print's model column, in the names of the columns left out
+# the other columns a printed list may carry, in their order after the prices
+PRINT_EXTRAS = ("unit", "date", "supplier", "notes")
 ITEM_FIELDS = [
 	"name",
 	"item_name",
@@ -259,12 +261,15 @@ def print_tables(
 	tables: str | None = None,
 	rows: str | None = None,
 	hide: str | None = None,
+	extra: str | None = None,
 ) -> str:
-	"""A printable page of a tab's tables with one price column, the items worded as the price
-	list words them, and the tables' spec columns (the pumps' flow table).
+	"""A printable page of a tab's tables with the price columns picked, the items worded as the
+	price list words them, and the tables' spec columns (the pumps' flow table).
 
-	tables: the table names to print (all when empty). rows: {table: [item codes]} to print only
-	some rows of a table. hide: the column names left out (a spec column's name, or MODEL_COLUMN)."""
+	price: one price key, or a JSON list of them (printed in the sheet's order: customer,
+	companies, Smart Power, list). tables: the table names to print (all when empty). rows:
+	{table: [item codes]} to print only some rows of a table. hide: the column names left out (a
+	spec column's name, or MODEL_COLUMN). extra: the other columns to print (PRINT_EXTRAS)."""
 	labels = {
 		prices.BTC: _("Customer Price"),
 		prices.BTB: _("Companies Price"),
@@ -272,10 +277,17 @@ def print_tables(
 		prices.LIST: _("List Price"),
 	}
 	value = {prices.BTC: "btc", prices.BTB: "btb", prices.COST: "cost", prices.LIST: "list_price"}
-	if price not in value:
+	picked = frappe.parse_json(price) if price and price.startswith("[") else [price]
+	keys = [key for key in value if key in (picked or [])]
+	if not keys or len(keys) != len(set(picked)):
 		frappe.throw(_("Choose the price to print."))
-	if price in prices.COST_SIDE and not can_see_cost():
+	sees_cost = can_see_cost()
+	if not sees_cost and any(key in prices.COST_SIDE for key in keys):
 		frappe.throw(_("Only users who see the cost print that price."), frappe.PermissionError)
+	asked = set(frappe.parse_json(extra) or []) if extra else set()
+	extras = [e for e in PRINT_EXTRAS if e in asked]
+	if not sees_cost and "supplier" in extras:
+		frappe.throw(_("Only users who see the cost print the supplier."), frappe.PermissionError)
 	wanted = set(frappe.parse_json(tables) or []) if tables else set()
 	picked_rows = (frappe.parse_json(rows) or {}) if rows else {}
 	hidden = set(frappe.parse_json(hide) or []) if hide else set()
@@ -295,7 +307,8 @@ def print_tables(
 				"description": r.get("description") or r.get("sp_name_ar") or r.get("item_name"),
 				"model": r.get("model") or "",
 				"specs": _keep(_row_specs(r.get("specs"), n), columns),
-				"price": _money(r.get(value[price])),
+				"prices": [_money(r.get(value[key])) for key in keys],
+				"extras": [_extra(r, e, sees_cost, t) for e in extras],
 			}
 			for r in t["rows"]
 			if only_rows is None or r["item_code"] in only_rows
@@ -313,15 +326,17 @@ def print_tables(
 	if not out:
 		frappe.throw(_("Choose at least one table."))
 	only = out[0]["title"] if len(out) == 1 else tab
+	extra_labels = {"unit": _("Unit"), "date": _("Date"), "supplier": _("Supplier"), "notes": _("Notes")}
 	return frappe.get_template(PRINT_TEMPLATE).render(
 		{
-			"title": _("Price List: {0} - {1}").format(only, labels[price]),
+			"title": _("Price List: {0} - {1}").format(only, " / ".join(labels[key] for key in keys)),
 			"date_line": _("Date: {0}").format(frappe.utils.formatdate(today())),
 			"labels": {
 				"no": _("No."),
 				"description": _("Description"),
 				"model": _("Model"),
-				"price": labels[price],
+				"prices": [labels[key] for key in keys],
+				"extras": [extra_labels[e] for e in extras],
 			},
 			"tables": out,
 			"page_word": _("Page"),
@@ -331,6 +346,20 @@ def print_tables(
 			"footer": embed_image(PAPER_FOOTER),
 		},
 	)
+
+
+def _extra(row: dict, column: str, sees_cost: bool, table: dict) -> str:
+	"""One of the other columns of a printed row: the unit, the price's date (the date in the price
+	list, rules v6), the supplier or the note."""
+	if column == "unit":
+		return row.get("uom") or ""
+	if column == "date":
+		date = (sees_cost and row.get("cost_date")) or row.get("btc_date") or row.get("btb_date")
+		return frappe.utils.formatdate(date) if date else ""
+	if column == "supplier":
+		return row.get("cost_supplier") or row.get("list_supplier") or table.get("supplier_text") or ""
+	return row.get("note") or ""
+
 
 
 # --- the discounts ----------------------------------------------------------------------------

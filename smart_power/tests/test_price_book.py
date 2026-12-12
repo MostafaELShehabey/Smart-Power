@@ -208,6 +208,26 @@ class TestPriceBook(IntegrationTestCase):
 		self.assertNotIn("6IN", page)  # the motor column is left out
 		self.assertIn("57", page)  # the flow readings stay
 
+	def test_a_printed_list_carries_the_prices_and_the_columns_picked(self):
+		tab = make_tab("_SP PB print prices").name
+		code = make_item("SP-PB-" + frappe.generate_hash(length=6)).name
+		prices.set_price(code, BTC, 5600)
+		prices.set_price(code, BTB, 5200)
+		table = make_table(tab, "Fuses")
+		table.append("items", {"item_code": code, "description": "fuse", "note": "ضمان سنة"})
+		table.save()
+		def money(value):
+			return frappe.utils.fmt_money(value, precision=0)
+
+		page = book.print_tables(tab, frappe.as_json([BTB, BTC]), extra=frappe.as_json(["notes"]))
+		for text in (money(5600), money(5200), "ضمان سنة"):
+			self.assertIn(text, page)
+		plain = book.print_tables(tab, BTC)
+		self.assertNotIn("ضمان سنة", plain)  # the notes only when picked
+		self.assertNotIn(money(5200), plain)
+		frappe.set_user(self.camelia)
+		self.assertRaises(frappe.PermissionError, book.print_tables, tab, frappe.as_json([BTC, COST]))
+
 	def test_an_item_the_sheet_repeats_shows_once_where_it_last_shows(self):
 		first, second = (make_item("SP-PB-" + frappe.generate_hash(length=6)).name for _ in range(2))
 		items = [[first, "", "", "old offer"], [second, "", ""], [first, "", "", "new"]]
