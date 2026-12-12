@@ -14,6 +14,7 @@
 The first tabs and tables come from the Drive sheet (price_book_seed.json, once).
 """
 
+import base64
 import os
 import re
 
@@ -30,6 +31,7 @@ SEED_FILE = os.path.join(os.path.dirname(__file__), "price_book_seed.json")
 # the header and footer of the company's paper, on every page of a printed list
 PAPER_HEADER = "/assets/smart_power/images/sp_paper_header.png"
 PAPER_FOOTER = "/assets/smart_power/images/sp_paper_footer.png"
+FOOTER_PIXELS = "0 0 2828 268"  # sp-allow-number: footer.png's size, for the SVG that holds it
 PRINT_TEMPLATE = "smart_power/templates/print/price_book.html"
 MODEL_COLUMN = "__model__"  # the print's model column, in the names of the columns left out
 # a printed list's dates: «12-12-2026», as the company writes them
@@ -280,6 +282,21 @@ def _money(value) -> str:
 	return "–" if value is None else frappe.utils.fmt_money(value, precision=0)  # noqa: RUF001
 
 
+def footer_picture(png: str) -> str:
+	"""The footer as a picture in the page's bottom margin, under the page number. As the margin's
+	background it was left out whenever «Background graphics» was off in the print dialog, so a list
+	saved as PDF came without it (Eng. Mohamed, 12-12-2026). The PNG goes in an SVG as wide as the
+	page, which keeps it sharp."""
+	if not png.startswith("data:image/"):
+		return png
+	svg = (
+		'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"'
+		f' width="210mm" viewBox="{FOOTER_PIXELS}">'
+		f'<image width="100%" height="100%" xlink:href="{png}"/></svg>'
+	)
+	return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
 def print_title(title: str | None) -> str:
 	"""A table's title as printed: without the date the sheet put in it."""
 	return TITLE_DATE.sub("", title or "").strip() or (title or "")
@@ -382,7 +399,7 @@ def print_tables(
 			"of_word": _("of"),
 			# the company's own paper, as the quotes print it (header.png and footer.png)
 			"header": embed_image(PAPER_HEADER),
-			"footer": embed_image(PAPER_FOOTER),
+			"footer": footer_picture(embed_image(PAPER_FOOTER)),
 		},
 	)
 
