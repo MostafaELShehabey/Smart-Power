@@ -9,7 +9,7 @@ from smart_power.permissions import COST_KEYS
 from smart_power.sp_stock import price_book as book
 from smart_power.sp_stock import prices
 from smart_power.sp_stock.prices import BTB, BTC, COST
-from smart_power.tests.test_prices import make_item
+from smart_power.tests.test_prices import SUPPLIER, make_item
 from smart_power.tests.utils import load_erpnext_test_data, make_user
 
 load_erpnext_test_data()
@@ -207,6 +207,33 @@ class TestPriceBook(IntegrationTestCase):
 		self.assertNotIn("second pump", page)
 		self.assertNotIn("6IN", page)  # the motor column is left out
 		self.assertIn("57", page)  # the flow readings stay
+
+	def test_an_item_the_sheet_repeats_shows_once_where_it_last_shows(self):
+		first, second = (make_item("SP-PB-" + frappe.generate_hash(length=6)).name for _ in range(2))
+		items = [[first, "", "", "old offer"], [second, "", ""], [first, "", "", "new"]]
+		spec = {"supplier": "", "items": items}
+		rows = book._seed_items(spec)
+		self.assertEqual([r["item_code"] for r in rows], [second, first])  # the newest at the bottom
+		self.assertEqual(rows[-1]["description"], "new")
+
+	def test_the_sheets_newest_offer_is_the_price_with_its_date(self):
+		from unittest.mock import patch
+
+		code = make_item("SP-PB-" + frappe.generate_hash(length=6)).name
+		prices.set_price(code, COST, 7.9, supplier=SUPPLIER, price_date="2026-06-02")
+		newest = [code, SUPPLIER, "", "panel", "", ["2026-12-02", 7.6]]
+		tab = {"name": "_SP PB database", "tables": [{"title": "Panels", "supplier": "", "items": [newest]}]}
+		with patch.object(book, "_seed_tab", return_value=tab):
+			self.assertEqual(book.sheet_prices(tab["name"]), 1)
+			self.assertEqual(book.sheet_prices(tab["name"]), 0)  # once is enough
+		now = prices.latest_price(code, COST, supplier=SUPPLIER)
+		self.assertEqual((now.rate, str(now.date)), (7.6, "2026-12-02"))
+
+		older = [code, SUPPLIER, "", "panel", "", ["2026-04-05", 8.4]]
+		tab["tables"][0]["items"] = [older]
+		with patch.object(book, "_seed_tab", return_value=tab):
+			self.assertEqual(book.sheet_prices(tab["name"]), 0)  # an older offer changes nothing
+		self.assertEqual(prices.latest_price(code, COST, supplier=SUPPLIER).rate, 7.6)
 
 	def test_the_sheets_tabs_are_seeded_once_in_its_order(self):
 		if frappe.db.count(book.TAB):
