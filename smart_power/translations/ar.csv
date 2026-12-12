@@ -4837,3 +4837,47 @@ Supply Quotation Only,عرض سعر توريد فقط
 This item is no longer in the table. Refresh the list.,البند ده مابقاش في الجدول. حدّث اللستة.
 Click to write a note,اضغط علشان تكتب ملحوظة
 Note: {0},ملحوظة: {0}
+A section cannot be inside itself.,القسم مايتحطش جوه نفسه.
+All Sections,كل الأقسام
+All kinds,كل الأنواع
+Can Upload,يرفع عليه
+Certificate,شهادة
+Choose the File,اختار الملف
+Choose the Files,اختار الملفات
+Choose the files to upload.,اختار الملفات اللي هترفعها.
+Content Hash,بصمة المحتوى
+Date of the File,تاريخ الملف
+Empty the section first: it still holds sections or files.,فضّي القسم الأول: لسه فيه أقسام أو ملفات.
+Folder on the Office Computer,الفولدر على جهاز المكتب
+Inside Section,جوه قسم
+Manage Sections,إدارة الأقسام
+Model or Series,الموديل أو السلسلة
+New Version of {0},إصدار جديد من {0}
+No files here yet.,لسه مفيش ملفات هنا.
+Only the Roles Below See It,يشوفه الأدوار اللي تحت بس
+Path on the Office Computer,المسار على جهاز المكتب
+Pick the section to upload to,اختار القسم اللي هترفع عليه
+SP Library File,ملف المكتبة
+SP Library Section,قسم المكتبة
+SP Library Section Role,دور قسم المكتبة
+"Search the title, brand, model or notes",ابحث في الاسم أو الماركة أو الموديل أو الملاحظات
+Size (bytes),الحجم (بايت)
+Smart Power Library,مكتبة سمارت باور
+Supplier Price List,لستة أسعار مورد
+This file is already in the section: {0} (version {1}).,الملف ده موجود في القسم قبل كده: {0} (الإصدار {1}).
+Upload Files,رفع ملفات
+Upload a file or write the note.,ارفع ملف أو اكتب الملاحظة.
+Upload the file again: it was not found.,ارفع الملف تاني: مالقيناهوش.
+Upload to {0},رفع على {0}
+Uploaded on {0} by {1},اترفع يوم {0} بواسطة {1}
+Uploaded: {0},اترفع: {0}
+Version {0},الإصدار {0}
+Version {0} of {1},الإصدار {0} من {1}
+What Is in It or What Changed,فيه إيه أو إيه اللي اتغيّر
+Who Sees It,مين يشوفه
+Write a Note,اكتب ملاحظة
+You cannot see this section.,مش مسموح لك تشوف القسم ده.
+You cannot write in any section.,مش مسموح لك تكتب في أي قسم.
+Catalogue,كتالوج
+Datasheet,داتاشيت
+Open the File,افتح الملف

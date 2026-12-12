@@ -1,0 +1,130 @@
+"""مكتبة سمارت باور (Smart Power Library): sections, versions, notes and who sees what (12-12-2026)."""
+
+import json
+
+import frappe
+from frappe.tests import IntegrationTestCase
+
+from smart_power.sp_core import library as lib
+from smart_power.tests.utils import make_user
+
+
+def make_section(name, parent=None, restricted=0, roles=()):
+	return frappe.get_doc(
+		{
+			"doctype": lib.SECTION,
+			"section_name": name,
+			"parent_section": parent,
+			"restricted": restricted,
+			"roles": [{"role": role, "can_upload": up} for role, up in roles],
+		}
+	).insert(ignore_permissions=True)
+
+
+def uploaded(content, file_name="catalogue.pdf"):
+	"""A file uploaded by the current user and not yet attached, as the page's uploader leaves it."""
+	return frappe.get_doc(
+		{"doctype": "File", "file_name": file_name, "content": content, "is_private": 0}
+	).insert(ignore_permissions=True)
+
+
+
+def urls(prefix: bytes) -> str:
+	"""One new file, uploaded, as the page sends it."""
+	return json.dumps([uploaded(prefix + b" " + frappe.generate_hash().encode()).file_url])
+
+class TestLibrary(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.designer = make_user("sp.lib.designer@example.com", ("system_designer",))
+		cls.accountant = make_user("sp.lib.accountant@example.com", ("accountant",))
+		cls.camelia = make_user("sp.lib.camelia@example.com", ("lead_intake",))
+		tag = frappe.generate_hash(length=6)
+		cls.main = make_section(f"_Solar {tag}").name
+		cls.catalogues = make_section("Catalogues", cls.main, roles=[("SP System Designer", 1)]).name
+		cls.panels = make_section("Panels", cls.catalogues).name
+		cls.accounts = make_section(
+			f"_Supplier accounts {tag}", restricted=1, roles=[("SP Accountant", 1)]
+		).name
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	def test_a_file_of_the_same_title_is_its_next_version(self):
+		first = lib.add(self.panels, urls(b"v1"))[0]
+		second = lib.add(self.panels, urls(b"v2"))[0]
+		one, two = frappe.get_doc(lib.FILE, first), frappe.get_doc(lib.FILE, second)
+		self.assertEqual((one.title, two.title), ("catalogue", "catalogue"))
+		self.assertEqual(two.version, one.version + 1)
+		self.assertFalse(one.is_latest)
+		self.assertTrue(two.is_latest)
+		# the file is private and belongs to its record
+		attached = frappe.db.get_value(
+			"File", {"file_url": two.file}, ["is_private", "attached_to_doctype", "attached_to_name"]
+		)
+		self.assertEqual(attached, (1, lib.FILE, two.name))
+		shown = [r for r in lib.files(self.panels) if r["title"] == "catalogue"]
+		self.assertEqual([(r["version"], r["versions"]) for r in shown], [(two.version, two.version)])
+		frappe.delete_doc(lib.FILE, second)  # deleting the latest: the one before is the latest again
+		self.assertTrue(frappe.db.get_value(lib.FILE, first, "is_latest"))
+
+	def test_the_same_file_twice_is_refused_and_not_left_behind(self):
+		content = b"same " + frappe.generate_hash().encode()
+		lib.add(self.panels, json.dumps([uploaded(content, "a.pdf").file_url]))
+		again = uploaded(content, "b.pdf")
+		self.assertRaises(frappe.ValidationError, lib.add, self.panels, json.dumps([again.file_url]))
+		self.assertFalse(frappe.db.exists("File", again.name))
+
+	def test_a_note_without_a_file(self):
+		name = lib.add_note(self.panels, "Fronius string sizing", "<p>16 panels a string at most</p>")
+		self.assertEqual(frappe.db.get_value(lib.FILE, name, "kind"), lib.NOTE)
+		self.assertRaises(frappe.ValidationError, lib.add_note, self.panels, "Empty", "<p> </p>")
+
+	def test_who_sees_and_uploads(self):
+		rights = lib.rights(self.camelia)
+		self.assertEqual(rights[self.main], (True, False))  # a main section: everyone reads
+		self.assertEqual(rights[self.panels], (True, False))
+		self.assertEqual(rights[self.accounts], (False, False))  # closed: its roles only
+		# the designer uploads where the section it is in lets them
+		self.assertEqual(lib.rights(self.designer)[self.panels], (True, True))
+		self.assertEqual(lib.rights(self.designer)[self.main], (True, False))
+		self.assertEqual(lib.rights(self.accountant)[self.accounts], (True, True))
+
+		frappe.set_user(self.camelia)
+		self.assertNotIn(self.accounts, [s["name"] for s in lib.tree()["sections"]])
+		self.assertRaises(frappe.PermissionError, lib.files, self.accounts)
+		self.assertRaises(
+			frappe.PermissionError, lib.add, self.panels, json.dumps([uploaded(b"x").file_url])
+		)
+		frappe.set_user(self.designer)
+		name = lib.add(self.panels, json.dumps([uploaded(frappe.generate_hash().encode()).file_url]))[0]
+		self.assertTrue(name)
+
+		frappe.set_user("Administrator")
+		hidden = lib.add_note(self.accounts, "Bank of the supplier", "<p>account</p>")
+		frappe.set_user(self.camelia)
+		self.assertNotIn(hidden, frappe.get_list(lib.FILE, pluck="name"))
+		self.assertFalse(frappe.has_permission(lib.FILE, "read", hidden))
+		frappe.set_user(self.accountant)
+		self.assertIn(hidden, frappe.get_list(lib.FILE, pluck="name"))
+
+	def test_a_section_cannot_be_inside_itself(self):
+		section = frappe.get_doc(lib.SECTION, self.main)
+		section.parent_section = self.panels
+		self.assertRaises(frappe.ValidationError, section.save)
+
+	def test_the_seed_leaves_the_private_folders_out(self):
+		seed = frappe.get_file_json(frappe.get_app_path("smart_power", *lib.SEED))
+		folders = []
+
+		def walk(nodes):
+			for node in nodes:
+				folders.append(node["folder"])
+				walk(node.get("children", []))
+
+		walk(seed["sections"])
+		for left in seed["left_out"]:
+			self.assertFalse([f for f in folders if f.split("/")[0] == left], left)
+		accounts = next(n for n in seed["sections"] if n["folder"] == "أرقام حساب موردين")
+		self.assertTrue(accounts["restricted"])

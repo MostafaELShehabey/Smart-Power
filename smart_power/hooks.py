@@ -505,6 +505,9 @@ scheduler_events = {
 }
 
 permission_query_conditions = {
+	# the Smart Power Library: a user sees the sections their roles see (12-12-2026)
+	"SP Library Section": "smart_power.sp_core.library.section_query_conditions",
+	"SP Library File": "smart_power.sp_core.library.file_query_conditions",
 	# a user reads the guides of their own profiles; the admin reads them all (SP-162)
 	"SP User Guide": "smart_power.sp_core.guides.query_conditions",
 	# who asked to reopen a day sees their own request (SP-109)
@@ -547,6 +550,8 @@ permission_query_conditions = {
 	"SP Service Ticket": "smart_power.sp_core.row_rules.query_conditions",  # SP-131
 }
 has_permission = {
+	"SP Library Section": "smart_power.sp_core.library.section_has_permission",
+	"SP Library File": "smart_power.sp_core.library.file_has_permission",
 	"SP User Guide": "smart_power.sp_core.guides.has_permission",
 	"SP Field Entry": "smart_power.sp_winch.field_entry.has_permission",
 	"SP Campaign": "smart_power.sp_sales.campaigns.has_permission",
