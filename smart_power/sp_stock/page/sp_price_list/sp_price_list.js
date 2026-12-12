@@ -463,9 +463,19 @@ class SPPriceList {
 				win.document.open();
 				win.document.write(message);
 				win.document.close();
-				if (win.document.readyState === "complete") win.print();
-				else win.onload = () => win.print();
 				dialog.hide();
+				// the page is «complete» at once, but its paper's pictures (the header, and the footer
+				// under the page numbers) load after: printing before them printed a list without
+				// them (Eng. Mohamed, 12-12-2026). Print once every picture is ready.
+				const pictures = [...win.document.images];
+				const footer = /url\("(data:image\/[^"]+)"\)/.exec(message);
+				if (footer) {
+					const pic = new win.Image();
+					pic.src = footer[1];
+					pictures.push(pic);
+				}
+				await Promise.all(pictures.map((pic) => pic.decode().catch(() => null)));
+				win.requestAnimationFrame(() => win.print());
 			},
 		});
 		// the tables, then the columns of the tables ticked, then their rows

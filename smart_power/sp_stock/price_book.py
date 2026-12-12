@@ -332,8 +332,8 @@ def print_tables(
 			"title": _("Price List: {0} - {1}").format(only, " / ".join(labels[key] for key in keys)),
 			"date_line": _("Date: {0}").format(frappe.utils.formatdate(today())),
 			"labels": {
-				"no": _("No."),
-				"description": _("Description"),
+				"no": _("Ser."),  # «م» and «البيان», as the sheet heads them (12-12-2026)
+				"description": _("Price List Statement"),
 				"model": _("Model"),
 				"prices": [labels[key] for key in keys],
 				"extras": [extra_labels[e] for e in extras],
