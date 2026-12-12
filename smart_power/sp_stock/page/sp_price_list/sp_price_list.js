@@ -79,6 +79,7 @@ class SPPriceList {
 			.sp-pb-bar .sp-pb-search { max-width: 280px; }
 			.sp-pb-spec { direction: ltr; text-align: center; white-space: nowrap; }
 			.sp-pb-rule.sp-editable { cursor: pointer; }
+			.sp-pb-note.sp-editable { cursor: pointer; }
 		</style>`).appendTo(this.page.main);
 		this.$nav = $('<ul class="nav nav-tabs sp-pb-nav"></ul>').appendTo(this.page.main);
 		this.$body = $('<div class="sp-price-list"></div>').appendTo(this.page.main);
@@ -303,7 +304,14 @@ class SPPriceList {
 		const date = (sees_cost && row.cost_date) || row.btc_date || row.btb_date;
 		$tr.append(`<td><bdi>${date ? frappe.datetime.str_to_user(date) : ""}</bdi></td>`);
 		if (sees_cost) $tr.append(`<td><bdi>${esc(row.cost_supplier || row.list_supplier || "")}</bdi></td>`);
-		$tr.append(`<td class="sp-pb-note">${esc(row.note || "")}</td>`);
+		const $note = $(`<td class="sp-pb-note">${esc(row.note || "")}</td>`).appendTo($tr);
+		// the note is written here, by a click, by those who edit the list (Eng. Mohamed, 12-12-2026)
+		if (this.book.can_edit && row.row_name) {
+			$note
+				.addClass("sp-editable")
+				.attr("title", __("Click to write a note"))
+				.on("click", () => this.edit_note(row, $note));
+		}
 		const $actions = $("<td></td>");
 		$(`<button class="btn btn-xs btn-default">${__("History")}</button>`)
 			.on("click", () => this.show_history(row))
@@ -315,6 +323,25 @@ class SPPriceList {
 	async move_table(t, direction) {
 		await frappe.call({ method: `${SP_BOOK_API}.move_table`, type: "POST", args: { table: t.name, direction } });
 		this.refresh_tab();
+	}
+
+	// One item's note in its table (smart_power.sp_stock.price_book.set_note): an empty note clears it.
+	edit_note(row, $cell) {
+		const name = row.description || row.sp_name_ar || row.item_name || row.item_code;
+		frappe.prompt(
+			[{ fieldtype: "Small Text", fieldname: "note", label: __("Notes"), default: row.note || "" }],
+			async (values) => {
+				const { message } = await frappe.call({
+					method: `${SP_BOOK_API}.set_note`,
+					type: "POST",
+					args: { row: row.row_name, note: values.note || "" },
+				});
+				row.note = message;
+				$cell.text(message);
+			},
+			__("Note: {0}", [name]),
+			__("Save")
+		);
 	}
 
 	// A table's discounts on the list price, as the sheet writes them under the column titles. The

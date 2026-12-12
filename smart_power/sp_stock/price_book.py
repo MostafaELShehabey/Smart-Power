@@ -172,6 +172,21 @@ def get_tabs() -> dict:
 
 
 @frappe.whitelist()
+def set_note(row: str, note: str | None = None) -> str:
+	"""One item's note in its table, written on the price list itself (Eng. Mohamed, 12-12-2026).
+	Returns the note as kept."""
+	table = frappe.db.get_value(ROW, {"name": row, "parenttype": TABLE}, "parent")
+	if not table:
+		frappe.throw(_("This item is no longer in the table. Refresh the list."))
+	doc = frappe.get_doc(TABLE, table)
+	doc.check_permission("write")
+	line = next(r for r in doc.items if r.name == row)
+	line.note = (note or "").strip() or None
+	doc.save()
+	return line.note or ""
+
+
+@frappe.whitelist()
 def get_tab(tab: str) -> dict:
 	"""One tab as the sheet shows it: its tables in their order, each with its rows and prices."""
 	frappe.has_permission(TABLE, "read", throw=True)
@@ -186,7 +201,7 @@ def get_tab(tab: str) -> dict:
 	rows = frappe.get_all(
 		ROW,
 		filters={"parenttype": TABLE, "parent": ("in", [t.name for t in tables] or [""])},
-		fields=["parent", "item_code", "supplier", "note", "description", "specs", "idx"],
+		fields=["name", "parent", "item_code", "supplier", "note", "description", "specs", "idx"],
 		order_by="idx asc",
 	)
 	codes = list({r.item_code for r in rows})
@@ -206,7 +221,9 @@ def get_tab(tab: str) -> dict:
 				continue
 			supplier = r.supplier or t.supplier
 			line = price_list_api.build_row(item, prices, on_date, sees_cost, supplier=supplier)
-			line.update(model=item.sp_model, note=r.note, description=r.description, specs=r.specs)
+			line.update(
+				model=item.sp_model, note=r.note, description=r.description, specs=r.specs, row_name=r.name
+			)
 			lines.append(line)
 		if not sees_cost:
 			t = {k: v for k, v in t.items() if k not in TABLE_COST_FIELDS}

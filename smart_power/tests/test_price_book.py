@@ -258,6 +258,18 @@ class TestPriceBook(IntegrationTestCase):
 			self.assertEqual(book.sheet_prices(tab["name"]), 0)  # an older offer changes nothing
 		self.assertEqual(prices.latest_price(code, COST, supplier=SUPPLIER).rate, 7.6)
 
+	def test_a_note_is_written_on_the_list(self):
+		tab = make_tab("_SP PB notes").name
+		code = make_item("SP-PB-" + frappe.generate_hash(length=6)).name
+		table = make_table(tab, "Fuses", [code])
+		row = book.get_tab(tab)["tables"][0]["rows"][0]["row_name"]
+		self.assertEqual(book.set_note(row, "  ضمان سنة  "), "ضمان سنة")
+		table.reload()
+		self.assertEqual(table.items[0].note, "ضمان سنة")
+		self.assertEqual(book.set_note(row, ""), "")  # an empty note clears it
+		frappe.set_user(self.camelia)
+		self.assertRaises(frappe.PermissionError, book.set_note, row, "x")
+
 	def test_a_printed_title_carries_no_date(self):
 		sheet = "لستة اسعار مواسير Sudarshan بتاريخ 4-4-2026"
 		self.assertEqual(book.print_title(sheet), "لستة اسعار مواسير Sudarshan")
