@@ -226,6 +226,9 @@ class TestPriceBook(IntegrationTestCase):
 		plain = book.print_tables(tab, BTC)
 		self.assertNotIn("ضمان سنة", plain)  # the notes only when picked
 		self.assertNotIn(money(5200), plain)
+		# the footer is a picture, which prints with «Background graphics» off too (12-12-2026)
+		self.assertIn('"\\A" url("data:image/svg+xml;base64,', plain)
+		self.assertNotIn("background: url(", plain)
 		quote = frappe._("Supply Quotation Only")
 		self.assertNotIn(quote, plain)
 		self.assertIn(quote, book.print_tables(tab, BTC, quote=1))  # a few items for a customer

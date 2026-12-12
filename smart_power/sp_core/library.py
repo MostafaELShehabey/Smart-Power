@@ -1,0 +1,463 @@
+"""مكتبة سمارت باور (Smart Power Library): the company's data folder on the system (Eng. Mohamed,
+12-12-2026). Its catalogues, settings, notes, templates and papers, in the folder's own sections.
+
+- A section (SP Library Section) is a folder; sections hold sections, as the folder does.
+- Who sees a section: whoever sees the section it is in (every user, for a main section), unless it
+  is closed ("Only the Roles Below See It"): then only its roles, where its parent is seen too.
+  Who uploads: the roles on it, or on a section it is in, with Can Upload.
+- The managers (MANAGERS) see every section and upload to every one.
+- A file of the same title in the same section is that file's next version: the newest is the
+  latest, the older stay and can still be opened. Deleting the latest makes the one before it the
+  latest again.
+- Files are private and attached to their record, so whoever reads the record opens the file. A
+  file already in the section (the same content) is refused: it is there under its title.
+- A note can be written without a file.
+"""
+
+import json
+import os
+
+import frappe
+from frappe import _
+from frappe.utils import cint, cstr, getdate, strip_html
+
+SECTION = "SP Library Section"
+SECTION_ROLE = "SP Library Section Role"
+FILE = "SP Library File"
+MANAGERS = ("SP Admin", "System Manager", "SP Catalog Manager")
+NOTE = "Note"
+KINDS = (
+	"File",
+	"Catalogue",
+	"Datasheet",
+	"Settings File",
+	NOTE,
+	"Template",
+	"Certificate",
+	"Supplier Price List",
+	"Report",
+)
+READ_PTYPES = (None, "read", "select", "print", "email", "report", "export", "share")
+FILE_FIELDS = [
+	"name",
+	"title",
+	"section",
+	"kind",
+	"brand",
+	"model",
+	"item",
+	"doc_date",
+	"version",
+	"is_latest",
+	"file",
+	"file_size",
+	"notes",
+	"uploaded_by",
+	"creation",
+	"local_path",
+]
+
+
+def is_manager(user: str | None = None) -> bool:
+	return bool(set(frappe.get_roles(user)) & set(MANAGERS))
+
+
+# --- sections and who sees them -------------------------------------------------------------------
+
+
+def sections() -> dict:
+	"""Every section by name, in its order, with its roles."""
+	rows = frappe.get_all(
+		SECTION,
+		fields=[
+			"name",
+			"section_name",
+			"parent_section",
+			"sort_order",
+			"local_folder",
+			"description",
+			"restricted",
+		],
+		order_by="sort_order asc, section_name asc",
+	)
+	out = {r.name: frappe._dict({**r, "roles": []}) for r in rows}
+	for r in frappe.get_all(
+		SECTION_ROLE, filters={"parenttype": SECTION}, fields=["parent", "role", "can_upload"]
+	):
+		if r.parent in out:
+			out[r.parent]["roles"].append(r)
+	return out
+
+
+def rights(user: str | None = None, all_sections: dict | None = None) -> dict:
+	"""{section: (reads, uploads)} for a user."""
+	all_sections = sections() if all_sections is None else all_sections
+	roles = set(frappe.get_roles(user))
+	manager = bool(roles & set(MANAGERS))
+	out: dict = {}
+
+	def walk(name: str, seen: frozenset) -> tuple:
+		if name in out:
+			return out[name]
+		section = all_sections.get(name)
+		if not section or name in seen:
+			return (False, False)
+		parent = section.parent_section
+		up = walk(parent, seen | {name}) if parent else (True, False)
+		mine = [r for r in section["roles"] if r.role in roles]
+		reads = up[0] and (bool(mine) or not cint(section.restricted))
+		uploads = reads and (up[1] or any(cint(r.can_upload) for r in mine))
+		right = (True, True) if manager else (reads, uploads)
+		out[name] = right
+		return right
+
+	for name in all_sections:
+		walk(name, frozenset())
+	return out
+
+
+def readable(user: str | None = None) -> list[str]:
+	return [name for name, (reads, _up) in rights(user).items() if reads]
+
+
+def can_upload(section: str | None, user: str | None = None) -> bool:
+	return bool(section) and rights(user).get(section, (False, False))[1]
+
+
+def _in_list(names: list[str]) -> str:
+	return ", ".join(frappe.db.escape(n) for n in names) or "''"
+
+
+def file_query_conditions(user: str | None = None) -> str:
+	if is_manager(user):
+		return ""
+	return f"`tab{FILE}`.`section` in ({_in_list(readable(user))})"
+
+
+def section_query_conditions(user: str | None = None) -> str:
+	if is_manager(user):
+		return ""
+	return f"`tab{SECTION}`.`name` in ({_in_list(readable(user))})"
+
+
+def file_has_permission(doc, ptype: str | None = None, user: str | None = None) -> bool:
+	if is_manager(user):
+		return True
+	reads, uploads = rights(user).get(doc.section, (False, False))
+	return reads if ptype in READ_PTYPES else uploads
+
+
+def section_has_permission(doc, ptype: str | None = None, user: str | None = None) -> bool:
+	if is_manager(user) or ptype not in READ_PTYPES:
+		return True  # writing a section is for the roles of the DocType: the managers
+	return rights(user).get(doc.name, (False, False))[0]
+
+
+def descendants(name: str, all_sections: dict) -> list[str]:
+	"""A section and every section inside it."""
+	out, todo = [], [name]
+	while todo:
+		current = todo.pop()
+		if current in out:
+			continue
+		out.append(current)
+		todo.extend(n for n, s in all_sections.items() if s.parent_section == current)
+	return out
+
+
+def validate_section(doc) -> None:
+	doc.section_name = cstr(doc.section_name).strip()
+	doc.local_folder = cstr(doc.local_folder).strip().replace("\\", "/").strip("/") or None
+	parent = doc.parent_section
+	seen = {doc.name}
+	while parent:
+		if parent in seen:
+			frappe.throw(_("A section cannot be inside itself."))
+		seen.add(parent)
+		parent = frappe.db.get_value(SECTION, parent, "parent_section")
+	if not doc.sort_order:
+		last = frappe.get_all(
+			SECTION,
+			{"parent_section": doc.parent_section or ("is", "not set")},
+			pluck="sort_order",
+			order_by="sort_order desc",
+			limit=1,
+		)
+		doc.sort_order = cint(last[0] if last else 0) + 1
+
+
+def section_on_trash(doc) -> None:
+	if frappe.db.exists(SECTION, {"parent_section": doc.name}) or frappe.db.exists(
+		FILE, {"section": doc.name}
+	):
+		frappe.throw(_("Empty the section first: it still holds sections or files."))
+
+
+# --- files and their versions ---------------------------------------------------------------------
+
+
+def _same(doc) -> dict:
+	return {"section": doc.section, "title": doc.title}
+
+
+def before_insert(doc) -> None:
+	doc.title = cstr(doc.title).strip()
+	last = frappe.get_all(FILE, _same(doc), pluck="version", order_by="version desc", limit=1)
+	doc.version = cint(last[0] if last else 0) + 1
+	doc.is_latest = 1
+	doc.uploaded_by = frappe.session.user
+
+
+def validate_file(doc) -> None:
+	doc.title = cstr(doc.title).strip()
+	if not doc.file and not strip_html(cstr(doc.body)).strip():
+		frappe.throw(_("Upload a file or write the note."))
+	if not doc.file and doc.kind == KINDS[0]:
+		doc.kind = NOTE
+	_keep_file(doc)
+
+
+def _keep_file(doc) -> None:
+	"""The file made private and attached to its record; its size and content kept, and a file
+	already in the section refused."""
+	if not doc.file:
+		doc.content_hash, doc.file_size = None, 0
+		return
+	ours = {"file_url": doc.file, "attached_to_doctype": FILE}
+	mine = {"file_url": doc.file, "owner": frappe.session.user}
+	name = (
+		frappe.db.get_value("File", {**ours, "attached_to_name": doc.name})
+		# uploaded on the page, not attached yet
+		or frappe.db.get_value("File", {**mine, "attached_to_name": ("is", "not set")})
+		# uploaded in the form of a record not saved yet («new-sp-library-file-1»)
+		or frappe.db.get_value("File", {**mine, **ours, "attached_to_name": ("like", "new-%")})
+	)
+	if not name:
+		frappe.throw(_("Upload the file again: it was not found."))
+	file_doc = frappe.get_doc("File", name)
+	doc.content_hash = file_doc.content_hash
+	doc.file_size = cint(file_doc.file_size)
+	there = doc.content_hash and frappe.db.get_value(
+		FILE,
+		{"section": doc.section, "content_hash": doc.content_hash, "name": ("!=", doc.name)},
+		["title", "version"],
+		as_dict=True,
+	)
+	if there:  # checked before the file is attached, so a refused file is not kept
+		frappe.throw(
+			_("This file is already in the section: {0} (version {1}).").format(
+				frappe.bold(there.title), there.version
+			)
+		)
+	if not file_doc.is_private or file_doc.attached_to_name != doc.name:
+		file_doc.is_private = 1
+		file_doc.attached_to_doctype = FILE
+		file_doc.attached_to_name = doc.name
+		file_doc.attached_to_field = "file"
+		file_doc.save(ignore_permissions=True)
+		doc.file = file_doc.file_url
+
+
+def after_insert(doc) -> None:
+	"""The new version is the latest; the one before stays, no longer the latest."""
+	for name in frappe.get_all(FILE, {**_same(doc), "is_latest": 1, "name": ("!=", doc.name)}, pluck="name"):
+		frappe.db.set_value(FILE, name, "is_latest", 0, update_modified=False)
+
+
+def on_trash(doc) -> None:
+	if not doc.is_latest:
+		return
+	previous = frappe.get_all(
+		FILE, {**_same(doc), "name": ("!=", doc.name)}, pluck="name", order_by="version desc", limit=1
+	)
+	if previous:
+		frappe.db.set_value(FILE, previous[0], "is_latest", 1, update_modified=False)
+
+
+# --- the library page -----------------------------------------------------------------------------
+
+
+def _row(r, section_names: dict, versions: dict) -> dict:
+	return {
+		**r,
+		"section_name": section_names.get(r.section, ""),
+		"versions": versions.get((r.section, r.title), 1),
+		"creation": str(getdate(r.creation)),
+		"doc_date": str(r.doc_date) if r.doc_date else "",
+	}
+
+
+@frappe.whitelist()
+def tree() -> dict:
+	"""The sections the user sees, in their order, each with its number of files and whether the
+	user may upload to it."""
+	all_sections = sections()
+	user_rights = rights(all_sections=all_sections)
+	seen = [name for name, (reads, _up) in user_rights.items() if reads]
+	counts: dict = {}
+	for section in frappe.get_all(FILE, {"is_latest": 1, "section": ("in", seen or [""])}, pluck="section"):
+		counts[section] = counts.get(section, 0) + 1
+	rows = [
+		{
+			"name": name,
+			"section_name": s.section_name,
+			"parent_section": s.parent_section if s.parent_section in user_rights else None,
+			"description": s.description,
+			"local_folder": s.local_folder,
+			"files": counts.get(name, 0),
+			"can_upload": user_rights[name][1],
+		}
+		for name, s in all_sections.items()
+		if user_rights[name][0]
+	]
+	return {"sections": rows, "is_manager": is_manager(), "kinds": list(KINDS)}
+
+
+@frappe.whitelist()
+def files(section: str | None = None, search: str | None = None, kind: str | None = None) -> list[dict]:
+	"""The latest version of the files of a section and the sections inside it (every section the
+	user sees when none), each with how many versions it has; a search looks in the title, brand,
+	model and notes."""
+	all_sections = sections()
+	user_rights = rights(all_sections=all_sections)
+	seen = [name for name, (reads, _up) in user_rights.items() if reads]
+	if section:
+		if not user_rights.get(section, (False, False))[0]:
+			frappe.throw(_("You cannot see this section."), frappe.PermissionError)
+		seen = [n for n in descendants(section, all_sections) if n in seen]
+	filters = {"is_latest": 1, "section": ("in", seen or [""])}
+	if kind:
+		filters["kind"] = kind
+	or_filters = None
+	if search and search.strip():
+		like = f"%{search.strip()}%"
+		or_filters = {field: ("like", like) for field in ("title", "brand", "model", "notes")}
+	rows = frappe.get_all(FILE, filters, FILE_FIELDS, or_filters=or_filters, order_by="title asc")
+	versions: dict = {}
+	titles = list({r.title for r in rows})
+	same = {"section": ("in", seen or [""]), "title": ("in", titles or [""])}
+	for r in frappe.get_all(FILE, same, ["section", "title"]):
+		versions[(r.section, r.title)] = versions.get((r.section, r.title), 0) + 1
+	names = {n: s.section_name for n, s in all_sections.items()}
+	return [_row(r, names, versions) for r in rows]
+
+
+@frappe.whitelist()
+def versions(name: str) -> list[dict]:
+	"""Every version of a file, the newest first."""
+	doc = frappe.get_doc(FILE, name)
+	doc.check_permission("read")
+	all_sections = sections()
+	names = {n: s.section_name for n, s in all_sections.items()}
+	rows = frappe.get_all(FILE, _same(doc), [*FILE_FIELDS, "body"], order_by="version desc")
+	return [_row(r, names, {}) for r in rows]
+
+
+def _title_of(file_url: str) -> str:
+	name = frappe.db.get_value("File", {"file_url": file_url}, "file_name") or os.path.basename(file_url)
+	return os.path.splitext(name)[0].strip() or name
+
+
+@frappe.whitelist()
+def add(
+	section: str,
+	file_urls: str,
+	kind: str | None = None,
+	brand: str | None = None,
+	model: str | None = None,
+	doc_date: str | None = None,
+	notes: str | None = None,
+	title: str | None = None,
+) -> list[str]:
+	"""Files uploaded to a section, each its own record titled by its name (or the title given, for
+	one file). A title already in the section makes the file its next version."""
+	urls = [u for u in json.loads(file_urls or "[]") if u]
+	if not urls:
+		frappe.throw(_("Choose the files to upload."))
+	names = []
+	for url in urls:
+		record = {
+			"doctype": FILE,
+			"section": section,
+			"title": (title if title and len(urls) == 1 else "") or _title_of(url),
+			"kind": kind or KINDS[0],
+			"brand": brand,
+			"model": model,
+			"doc_date": doc_date or None,
+			"notes": notes,
+			"file": url,
+		}
+		names.append(_insert(record, url))
+	return names
+
+
+def _insert(record: dict, url: str) -> str:
+	"""The record saved; when it is refused, the file uploaded for it is not left behind."""
+	try:
+		return frappe.get_doc(record).insert().name
+	except Exception:
+		left = frappe.db.get_value(
+			"File", {"file_url": url, "owner": frappe.session.user, "attached_to_name": ("is", "not set")}
+		)
+		if left:
+			frappe.delete_doc("File", left, ignore_permissions=True)
+		raise
+
+
+@frappe.whitelist()
+def add_version(name: str, file_url: str, notes: str | None = None, doc_date: str | None = None) -> str:
+	"""A new version of a file: the same section, title, kind, brand and model."""
+	old = frappe.get_doc(FILE, name)
+	old.check_permission("read")
+	record = {
+		"doctype": FILE,
+		**{f: old.get(f) for f in ("section", "title", "kind", "brand", "model", "item")},
+		"doc_date": doc_date or None,
+		"notes": notes,
+		"file": file_url,
+	}
+	return _insert(record, file_url)
+
+
+@frappe.whitelist()
+def add_note(section: str, title: str, body: str, kind: str | None = None) -> str:
+	"""A written note, without a file."""
+	doc = frappe.get_doc(
+		{"doctype": FILE, "section": section, "title": title, "body": body, "kind": kind or NOTE}
+	).insert()
+	return doc.name
+
+
+# --- the sections of the company's data folder ----------------------------------------------------
+
+SEED = ("sp_core", "library_sections.json")
+
+
+def seed_sections() -> int:
+	"""The library's sections as the company's data folder has them (library_sections.json), on a
+	site that has none yet. Returns how many were made. The folders left out (passwords, ID cards,
+	the workers' papers, the people's data) have no section: they stay on the office computer."""
+	if frappe.db.count(SECTION):
+		return 0
+	seed = frappe.get_file_json(frappe.get_app_path("smart_power", *SEED))
+	made = 0
+
+	def make(nodes: list, parent: str | None) -> None:
+		nonlocal made
+		for order, node in enumerate(nodes, 1):
+			doc = frappe.get_doc(
+				{
+					"doctype": SECTION,
+					"section_name": node["name"],
+					"parent_section": parent,
+					"sort_order": order,
+					"local_folder": node.get("folder"),
+					"restricted": cint(node.get("restricted")),
+					"roles": [{"role": role, "can_upload": up} for role, up in node.get("roles", [])],
+				}
+			).insert(ignore_permissions=True)
+			made += 1
+			make(node.get("children", []), doc.name)
+
+	make(seed["sections"], None)
+	return made

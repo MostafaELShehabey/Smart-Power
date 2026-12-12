@@ -1,0 +1,128 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-12 15:00:00.000000",
+ "description": "A section of the Smart Power Library (مكتبة سمارت باور), like a folder of the company's data folder: catalogues, settings, notes, templates, papers. Sections hold sections.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_name",
+  "parent_section",
+  "sort_order",
+  "local_folder",
+  "description",
+  "roles_section",
+  "restricted",
+  "roles"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Section",
+   "reqd": 1
+  },
+  {
+   "description": "Empty for a main section.",
+   "fieldname": "parent_section",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Inside Section",
+   "options": "SP Library Section"
+  },
+  {
+   "description": "The section's place among its sisters: smaller comes first.",
+   "fieldname": "sort_order",
+   "fieldtype": "Int",
+   "label": "Order"
+  },
+  {
+   "description": "Its folder inside the company's data folder (قاعدة بيانات الطاقة الشمسية والباور), so the library can be brought up to date from it.",
+   "fieldname": "local_folder",
+   "fieldtype": "Data",
+   "label": "Folder on the Office Computer"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  },
+  {
+   "fieldname": "roles_section",
+   "fieldtype": "Section Break",
+   "label": "Who Sees It"
+  },
+  {
+   "default": "0",
+   "description": "Ticked: only the roles below see the section and what is inside it (supplier bank accounts, the office papers). Unticked: whoever sees the section it is in sees it, and the roles below with Can Upload upload to it.",
+   "fieldname": "restricted",
+   "fieldtype": "Check",
+   "label": "Only the Roles Below See It"
+  },
+  {
+   "description": "The roles that upload to it (Can Upload) or, when only they see it, the roles that see it. A section without rows is as the section it is in; a main section is read by every user and uploaded to by the library managers.",
+   "fieldname": "roles",
+   "fieldtype": "Table",
+   "label": "Roles",
+   "options": "SP Library Section Role"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-12 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SP Core",
+ "name": "SP Library Section",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SP Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SP Catalog Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Desk User"
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "section_name,local_folder",
+ "show_title_field_in_link": 1,
+ "sort_field": "sort_order",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "section_name",
+ "track_changes": 1
+}
