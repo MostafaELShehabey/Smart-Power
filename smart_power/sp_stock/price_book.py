@@ -577,3 +577,108 @@ def sheet_prices(name: str) -> int:
 			)
 			changed += cint(did)
 	return changed
+
+
+# --- the sheet's items the system had not (Eng. Mohamed, 12-12-2026) -------------------------
+
+NAME_LENGTH = 140  # sp-allow-number: a name field's length in the database (the description has it all)
+
+
+def make_sheet_items() -> list[str]:
+	"""The Drive sheet's items the system has not yet (the seed's new_items), each with its code,
+	group, unit, brand and supplier, and the sheet's customer, companies and list prices.
+	Returns the codes made."""
+	made = []
+	for spec in frappe.get_file_json(SEED_FILE).get("new_items") or []:
+		code = spec["code"]
+		if frappe.db.exists("Item", code):
+			continue
+		brand = spec.get("brand")
+		if brand and not frappe.db.exists("Brand", brand):
+			frappe.get_doc({"doctype": "Brand", "brand": brand}).insert(ignore_permissions=True)
+		supplier = _supplier(spec.get("supplier"))
+		name = spec["name"]
+		frappe.get_doc(
+			{
+				"doctype": "Item",
+				"item_code": code,
+				"item_name": name[:NAME_LENGTH],
+				"sp_name_ar": name[:NAME_LENGTH],
+				"description": name,
+				"item_group": spec["group"],
+				"stock_uom": spec["uom"],
+				"brand": brand,
+				"sp_model": spec.get("model"),
+				"sp_price_age_category": spec.get("category"),
+				"sp_main_supplier": supplier,
+				"sp_watt": flt(spec.get("watt")),
+				"sp_hp": flt(spec.get("hp")),
+			}
+		).insert(ignore_permissions=True)
+		_sheet_item_prices(code, spec.get("prices") or {}, supplier)
+		made.append(code)
+	return made
+
+
+def _sheet_item_prices(code: str, sheet: dict, supplier: str | None) -> None:
+	"""A new item's sale and list prices as the sheet has them (its Smart Power price comes with
+	the tab's, from sheet_prices)."""
+	price_date = sheet.get("date") or today()
+	for key in (prices.BTC, prices.BTB, prices.LIST):
+		rate = flt(sheet.get(key))
+		if rate <= 0 or (key in prices.COST_SIDE and not supplier):
+			continue
+		prices.set_price(code, key, rate, supplier=supplier, price_date=price_date)
+
+
+def _table_of(tab: str, order: int, title: str) -> str | None:
+	"""The system's table a seed table was made as: by its title, and by its place when the tab
+	has more than one of that title."""
+	found = frappe.get_all(TABLE, filters={"tab": tab, "title": title}, fields=["name", "sort_order"])
+	if len(found) == 1:
+		return found[0].name
+	return next((t.name for t in found if t.sort_order == order), None)
+
+
+def add_sheet_rows(name: str) -> int:
+	"""A tab's tables take the rows of the sheet's items they lacked (the items just made, and those
+	the system had under another spelling), each where the sheet has it. A row someone removed
+	from a table is not brought back. Returns how many rows were added."""
+	data = frappe.get_file_json(SEED_FILE)
+	tab = next((t for t in data["tabs"] if t["name"] == name), None)
+	if not tab or not frappe.db.exists(TAB, name):
+		return 0
+	wanted = {i["code"] for i in data.get("new_items") or []} | set(data.get("linked_items") or [])
+	added = 0
+	for order, spec in enumerate(tab["tables"], start=1):
+		table = _table_of(name, order, spec["title"])
+		if table:
+			added += _add_rows(frappe.get_doc(TABLE, table), _seed_items(spec), wanted)
+	return added
+
+
+def _add_rows(doc, sheet_rows: list[dict], wanted: set) -> int:
+	def key(row) -> tuple:
+		return (row.get("item_code"), row.get("supplier") or "")
+
+	rows = list(doc.items)
+	have = {key(r): r for r in rows}
+	after = None  # the row the next new one goes under: the sheet row before it
+	added = 0
+	for row in sheet_rows:
+		if key(row) in have:
+			after = have[key(row)]
+			continue
+		if row["item_code"] not in wanted:
+			continue
+		new = doc.append("items", row)
+		doc.items.remove(new)
+		rows.insert(rows.index(after) + 1 if after else 0, new)
+		have[key(row)] = after = new
+		added += 1
+	if added:
+		doc.items = rows
+		for idx, row in enumerate(rows, start=1):
+			row.idx = idx
+		doc.save(ignore_permissions=True)
+	return added

@@ -255,6 +255,44 @@ class TestPriceBook(IntegrationTestCase):
 			self.assertEqual(book.sheet_prices(tab["name"]), 0)  # an older offer changes nothing
 		self.assertEqual(prices.latest_price(code, COST, supplier=SUPPLIER).rate, 7.6)
 
+	def test_an_item_the_system_had_not_is_made_and_put_where_the_sheet_has_it(self):
+		from unittest.mock import patch
+
+		tab = make_tab("_SP PB drive items").name
+		first, last = (make_item("SP-PB-" + frappe.generate_hash(length=6)).name for _i in range(2))
+		table = make_table(tab, "Fuses", [first, last])
+		code = "SP-PB-NEW-" + frappe.generate_hash(length=6).upper()
+		group = frappe.db.get_value("Item", first, "item_group")
+		new = {
+			"code": code,
+			"name": "فيوز بالهولدر 25 أمبير " + "x" * 200,  # longer than a name field holds
+			"group": group,
+			"uom": "Nos",
+			"brand": "_SP PB Brand",
+			"model": "FUSE-SET-25A",
+			"supplier": SUPPLIER,
+			"prices": {"date": "2026-12-02", "btc": 120, "btb": 110, "list": 130},
+		}
+		rows = [[c, "", "", c, ""] for c in (first, code, last)]
+		data = {
+			"tabs": [{"name": tab, "tables": [{"title": "Fuses", "supplier": "", "items": rows}]}],
+			"new_items": [new],
+			"linked_items": [],
+		}
+		with patch.object(book.frappe, "get_file_json", return_value=data):
+			self.assertEqual(book.make_sheet_items(), [code])
+			self.assertEqual(book.make_sheet_items(), [])  # once
+			self.assertEqual(book.add_sheet_rows(tab), 1)
+			self.assertEqual(book.add_sheet_rows(tab), 0)
+		item = frappe.get_doc("Item", code)
+		made = (item.brand, item.stock_uom, item.sp_main_supplier)
+		self.assertEqual(made, ("_SP PB Brand", "Nos", SUPPLIER))
+		self.assertEqual(item.description, new["name"])
+		self.assertEqual(prices.latest_price(code, BTC).rate, 120)
+		self.assertEqual(str(prices.latest_price(code, BTC).date), "2026-12-02")
+		table.reload()
+		self.assertEqual([r.item_code for r in table.items], [first, code, last])
+
 	def test_the_sheets_tabs_are_seeded_once_in_its_order(self):
 		if frappe.db.count(book.TAB):
 			self.skipTest("the price list already has tabs on this site")
