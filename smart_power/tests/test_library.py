@@ -94,9 +94,7 @@ class TestLibrary(IntegrationTestCase):
 		frappe.set_user(self.camelia)
 		self.assertNotIn(self.accounts, [s["name"] for s in lib.tree()["sections"]])
 		self.assertRaises(frappe.PermissionError, lib.files, self.accounts)
-		self.assertRaises(
-			frappe.PermissionError, lib.add, self.panels, json.dumps([uploaded(b"x").file_url])
-		)
+		self.assertRaises(frappe.PermissionError, lib.add, self.panels, json.dumps([uploaded(b"x").file_url]))
 		frappe.set_user(self.designer)
 		name = lib.add(self.panels, json.dumps([uploaded(frappe.generate_hash().encode()).file_url]))[0]
 		self.assertTrue(name)

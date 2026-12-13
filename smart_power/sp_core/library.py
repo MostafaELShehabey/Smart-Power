@@ -249,13 +249,34 @@ def _keep_file(doc) -> None:
 				frappe.bold(there.title), there.version
 			)
 		)
-	if not file_doc.is_private or file_doc.attached_to_name != doc.name:
-		file_doc.is_private = 1
+	if not file_doc.is_private:
+		file_doc = _private_copy(file_doc)
+	if file_doc.attached_to_name != doc.name:
 		file_doc.attached_to_doctype = FILE
 		file_doc.attached_to_name = doc.name
 		file_doc.attached_to_field = "file"
 		file_doc.save(ignore_permissions=True)
 		doc.file = file_doc.file_url
+
+
+def _private_copy(file_doc):
+	"""A file uploaded as public, kept as a private copy.
+
+	Making the same file private would move it to private/files under the same name, and Frappe
+	refuses that when a file of that name is there already: a second version uploaded under the same
+	name. A new private file is given a name of its own. The public one goes, unless another record
+	uses it."""
+	copy = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": file_doc.file_name,
+			"content": file_doc.get_content(),
+			"is_private": 1,
+		}
+	).insert(ignore_permissions=True)
+	if not file_doc.attached_to_name or file_doc.attached_to_name.startswith("new-"):
+		frappe.delete_doc("File", file_doc.name, ignore_permissions=True)
+	return copy
 
 
 def after_insert(doc) -> None:
