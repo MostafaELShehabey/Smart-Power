@@ -276,8 +276,18 @@ def _keep(cells: list, columns: list[int]) -> list:
 	return [cells[i] for i in columns]
 
 
-def _money(value) -> str:
-	return "–" if value is None else frappe.utils.fmt_money(value, precision=0)  # noqa: RUF001
+def _decimals(values) -> int:
+	"""The decimals a table's prices print with: none when every price is in whole pounds, else
+	the decimals the prices are kept with (the panels' price per watt, 8.40), so a table never
+	prints 8.40 as 8 and its column reads alike (8.00 beside 8.20)."""
+	precision = frappe.get_precision("Item Price", "price_list_rate")
+	if any(v is not None and flt(v, precision) != int(flt(v, precision)) for v in values):
+		return precision
+	return 0
+
+
+def _money(value, decimals: int = 0) -> str:
+	return "–" if value is None else frappe.utils.fmt_money(value, precision=decimals)  # noqa: RUF001
 
 
 def print_title(title: str | None) -> str:
@@ -335,16 +345,17 @@ def print_tables(
 		columns = [i for g in spec_groups(head) if g["name"] not in hidden for i in g["columns"]]
 		head = [_keep(line, columns) for line in head if any(_keep(line, columns))]
 		only_rows = picked_rows.get(t["name"])
+		printed = [r for r in t["rows"] if only_rows is None or r["item_code"] in only_rows]
+		decimals = _decimals(r.get(value[key]) for r in printed for key in keys)
 		lines = [
 			{
 				"description": r.get("description") or r.get("sp_name_ar") or r.get("item_name"),
 				"model": r.get("model") or "",
 				"specs": _keep(_row_specs(r.get("specs"), n), columns),
-				"prices": [_money(r.get(value[key])) for key in keys],
+				"prices": [_money(r.get(value[key]), decimals) for key in keys],
 				"extras": [_extra(r, e, sees_cost, t) for e in extras],
 			}
-			for r in t["rows"]
-			if only_rows is None or r["item_code"] in only_rows
+			for r in printed
 		]
 		out.append(
 			{
