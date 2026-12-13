@@ -1,6 +1,7 @@
 """مكتبة سمارت باور (Smart Power Library): sections, versions, notes and who sees what (12-12-2026)."""
 
 import json
+import os
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -68,6 +69,21 @@ class TestLibrary(IntegrationTestCase):
 		self.assertEqual([(r["version"], r["versions"]) for r in shown], [(two.version, two.version)])
 		frappe.delete_doc(lib.FILE, second)  # deleting the latest: the one before is the latest again
 		self.assertTrue(frappe.db.get_value(lib.FILE, first, "is_latest"))
+
+	def test_an_upload_leaves_no_public_copy(self):
+		public = uploaded(b"bank account " + frappe.generate_hash().encode(), "account.txt")
+		path = public.get_full_path()
+		record = frappe.get_doc(lib.FILE, lib.add(self.accounts, json.dumps([public.file_url]))[0])
+		self.assertTrue(record.file.startswith("/private/files/"))
+		self.assertFalse(frappe.db.exists("File", {"file_url": public.file_url}))
+		self.assertFalse(os.path.exists(path))  # not readable at /files/ any more
+
+	def test_a_name_frappe_renamed_on_disk_keeps_its_title(self):
+		taken = uploaded(b"one " + frappe.generate_hash().encode(), "price list.txt")
+		again = uploaded(b"two " + frappe.generate_hash().encode(), "price list.txt")
+		self.assertNotEqual(again.file_name, taken.file_name)  # Frappe ends it with its content hash
+		self.assertEqual(lib._title_of(again.file_url), "price list")
+		self.assertEqual(lib._title_of(taken.file_url), "price list")
 
 	def test_the_same_file_twice_is_refused_and_not_left_behind(self):
 		content = b"same " + frappe.generate_hash().encode()

@@ -26,6 +26,7 @@ SECTION_ROLE = "SP Library Section Role"
 FILE = "SP Library File"
 MANAGERS = ("SP Admin", "System Manager", "SP Catalog Manager")
 NOTE = "Note"
+FRAPPE_NAME_SUFFIX = 6  # sp-allow-number: Frappe ends a taken file name with content_hash[-6:]
 KINDS = (
 	"File",
 	"Catalogue",
@@ -265,7 +266,8 @@ def _private_copy(file_doc):
 	Making the same file private would move it to private/files under the same name, and Frappe
 	refuses that when a file of that name is there already: a second version uploaded under the same
 	name. A new private file is given a name of its own. The public one goes, unless another record
-	uses it."""
+	uses it: its record and its file on disk, which Frappe keeps because the private copy has the
+	same content, so it stayed readable at /files/ (a file of a section only some roles see)."""
 	copy = frappe.get_doc(
 		{
 			"doctype": "File",
@@ -275,7 +277,11 @@ def _private_copy(file_doc):
 		}
 	).insert(ignore_permissions=True)
 	if not file_doc.attached_to_name or file_doc.attached_to_name.startswith("new-"):
+		public_path = file_doc.get_full_path()
 		frappe.delete_doc("File", file_doc.name, ignore_permissions=True)
+		shared = frappe.db.exists("File", {"file_url": file_doc.file_url})
+		if not shared and os.path.exists(public_path):
+			os.remove(public_path)
 	return copy
 
 
@@ -375,8 +381,16 @@ def versions(name: str) -> list[dict]:
 
 
 def _title_of(file_url: str) -> str:
-	name = frappe.db.get_value("File", {"file_url": file_url}, "file_name") or os.path.basename(file_url)
-	return os.path.splitext(name)[0].strip() or name
+	"""The file's name without its extension, and without the end Frappe adds to a name already
+	taken on disk (the last characters of its content hash: «catalogue.pdf» saved as
+	«catalogue3f9a1c.pdf»), so a second version of «catalogue.pdf» is titled «catalogue» too."""
+	row = frappe.db.get_value("File", {"file_url": file_url}, ["file_name", "content_hash"], as_dict=True)
+	name = (row and row.file_name) or os.path.basename(file_url)
+	stem = os.path.splitext(name)[0].strip()
+	added = row and row.content_hash and row.content_hash[-FRAPPE_NAME_SUFFIX:]
+	if added and len(stem) > FRAPPE_NAME_SUFFIX and stem.endswith(added):
+		stem = stem[:-FRAPPE_NAME_SUFFIX].strip()
+	return stem or name
 
 
 @frappe.whitelist()
