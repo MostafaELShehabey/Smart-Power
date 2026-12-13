@@ -1,0 +1,738 @@
+{
+ "left_out": [
+  "password.rar",
+  "صور بطائق ورخص سائقين",
+  "اوراق العاملين سمارت باور",
+  "قاعدة بيانات اشخاص",
+  "Media1-11-2026.mp4"
+ ],
+ "sections": [
+  {
+   "children": [
+    {
+     "children": [
+      {
+       "folder": "solar/كتالوجات/BATTERIES",
+       "name": "البطاريات"
+      },
+      {
+       "folder": "solar/كتالوجات/CHARGE CONTROLLER",
+       "name": "منظمات الشحن"
+      },
+      {
+       "folder": "solar/كتالوجات/DC CABLES",
+       "name": "كابلات DC"
+      },
+      {
+       "folder": "solar/كتالوجات/DC FUSES & C.B",
+       "name": "فيوزات وقواطع DC"
+      },
+      {
+       "folder": "solar/كتالوجات/DRIVED INVERTERS",
+       "name": "إنفرترات الطلمبات"
+      },
+      {
+       "folder": "solar/كتالوجات/HEATERS",
+       "name": "السخانات"
+      },
+      {
+       "folder": "solar/كتالوجات/KIT",
+       "name": "الكيتات"
+      },
+      {
+       "folder": "solar/كتالوجات/MOUNTING",
+       "name": "الشاسيهات"
+      },
+      {
+       "folder": "solar/كتالوجات/ON GRID & HYBRID INVERTER",
+       "name": "إنفرترات الأون جريد والهايبرد"
+      },
+      {
+       "folder": "solar/كتالوجات/Off grid & All in one inverter",
+       "name": "إنفرترات الأوف جريد والأول إن وان"
+      },
+      {
+       "folder": "solar/كتالوجات/PANEL",
+       "name": "الخلايا"
+      },
+      {
+       "folder": "solar/كتالوجات/PIPES",
+       "name": "المواسير"
+      },
+      {
+       "folder": "solar/كتالوجات/PUMPS",
+       "name": "الطلمبات"
+      },
+      {
+       "folder": "solar/كتالوجات/SOFTSTART",
+       "name": "السوفت ستارتر"
+      },
+      {
+       "folder": "solar/كتالوجات/systems",
+       "name": "الأنظمة"
+      },
+      {
+       "folder": "solar/كتالوجات/ابار",
+       "name": "الآبار"
+      },
+      {
+       "folder": "solar/كتالوجات/عدادات",
+       "name": "العدادات"
+      },
+      {
+       "folder": "solar/كتالوجات/كابلات بحاري",
+       "name": "كابلات بحاري"
+      },
+      {
+       "folder": "solar/كتالوجات/كشافات انارة شوارع",
+       "name": "كشافات إنارة الشوارع"
+      },
+      {
+       "folder": "solar/كتالوجات/لوحات",
+       "name": "اللوحات"
+      }
+     ],
+     "folder": "solar/كتالوجات",
+     "name": "الكتالوجات",
+     "roles": [
+      [
+       "SP System Designer",
+       1
+      ]
+     ]
+    },
+    {
+     "children": [
+      {
+       "folder": "solar/SETTING/ABB ONGRID",
+       "name": "ABB ONGRID"
+      },
+      {
+       "folder": "solar/SETTING/ABB-ACS150-3HP",
+       "name": "ABB-ACS150-3HP"
+      },
+      {
+       "folder": "solar/SETTING/ABB-ACS355",
+       "name": "ABB-ACS355"
+      },
+      {
+       "folder": "solar/SETTING/ABB-ACS580",
+       "name": "ABB-ACS580"
+      },
+      {
+       "folder": "solar/SETTING/ABB-ACSM1",
+       "name": "ABB-ACSM1"
+      },
+      {
+       "folder": "solar/SETTING/FRECON",
+       "name": "FRECON"
+      },
+      {
+       "folder": "solar/SETTING/HUWAWEI",
+       "name": "HUWAWEI"
+      },
+      {
+       "folder": "solar/SETTING/INVT",
+       "name": "INVT"
+      },
+      {
+       "folder": "solar/SETTING/INVT ON GRID",
+       "name": "INVT ON GRID"
+      },
+      {
+       "folder": "solar/SETTING/KAKO",
+       "name": "KAKO"
+      },
+      {
+       "folder": "solar/SETTING/POWTRAN",
+       "name": "POWTRAN"
+      },
+      {
+       "folder": "solar/SETTING/PUMPS",
+       "name": "PUMPS"
+      },
+      {
+       "folder": "solar/SETTING/Q-SD320",
+       "name": "Q-SD320"
+      },
+      {
+       "folder": "solar/SETTING/Q-SG600",
+       "name": "Q-SG600"
+      },
+      {
+       "folder": "solar/SETTING/SAJ",
+       "name": "SAJ"
+      },
+      {
+       "folder": "solar/SETTING/SANCH",
+       "name": "SANCH"
+      },
+      {
+       "folder": "solar/SETTING/SENOVO",
+       "name": "SENOVO"
+      },
+      {
+       "folder": "solar/SETTING/SOLIS",
+       "name": "SOLIS"
+      },
+      {
+       "folder": "solar/SETTING/SUNGROW",
+       "name": "SUNGROW"
+      },
+      {
+       "folder": "solar/SETTING/VACON DANFOS",
+       "name": "VACON DANFOS"
+      },
+      {
+       "folder": "solar/SETTING/VEITCHI",
+       "name": "VEITCHI"
+      },
+      {
+       "folder": "solar/SETTING/YASKAWA",
+       "name": "YASKAWA"
+      },
+      {
+       "folder": "solar/SETTING/delicon",
+       "name": "delicon"
+      },
+      {
+       "folder": "solar/SETTING/schnider soft start",
+       "name": "schnider soft start"
+      }
+     ],
+     "folder": "solar/SETTING",
+     "name": "السيتنج",
+     "roles": [
+      [
+       "SP Commissioning Programmer",
+       1
+      ],
+      [
+       "SP Installation Manager",
+       1
+      ]
+     ]
+    },
+    {
+     "children": [
+      {
+       "folder": "solar/notes/notes solar 2021",
+       "name": "2021"
+      },
+      {
+       "folder": "solar/notes/notes solar 2022",
+       "name": "2022"
+      },
+      {
+       "folder": "solar/notes/notes solar 2023",
+       "name": "2023"
+      },
+      {
+       "folder": "solar/notes/notes solar 2024",
+       "name": "2024"
+      },
+      {
+       "folder": "solar/notes/notes solar 2025",
+       "name": "2025"
+      },
+      {
+       "folder": "solar/notes/notes solar 2026",
+       "name": "2026"
+      }
+     ],
+     "folder": "solar/notes",
+     "name": "الملاحظات"
+    },
+    {
+     "folder": "solar/لستة أسعار",
+     "name": "لستات أسعار الموردين"
+    },
+    {
+     "folder": "solar/عروض أسعار",
+     "name": "عروض الأسعار"
+    },
+    {
+     "folder": "solar/عقود وفواتير",
+     "name": "العقود والفواتير",
+     "restricted": 1,
+     "roles": [
+      [
+       "SP Accountant",
+       1
+      ],
+      [
+       "SP Contract Manager",
+       1
+      ]
+     ]
+    },
+    {
+     "folder": "solar/قاعدة بيانات",
+     "name": "قاعدة البيانات"
+    },
+    {
+     "folder": "solar/ملف التأهيل",
+     "name": "ملف التأهيل"
+    },
+    {
+     "folder": "solar/مرفق الكهرباء",
+     "name": "مرفق الكهرباء"
+    },
+    {
+     "folder": "solar/شهادات ضمان",
+     "name": "شهادات الضمان"
+    },
+    {
+     "folder": "solar/برامج",
+     "name": "البرامج"
+    },
+    {
+     "folder": "solar/عدد وادوات",
+     "name": "العدد والأدوات"
+    },
+    {
+     "folder": "solar/كتب",
+     "name": "الكتب"
+    }
+   ],
+   "folder": "solar",
+   "name": "الطاقة الشمسية"
+  },
+  {
+   "children": [
+    {
+     "children": [
+      {
+       "folder": "power/كتالوجات/LIGHT CURRENT",
+       "name": "التيار الخفيف"
+      },
+      {
+       "folder": "power/كتالوجات/PROTECTION & MEASURING",
+       "name": "الحماية والقياس"
+      },
+      {
+       "folder": "power/كتالوجات/UPS",
+       "name": "UPS"
+      },
+      {
+       "folder": "power/كتالوجات/cataloge",
+       "name": "كتالوجات عامة"
+      },
+      {
+       "folder": "power/كتالوجات/earthing system",
+       "name": "التأريض"
+      },
+      {
+       "folder": "power/كتالوجات/panel",
+       "name": "اللوحات"
+      },
+      {
+       "folder": "power/كتالوجات/الاعمدة",
+       "name": "الأعمدة"
+      },
+      {
+       "folder": "power/كتالوجات/العوازل",
+       "name": "العوازل"
+      },
+      {
+       "folder": "power/كتالوجات/سكينة قلاب",
+       "name": "سكينة قلاب"
+      },
+      {
+       "folder": "power/كتالوجات/محولات السويدي اليكتريك",
+       "name": "محولات السويدي إليكتريك"
+      }
+     ],
+     "folder": "power/كتالوجات",
+     "name": "الكتالوجات",
+     "roles": [
+      [
+       "SP System Designer",
+       1
+      ]
+     ]
+    },
+    {
+     "children": [
+      {
+       "folder": "power/NOTE/note power 2024",
+       "name": "2024"
+      },
+      {
+       "folder": "power/NOTE/notes power 2021",
+       "name": "2021"
+      },
+      {
+       "folder": "power/NOTE/notes power 2022",
+       "name": "2022"
+      },
+      {
+       "folder": "power/NOTE/notes power 2023",
+       "name": "2023"
+      }
+     ],
+     "folder": "power/NOTE",
+     "name": "الملاحظات"
+    },
+    {
+     "folder": "power/شركات",
+     "name": "الشركات"
+    },
+    {
+     "folder": "power/شهادات اختبار",
+     "name": "شهادات الاختبار"
+    },
+    {
+     "folder": "power/فواتير وعروض اسعار",
+     "name": "الفواتير وعروض الأسعار"
+    },
+    {
+     "folder": "power/لستة اسعار",
+     "name": "لستات الأسعار"
+    },
+    {
+     "folder": "power/قاعدة بيانات",
+     "name": "قاعدة البيانات"
+    },
+    {
+     "folder": "power/العدد والادوات المطلوبة",
+     "name": "العدد والأدوات المطلوبة"
+    }
+   ],
+   "folder": "power",
+   "name": "الباور"
+  },
+  {
+   "children": [
+    {
+     "folder": "ابار سطحية وعميقة/كتالوجات",
+     "name": "الكتالوجات"
+    }
+   ],
+   "folder": "ابار سطحية وعميقة",
+   "name": "الآبار السطحية والعميقة"
+  },
+  {
+   "children": [
+    {
+     "folder": "شبكات ري وحفر ابار/notes",
+     "name": "الملاحظات"
+    },
+    {
+     "folder": "شبكات ري وحفر ابار/تقارير حفر ابار",
+     "name": "تقارير حفر الآبار"
+    },
+    {
+     "folder": "شبكات ري وحفر ابار/عروض اسعار",
+     "name": "عروض الأسعار"
+    },
+    {
+     "folder": "شبكات ري وحفر ابار/قاعدة بيانات",
+     "name": "قاعدة البيانات"
+    },
+    {
+     "folder": "شبكات ري وحفر ابار/كتالوجات",
+     "name": "الكتالوجات"
+    },
+    {
+     "folder": "شبكات ري وحفر ابار/لستة اسعار",
+     "name": "لستات الأسعار"
+    }
+   ],
+   "folder": "شبكات ري وحفر ابار",
+   "name": "شبكات الري وحفر الآبار"
+  },
+  {
+   "children": [
+    {
+     "folder": "نماذج/ERP SYS",
+     "name": "ERP SYS"
+    },
+    {
+     "folder": "نماذج/logo smart power",
+     "name": "logo smart power"
+    },
+    {
+     "folder": "نماذج/اداري سمارت باور",
+     "name": "اداري سمارت باور"
+    },
+    {
+     "folder": "نماذج/اذن دخول وخروج مخزني",
+     "name": "اذن دخول وخروج مخزني"
+    },
+    {
+     "folder": "نماذج/الخرسانة",
+     "name": "الخرسانة"
+    },
+    {
+     "folder": "نماذج/بطاقة تشغيل محطة",
+     "name": "بطاقة تشغيل محطة"
+    },
+    {
+     "folder": "نماذج/تفريغ الواتس",
+     "name": "تفريغ الواتس"
+    },
+    {
+     "folder": "نماذج/حضور وانصراف",
+     "name": "حضور وانصراف"
+    },
+    {
+     "folder": "نماذج/ختم سمارت بور",
+     "name": "ختم سمارت بور"
+    },
+    {
+     "folder": "نماذج/سكيل قواعد العروض",
+     "name": "سكيل قواعد العروض"
+    },
+    {
+     "folder": "نماذج/سكيل قواعد عروض الطلمبات والشاسيهات",
+     "name": "سكيل قواعد عروض الطلمبات والشاسيهات"
+    },
+    {
+     "folder": "نماذج/شيت متابعة العملاء",
+     "name": "شيت متابعة العملاء"
+    },
+    {
+     "folder": "نماذج/صيانة",
+     "name": "صيانة"
+    },
+    {
+     "folder": "نماذج/قواعد رسم الوايرنج - رسومات الكنترول",
+     "name": "قواعد رسم الوايرنج - رسومات الكنترول"
+    },
+    {
+     "folder": "نماذج/لوحة ستار دلتا",
+     "name": "لوحة ستار دلتا"
+    },
+    {
+     "folder": "نماذج/نموذج PLAN SHEET",
+     "name": "نموذج PLAN SHEET"
+    },
+    {
+     "folder": "نماذج/نموذج استلام محطة",
+     "name": "نموذج استلام محطة"
+    },
+    {
+     "folder": "نماذج/نموذج امر التوريد",
+     "name": "نموذج امر التوريد"
+    },
+    {
+     "folder": "نماذج/نموذج ايصال استلام نقدية",
+     "name": "نموذج ايصال استلام نقدية"
+    },
+    {
+     "folder": "نماذج/نموذج تسعير لوحة حماية انفرتر",
+     "name": "نموذج تسعير لوحة حماية انفرتر"
+    },
+    {
+     "folder": "نماذج/نموذج تفويض مناقصات",
+     "name": "نموذج تفويض مناقصات"
+    },
+    {
+     "folder": "نماذج/نموذج سابقة أعمال أوف جريد",
+     "name": "نموذج سابقة أعمال أوف جريد"
+    },
+    {
+     "folder": "نماذج/نموذج شهادة ضمان",
+     "name": "نموذج شهادة ضمان"
+    },
+    {
+     "folder": "نماذج/نموذج شيت متابعة العملاء",
+     "name": "نموذج شيت متابعة العملاء"
+    },
+    {
+     "folder": "نماذج/نموذج عرض سعر ON GRID",
+     "name": "نموذج عرض سعر ON GRID"
+    },
+    {
+     "folder": "نماذج/نموذج عرض سعر off grid",
+     "name": "نموذج عرض سعر off grid"
+    },
+    {
+     "folder": "نماذج/نموذج عرض سعر الشاسيه",
+     "name": "نموذج عرض سعر الشاسيه"
+    },
+    {
+     "folder": "نماذج/نموذج عرض سعر نظام طلمبة غاطسة بالطاقة الشمسية",
+     "name": "نموذج عرض سعر نظام طلمبة غاطسة بالطاقة الشمسية"
+    },
+    {
+     "folder": "نماذج/نموذج عقد",
+     "name": "نموذج عقد"
+    },
+    {
+     "folder": "نماذج/نموذج عهدة مالية",
+     "name": "نموذج عهدة مالية"
+    },
+    {
+     "folder": "نماذج/نموذج فاتورة سمارت باور",
+     "name": "نموذج فاتورة سمارت باور"
+    },
+    {
+     "folder": "نماذج/نموذج قواعد الطباعة",
+     "name": "نموذج قواعد الطباعة"
+    },
+    {
+     "folder": "نماذج/نموذج كشف الحساب",
+     "name": "نموذج كشف الحساب"
+    },
+    {
+     "folder": "نماذج/نموذج محاسبي",
+     "name": "نموذج محاسبي"
+    },
+    {
+     "folder": "نماذج/نموذج محاسبي للتطوير",
+     "name": "نموذج محاسبي للتطوير"
+    },
+    {
+     "folder": "نماذج/نموذج مديونية",
+     "name": "نموذج مديونية"
+    },
+    {
+     "folder": "نماذج/نموذج مرتجع",
+     "name": "نموذج مرتجع"
+    }
+   ],
+   "folder": "نماذج",
+   "name": "النماذج"
+  },
+  {
+   "children": [
+    {
+     "folder": "أوراق الشركات/3M",
+     "name": "3M"
+    },
+    {
+     "folder": "أوراق الشركات/Digital marketing company",
+     "name": "Digital marketing company"
+    },
+    {
+     "folder": "أوراق الشركات/INFINITY",
+     "name": "INFINITY"
+    },
+    {
+     "folder": "أوراق الشركات/New folder",
+     "name": "New folder"
+    },
+    {
+     "folder": "أوراق الشركات/اتوبيسي",
+     "name": "اتوبيسي"
+    },
+    {
+     "folder": "أوراق الشركات/افريقيا سولار",
+     "name": "افريقيا سولار"
+    },
+    {
+     "folder": "أوراق الشركات/افكونز",
+     "name": "افكونز"
+    },
+    {
+     "folder": "أوراق الشركات/الدولية",
+     "name": "الدولية"
+    },
+    {
+     "folder": "أوراق الشركات/العالمية",
+     "name": "العالمية"
+    },
+    {
+     "folder": "أوراق الشركات/الواحة",
+     "name": "الواحة"
+    },
+    {
+     "folder": "أوراق الشركات/الواحة وكيل كورلار",
+     "name": "الواحة وكيل كورلار"
+    },
+    {
+     "folder": "أوراق الشركات/باور سيتي",
+     "name": "باور سيتي"
+    },
+    {
+     "folder": "أوراق الشركات/بي ام تك",
+     "name": "بي ام تك"
+    },
+    {
+     "folder": "أوراق الشركات/بيور باور",
+     "name": "بيور باور"
+    },
+    {
+     "folder": "أوراق الشركات/شركات شحن",
+     "name": "شركات شحن"
+    },
+    {
+     "folder": "أوراق الشركات/شمس الواحة",
+     "name": "شمس الواحة"
+    },
+    {
+     "folder": "أوراق الشركات/صني وورلد",
+     "name": "صني وورلد"
+    },
+    {
+     "folder": "أوراق الشركات/مديرية الاسكان",
+     "name": "مديرية الاسكان"
+    }
+   ],
+   "folder": "أوراق الشركات",
+   "name": "أوراق الشركات"
+  },
+  {
+   "children": [
+    {
+     "folder": "أوراق المكتب والمحل/2018",
+     "name": "2018"
+    },
+    {
+     "folder": "أوراق المكتب والمحل/2019",
+     "name": "2019"
+    },
+    {
+     "folder": "أوراق المكتب والمحل/2020",
+     "name": "2020"
+    },
+    {
+     "folder": "أوراق المكتب والمحل/2022",
+     "name": "2022"
+    },
+    {
+     "folder": "أوراق المكتب والمحل/2023",
+     "name": "2023"
+    },
+    {
+     "folder": "أوراق المكتب والمحل/2024",
+     "name": "2024"
+    },
+    {
+     "folder": "أوراق المكتب والمحل/2025",
+     "name": "2025"
+    },
+    {
+     "folder": "أوراق المكتب والمحل/2026",
+     "name": "2026"
+    }
+   ],
+   "folder": "أوراق المكتب والمحل",
+   "name": "أوراق المكتب والمحل",
+   "restricted": 1,
+   "roles": [
+    [
+     "SP Accountant",
+     1
+    ]
+   ]
+  },
+  {
+   "folder": "أرقام حساب موردين",
+   "name": "أرقام حسابات الموردين",
+   "restricted": 1,
+   "roles": [
+    [
+     "SP Accountant",
+     1
+    ],
+    [
+     "SP Supplier Accounts",
+     1
+    ]
+   ]
+  }
+ ]
+}

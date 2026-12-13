@@ -11,9 +11,11 @@
 <title>{{ title | e }}</title>
 <style>
 	/* the page number just above the footer, on every page: «صفحة 1 من 3» (Eng. Mohamed, 11-12-2026).
-	   The footer is the background of the bottom margin (27 mm), the number over it: a fixed footer
-	   cannot sit in the margin, and only a margin box counts the pages */
-	@page { size: A4 portrait; margin: 0 0 27mm 0; @bottom-center { content: "{{ page_word }} " counter(page) " {{ of_word }} " counter(pages); vertical-align: top; padding-top: 1.5mm; width: 210mm;{% if footer %} background: url("{{ footer }}") no-repeat center bottom / 210mm auto;{% endif %} font-family: Calibri, Carlito, sans-serif; font-weight: bold; font-size: 9pt; color: #1f4678; } }
+	   The footer is a picture in the bottom margin (27 mm), under the number: a fixed footer cannot
+	   sit in the margin, and only a margin box counts the pages. A picture, not the margin's
+	   background, which the print dialog leaves out when «Background graphics» is off (12-12-2026) */
+	@page { size: A4 portrait; margin: 0 0 27mm 0; @bottom-center { content: "{{ page_word }} " counter(page) " {{ of_word }} " counter(pages){% if footer %} "\A" url("{{ footer }}"){% endif %}; white-space: pre; line-height: 1.15; vertical-align: bottom; width: 210mm; font-family: Calibri, Carlito, sans-serif; font-weight: bold; font-size: 9pt; color: #1f4678; } }
+
 	/* the paper: header.png 2828 × 404 and footer.png 2828 × 268 across 210 mm → 30 mm and 20 mm */
 	.sp-pb-lh-head { position: fixed; top: 0; left: 0; right: 0; }
 	/* edge to edge, the whole width of the page (Eng. Mohamed, 11-12-2026) */
