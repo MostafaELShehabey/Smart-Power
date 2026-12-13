@@ -21,17 +21,17 @@ def make_section(name, parent=None, restricted=0, roles=()):
 	).insert(ignore_permissions=True)
 
 
-def uploaded(content, file_name="catalogue.pdf"):
+def uploaded(content, file_name="catalogue.txt"):
 	"""A file uploaded by the current user and not yet attached, as the page's uploader leaves it."""
 	return frappe.get_doc(
 		{"doctype": "File", "file_name": file_name, "content": content, "is_private": 0}
 	).insert(ignore_permissions=True)
 
 
-
 def urls(prefix: bytes) -> str:
 	"""One new file, uploaded, as the page sends it."""
 	return json.dumps([uploaded(prefix + b" " + frappe.generate_hash().encode()).file_url])
+
 
 class TestLibrary(IntegrationTestCase):
 	@classmethod
@@ -71,8 +71,8 @@ class TestLibrary(IntegrationTestCase):
 
 	def test_the_same_file_twice_is_refused_and_not_left_behind(self):
 		content = b"same " + frappe.generate_hash().encode()
-		lib.add(self.panels, json.dumps([uploaded(content, "a.pdf").file_url]))
-		again = uploaded(content, "b.pdf")
+		lib.add(self.panels, json.dumps([uploaded(content, "a.txt").file_url]))
+		again = uploaded(content, "b.txt")
 		self.assertRaises(frappe.ValidationError, lib.add, self.panels, json.dumps([again.file_url]))
 		self.assertFalse(frappe.db.exists("File", again.name))
 
