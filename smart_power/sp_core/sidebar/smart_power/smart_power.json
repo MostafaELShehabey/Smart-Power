@@ -127,7 +127,7 @@
    "indent": 0,
    "is_default_module": 0,
    "keep_closed": 0,
-   "label": "Smart Power Library",
+   "label": "Smart Power Database",
    "link_to": "sp-library",
    "link_type": "Page",
    "open_in_new_tab": 0,
@@ -135,7 +135,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-12 15:00:00.000000",
+ "modified": "2026-12-15 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Core",
  "name": "Smart Power",

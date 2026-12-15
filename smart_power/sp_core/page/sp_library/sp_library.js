@@ -6,7 +6,7 @@
 const SP_LIB_API = "smart_power.sp_core.library";
 
 frappe.pages["sp-library"].on_page_load = function (wrapper) {
-	const page = frappe.ui.make_app_page({ parent: wrapper, title: __("Smart Power Library"), single_column: true });
+	const page = frappe.ui.make_app_page({ parent: wrapper, title: __("Smart Power Database"), single_column: true });
 	wrapper.sp_library = new SPLibrary(page);
 };
 
