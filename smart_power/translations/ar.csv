@@ -4897,3 +4897,10 @@ Folders Found ({0}),فولدرات ({0})
 Files Found ({0}),ملفات ({0})
 Folders in It,الفولدرات اللي جواه
 Nothing found for «{0}».,مفيش فولدر ولا ملف فيه «{0}».
+Registered On,تاريخ التسجيل
+Delete,حذف
+"Send it to WhatsApp, Drive or any app, without opening it",ابعته على الواتساب أو الدرايف أو أي برنامج من غير ما تفتحه
+"This browser cannot send files: it was downloaded, send it from the device.",المتصفح ده مابيبعتش ملفات: الملف اتنزّل، ابعته من الجهاز.
+"The file is ready: press Send again.",الملف جاهز: دوس «إرسال» تاني.
+Delete «{0}»? The version before it, if there is one, becomes the latest again.,تمسح «{0}»؟ النسخة اللي قبله، لو فيه، هترجع هي الأحدث.
+Deleted: {0},اتمسح: {0}

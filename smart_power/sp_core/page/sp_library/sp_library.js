@@ -3,7 +3,8 @@
 // one picked on the side, as the folder's folders; in the middle, the folders inside the section picked,
 // then its files and those of the sections inside it, each group under its folder's path, the latest
 // version of each. A search finds folders and files apart, each with the path it is in. Upload files,
-// write a note, add a version, open the older ones. Who sees and uploads what is on the server
+// write a note, add a version, open the older ones; send a file to any app without opening it, and a
+// manager deletes one (15-12-2026). Who sees and uploads what is on the server
 // (smart_power.sp_core.library).
 const SP_LIB_API = "smart_power.sp_core.library";
 
@@ -240,7 +241,7 @@ class SPLibrary {
 		const $table = $(`<table class="table table-bordered table-hover">
 			<thead><tr>
 				<th>${__("Title")}</th><th>${__("Kind")}</th><th>${__("Brand")}</th><th>${__("Model or Series")}</th>
-				<th>${__("Date of the File")}</th><th>${__("Version")}</th><th></th>
+				<th>${__("Date of the File")}</th><th>${__("Registered On")}</th><th>${__("Version")}</th><th></th>
 			</tr></thead><tbody></tbody></table>`).appendTo(this.$files);
 		const $body = $table.find("tbody");
 		// grouped by their folder, in the tree's order, the folder's path over each group
@@ -250,7 +251,7 @@ class SPLibrary {
 		rows.forEach((row) => {
 			if (row.section !== group) {
 				group = row.section;
-				$(`<tr class="sp-lib-group"><td colspan="7">📁 ${this.path_html(row.section) || esc(row.section_name)}</td></tr>`)
+				$(`<tr class="sp-lib-group"><td colspan="8">📁 ${this.path_html(row.section) || esc(row.section_name)}</td></tr>`)
 					.css("cursor", "pointer")
 					.on("click", () => this.open(row.section))
 					.appendTo($body);
@@ -271,12 +272,22 @@ class SPLibrary {
 			if (row.notes) $(`<div class="sp-lib-where">${esc(row.notes)}</div>`).appendTo($title);
 			$tr.append(`<td>${esc(__(row.kind))}</td><td>${esc(row.brand || "")}</td><td><bdi>${esc(row.model || "")}</bdi></td>`);
 			$tr.append(`<td><bdi>${row.doc_date ? frappe.datetime.str_to_user(row.doc_date) : ""}</bdi></td>`);
+			// the day it was put on the system, the date and not how long ago
+			$tr.append(`<td><bdi>${row.creation ? frappe.datetime.str_to_user(row.creation) : ""}</bdi></td>`);
 			const $version = $(`<td></td>`).appendTo($tr);
 			$(`<button class="btn btn-xs btn-default"></button>`)
 				.text(row.versions > 1 ? __("Version {0} of {1}", [row.version, row.versions]) : __("Version {0}", [row.version]))
 				.on("click", () => this.show_versions(row))
 				.appendTo($version);
 			const $actions = $(`<td class="text-nowrap"></td>`).appendTo($tr);
+			if (row.file) {
+				$(`<button class="btn btn-xs btn-default mr-1"></button>`)
+					.text(`📤 ${__("Send")}`)
+					.attr("title", __("Send it to WhatsApp, Drive or any app, without opening it"))
+					.one("mouseenter touchstart", () => this.prepare(row))
+					.on("click", (e) => this.send(row, $(e.currentTarget)))
+					.appendTo($actions);
+			}
 			const can_upload = (this.by_name[row.section] || {}).can_upload;
 			if (can_upload && row.file) {
 				$(`<button class="btn btn-xs btn-default mr-1"></button>`)
@@ -288,6 +299,76 @@ class SPLibrary {
 				.attr("href", `/desk/sp-library-file/${encodeURIComponent(row.name)}`)
 				.text(__("Details"))
 				.appendTo($actions);
+			if (this.data.is_manager) {
+				$(`<button class="btn btn-xs btn-danger ml-1"></button>`)
+					.text(__("Delete"))
+					.on("click", () => this.remove(row))
+					.appendTo($actions);
+			}
+		});
+	}
+
+	// to WhatsApp, Drive, mail or any app of the device, through its share sheet, the file not opened.
+	// The file is fetched when the pointer comes over the button, so it is ready by the press; if it
+	// took too long for the browser to share it, a second press sends it. A browser that cannot share
+	// files, or refuses a file that was ready, downloads it instead.
+	prepare(row) {
+		if (!this.ready || this.ready.name !== row.name) {
+			const ext = (row.file.match(/\.[^./?]+$/) || [""])[0];
+			const ready = { name: row.name, done: false };
+			ready.file = fetch(row.file)
+				.then((r) => r.blob())
+				.then((blob) => {
+					ready.done = true;
+					return new File([blob], `${row.title}${ext}`, { type: blob.type });
+				});
+			ready.file.catch(() => {
+				this.ready = null;
+			});
+			this.ready = ready;
+		}
+		return this.ready.file;
+	}
+
+	async send(row, $button) {
+		const was_ready = !!(this.ready && this.ready.name === row.name && this.ready.done);
+		$button.prop("disabled", true);
+		let file;
+		try {
+			file = await this.prepare(row);
+		} finally {
+			$button.prop("disabled", false);
+		}
+		const data = { files: [file], title: row.title };
+		if (!(navigator.canShare && navigator.canShare(data))) {
+			this.download(file);
+			return;
+		}
+		try {
+			await navigator.share(data);
+		} catch (e) {
+			if (e.name !== "NotAllowedError") return; // closed without sending
+			if (was_ready) this.download(file);
+			else frappe.show_alert({ message: __("The file is ready: press Send again."), indicator: "blue" });
+		}
+	}
+
+	download(file) {
+		const link = document.createElement("a");
+		link.href = URL.createObjectURL(file);
+		link.download = file.name;
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(link.href));
+		const message = __("This browser cannot send files: it was downloaded, send it from the device.");
+		frappe.show_alert({ message, indicator: "orange" });
+	}
+
+	// the version shown goes; the one before it, if there is one, is the latest again
+	remove(row) {
+		frappe.confirm(__("Delete «{0}»? The version before it, if there is one, becomes the latest again.", [frappe.utils.escape_html(row.title)]), async () => {
+			await frappe.call({ method: "frappe.client.delete", args: { doctype: "SP Library File", name: row.name } });
+			frappe.show_alert({ message: __("Deleted: {0}", [row.title]), indicator: "green" });
+			this.load_tree();
 		});
 	}
 
