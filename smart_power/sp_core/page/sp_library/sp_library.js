@@ -3,9 +3,9 @@
 // one picked on the side, as the folder's folders; in the middle, the folders inside the section picked,
 // then its files and those of the sections inside it, each group under its folder's path, the latest
 // version of each. A search finds folders and files apart, each with the path it is in. Upload files,
-// write a note, add a version, open the older ones; send a file to any app without opening it, and a
-// manager deletes one, and imports a whole folder of the device (15-12-2026). Who sees and uploads what is on the server
-// (smart_power.sp_core.library).
+// write a note, add a version, open the older ones; send a file to any app without opening it; the
+// database manager deletes one and imports a whole folder of the device (15-12-2026). Who sees and
+// uploads what is on the server (smart_power.sp_core.library).
 const SP_LIB_API = "smart_power.sp_core.library";
 // what a file is, read from the name of a folder it is in on the device (the company's folder names,
 // not words shown on the page); under the catalogues, the folder below the category is the brand:
