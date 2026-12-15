@@ -4902,7 +4902,7 @@ Delete,حذف
 "Send it to WhatsApp, Drive or any app, without opening it",ابعته على الواتساب أو الدرايف أو أي برنامج من غير ما تفتحه
 "This browser cannot send files: it was downloaded, send it from the device.",المتصفح ده مابيبعتش ملفات: الملف اتنزّل، ابعته من الجهاز.
 "The file is ready: press Send again.",الملف جاهز: دوس «إرسال» تاني.
-Delete «{0}»? The version before it, if there is one, becomes the latest again.,تمسح «{0}»؟ النسخة اللي قبله، لو فيه، هترجع هي الأحدث.
+"Delete «{0}»? The version before it, if there is one, becomes the latest again.",تمسح «{0}»؟ النسخة اللي قبله، لو فيه، هترجع هي الأحدث.
 Deleted: {0},اتمسح: {0}
 "Already there: {0}. Could not upload: {1}.",موجود قبل كده: {0}. مااترفعش: {1}.
 Could not upload ({0}),مااترفعش ({0})
