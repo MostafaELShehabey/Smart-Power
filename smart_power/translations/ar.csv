@@ -4891,3 +4891,9 @@ You cannot write in any section.,مش مسموح لك تكتب في أي قسم.
 Catalogue,كتالوج
 Datasheet,داتاشيت
 Open the File,افتح الملف
+"Search a folder or a file: its name, brand, model or notes",ابحث عن فولدر أو ملف: بالاسم أو الماركة أو الموديل أو الملاحظات
+{0} files in it,فيه {0} ملف
+Folders Found ({0}),فولدرات ({0})
+Files Found ({0}),ملفات ({0})
+Folders in It,الفولدرات اللي جواه
+Nothing found for «{0}».,مفيش فولدر ولا ملف فيه «{0}».
