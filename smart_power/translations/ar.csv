@@ -4904,3 +4904,15 @@ Delete,حذف
 "The file is ready: press Send again.",الملف جاهز: دوس «إرسال» تاني.
 Delete «{0}»? The version before it, if there is one, becomes the latest again.,تمسح «{0}»؟ النسخة اللي قبله، لو فيه، هترجع هي الأحدث.
 Deleted: {0},اتمسح: {0}
+"Already there: {0}. Could not upload: {1}.",موجود قبل كده: {0}. مااترفعش: {1}.
+Could not upload ({0}),مااترفعش ({0})
+Import Done,الاستيراد خلص
+Import Stopped,الاستيراد اتوقف
+Import a Folder from the Device,استيراد فولدر من الجهاز
+Importing the Folder,بيستورد الفولدر
+Left out of the database ({0}),متشالة من قاعدة البيانات ({0})
+No section of the database is the folder «{0}».,مفيش قسم في قاعدة البيانات للفولدر «{0}».
+Stop,وقّف
+Too large for the server ({0}),أكبر من المسموح على السيرفر ({0})
+Where Does «{0}» Go?,الفولدر «{0}» يتحط فين؟
+{0} of {1} files uploaded,اترفع {0} من {1} ملف

@@ -317,7 +317,8 @@ def _row(r, section_names: dict, versions: dict) -> dict:
 @frappe.whitelist()
 def tree() -> dict:
 	"""The sections the user sees, in their order, each with its number of files and whether the
-	user may upload to it."""
+	user may upload to it, and the folder names left out of the database, which an import
+	passes over."""
 	all_sections = sections()
 	user_rights = rights(all_sections=all_sections)
 	seen = [name for name, (reads, _up) in user_rights.items() if reads]
@@ -337,7 +338,8 @@ def tree() -> dict:
 		for name, s in all_sections.items()
 		if user_rights[name][0]
 	]
-	return {"sections": rows, "is_manager": is_manager(), "kinds": list(KINDS)}
+	left_out = frappe.get_file_json(frappe.get_app_path("smart_power", *SEED)).get("left_out", [])
+	return {"sections": rows, "is_manager": is_manager(), "kinds": list(KINDS), "left_out": left_out}
 
 
 @frappe.whitelist()

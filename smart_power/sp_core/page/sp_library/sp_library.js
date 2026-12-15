@@ -4,9 +4,24 @@
 // then its files and those of the sections inside it, each group under its folder's path, the latest
 // version of each. A search finds folders and files apart, each with the path it is in. Upload files,
 // write a note, add a version, open the older ones; send a file to any app without opening it, and a
-// manager deletes one (15-12-2026). Who sees and uploads what is on the server
+// manager deletes one, and imports a whole folder of the device (15-12-2026). Who sees and uploads what is on the server
 // (smart_power.sp_core.library).
 const SP_LIB_API = "smart_power.sp_core.library";
+// what a file is, read from the name of a folder it is in on the device (the company's folder names,
+// not words shown on the page); under the catalogues, the folder below the category is the brand:
+// solar/كتالوجات/BATTERIES/DYNESS
+const SP_LIB_CATALOGUES = "كتالوجات";
+const SP_LIB_FOLDER_KINDS = {
+	[SP_LIB_CATALOGUES]: "Catalogue",
+	SETTING: "Settings File",
+	"شهادات ضمان": "Certificate",
+	"شهادات اختبار": "Certificate",
+	"لستة أسعار": "Supplier Price List",
+	"لستة اسعار": "Supplier Price List",
+	نماذج: "Template",
+};
+const SP_LIB_UPLOADS_AT_ONCE = 3; // sp-allow-number: files a folder import sends at the same time
+const SP_LIB_SKIPPED = /^(desktop\.ini|thumbs\.db)$|^~\$/i; // the system's own files, never uploaded
 
 frappe.pages["sp-library"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({ parent: wrapper, title: __("Smart Power Database"), single_column: true });
@@ -73,8 +88,10 @@ class SPLibrary {
 		this.data = message;
 		this.by_name = {};
 		this.children = {};
+		this.by_folder = {}; // each section by its folder on the device
 		message.sections.forEach((s) => {
 			this.by_name[s.name] = s;
+			if (s.local_folder) this.by_folder[s.local_folder] = s;
 			(this.children[s.parent_section || ""] = this.children[s.parent_section || ""] || []).push(s);
 		});
 		this.order = {}; // each section's place in the tree, so files are grouped in the tree's order
@@ -94,6 +111,7 @@ class SPLibrary {
 		if (message.is_manager && !this.managed) {
 			this.managed = true;
 			this.page.add_inner_button(__("Manage Sections"), () => frappe.set_route("List", "SP Library Section"));
+			this.page.add_inner_button(__("Import a Folder from the Device"), () => this.import_folder());
 		}
 		this.draw_nav();
 		this.draw_tree();
@@ -372,15 +390,41 @@ class SPLibrary {
 		});
 	}
 
-	// the details of the files to upload, then the files: each its own record, titled by its name
+	// what a file put in this folder of the device is: its kind, from the folders it is in, and under
+	// the catalogues its brand, the section of the folder below the category (or that folder's name)
+	guess(folder) {
+		const parts = (folder || "").split("/");
+		const kind = Object.keys(SP_LIB_FOLDER_KINDS).find((f) => parts.includes(f));
+		const at = parts.indexOf(SP_LIB_CATALOGUES);
+		const brand_at = at + 1 + 1; // the category, then the brand
+		let brand = "";
+		if (at >= 0 && parts.length > brand_at) {
+			const brand_folder = parts.slice(0, brand_at + 1).join("/");
+			brand = (this.by_folder[brand_folder] || {}).section_name || parts[brand_at];
+		}
+		return { kind: kind ? SP_LIB_FOLDER_KINDS[kind] : "File", brand };
+	}
+
+	// the section's folder on the device, or the one of the section it is in
+	folder_of(name) {
+		for (let s = this.by_name[name]; s; s = this.by_name[s.parent_section]) if (s.local_folder) return s.local_folder;
+		return "";
+	}
+
+	// the details of the files to upload, then the files: each its own record, titled by its name.
+	// The kind and the brand are filled from the folder (a catalogue of Dyness in its folder).
 	upload() {
 		const section = this.by_name[this.section];
 		if (!section || !section.can_upload) return;
+		// a section made by hand has no folder: it is taken as a folder of that name in its parent's
+		const folder =
+			section.local_folder || [this.folder_of(section.parent_section), section.section_name].filter(Boolean).join("/");
+		const guess = this.guess(folder);
 		const dialog = new frappe.ui.Dialog({
 			title: __("Upload to {0}", [section.section_name]),
 			fields: [
-				{ fieldname: "kind", label: __("Kind"), fieldtype: "Select", options: this.kind_options(), default: "File" },
-				{ fieldname: "brand", label: __("Brand"), fieldtype: "Data" },
+				{ fieldname: "kind", label: __("Kind"), fieldtype: "Select", options: this.kind_options(), default: guess.kind },
+				{ fieldname: "brand", label: __("Brand"), fieldtype: "Data", default: guess.brand },
 				{ fieldname: "model", label: __("Model or Series"), fieldtype: "Data" },
 				{ fieldname: "doc_date", label: __("Date of the File"), fieldtype: "Date" },
 				{ fieldname: "notes", label: __("What Is in It or What Changed"), fieldtype: "Small Text" },
@@ -403,6 +447,176 @@ class SPLibrary {
 			},
 		});
 		dialog.show();
+	}
+
+	// --- a folder of the device, imported whole --------------------------------------------------
+	// Each file goes to the section of its folder (a folder with no section yet gets one, in the
+	// section of the folder it is in), dated the day it was saved on the device, its kind and brand
+	// read from its folders. A file already there (the same name in the section, or the same content),
+	// too large for the server, or in a folder left out of the database is passed over and said at
+	// the end. It can be run again: what is already there is passed over.
+	import_folder() {
+		const $input = $('<input type="file" webkitdirectory multiple style="display: none">').appendTo(document.body);
+		$input.on("change", () => {
+			const files = Array.from($input[0].files);
+			$input.remove();
+			if (files.length) this.place_folder(files);
+		});
+		$input[0].click();
+	}
+
+	// which section the folder picked is: the one with that folder; the company's whole data folder,
+	// whose folders are the main sections; or, two of that name (the catalogues of the solar and of
+	// the power), the one the user picks
+	place_folder(files) {
+		const root = files[0].webkitRelativePath.split("/")[0];
+		const folders = Object.keys(this.by_folder);
+		const anchors = folders.filter((f) => f === root || f.endsWith(`/${root}`));
+		if (anchors.length === 1) return this.import_files(files, anchors[0]);
+		if (!anchors.length) {
+			const tops = new Set(folders.map((f) => f.split("/")[0]));
+			if (files.some((f) => tops.has(f.webkitRelativePath.split("/")[1]))) return this.import_files(files, "");
+			frappe.msgprint(__("No section of the database is the folder «{0}».", [root]));
+			return;
+		}
+		const options = anchors.map((f) => ({ value: f, label: this.path(this.by_folder[f].name).join(" › ") }));
+		const dialog = new frappe.ui.Dialog({
+			title: __("Where Does «{0}» Go?", [root]),
+			fields: [{ fieldname: "folder", label: __("Section"), fieldtype: "Select", options, reqd: 1 }],
+			primary_action_label: __("Import"),
+			primary_action: ({ folder }) => {
+				dialog.hide();
+				this.import_files(files, folder);
+			},
+		});
+		dialog.show();
+	}
+
+	async import_files(files, base) {
+		const left_out = new Set(this.data.left_out || []);
+		const max = frappe.boot.max_file_size;
+		const report = { done: 0, there: 0, large: [], left: [], failed: [] };
+		const jobs = [];
+		files.forEach((file) => {
+			const parts = file.webkitRelativePath.split("/");
+			const name = parts.pop();
+			if (SP_LIB_SKIPPED.test(name)) return;
+			if (left_out.has(name) || parts.some((p) => left_out.has(p))) report.left.push(file.webkitRelativePath);
+			else if (max && file.size > max) report.large.push(file.webkitRelativePath);
+			else jobs.push({ file, name, folder: [base, ...parts.slice(1)].filter(Boolean).join("/") });
+		});
+		const there = new Set((await this.post("files", {})).map((r) => `${r.section}/${r.title}`));
+		const making = {};
+		const section_of = (folder) => {
+			if (this.by_folder[folder]) return Promise.resolve(this.by_folder[folder].name);
+			if (!making[folder]) {
+				const parts = folder.split("/");
+				const name = parts.pop();
+				making[folder] = parts.length
+					? section_of(parts.join("/")).then((parent) =>
+							frappe.db
+								.insert({ doctype: "SP Library Section", section_name: name, parent_section: parent, local_folder: folder })
+								.then((doc) => doc.name)
+					  )
+					: Promise.reject(new Error(__("No section of the database is the folder «{0}».", [name])));
+			}
+			return making[folder];
+		};
+		let stopped = false;
+		const dialog = new frappe.ui.Dialog({
+			title: __("Importing the Folder"),
+			fields: [{ fieldname: "state", fieldtype: "HTML" }],
+			primary_action_label: __("Stop"),
+			primary_action: () => {
+				stopped = true;
+			},
+		});
+		const show = (current) => {
+			const done = __("{0} of {1} files uploaded", [report.done, jobs.length]);
+			const passed = __("Already there: {0}. Could not upload: {1}.", [report.there, report.failed.length]);
+			const now = current ? `<p class="text-muted"><bdi>${frappe.utils.escape_html(current)}</bdi></p>` : "";
+			dialog.fields_dict.state.$wrapper.html(`<p><b>${done}</b></p><p>${passed}</p>${now}`);
+		};
+		dialog.onhide = () => {
+			stopped = true;
+		};
+		dialog.show();
+		show();
+		const one = async ({ file, name, folder }) => {
+			const section = await section_of(folder);
+			const title = name.replace(/\.[^.]+$/, "").trim();
+			if (there.has(`${section}/${title}`)) {
+				report.there++;
+				return;
+			}
+			const form = new FormData();
+			form.append("file", file, name);
+			form.append("is_private", 1);
+			const sent = await fetch("/api/method/upload_file", {
+				method: "POST",
+				headers: { "X-Frappe-CSRF-Token": frappe.csrf_token, Accept: "application/json" },
+				body: form,
+			});
+			if (!sent.ok) throw new Error(sent.statusText);
+			const { file_url } = (await sent.json()).message;
+			const guess = this.guess(folder);
+			const doc_date = frappe.datetime.obj_to_str(new Date(file.lastModified));
+			await this.post("add", { section, file_urls: JSON.stringify([file_url]), ...guess, doc_date });
+			there.add(`${section}/${title}`);
+			report.done++;
+		};
+		let next = 0;
+		const worker = async () => {
+			while (!stopped && next < jobs.length) {
+				const job = jobs[next++];
+				show(job.file.webkitRelativePath);
+				try {
+					await one(job);
+				} catch (e) {
+					// the same content already in the section is refused by the server: it is there
+					if (/already|موجود/i.test(String(e.message))) report.there++;
+					else report.failed.push(`${job.file.webkitRelativePath}: ${e.message}`);
+				}
+				show();
+			}
+		};
+		await Promise.all(Array.from({ length: SP_LIB_UPLOADS_AT_ONCE }, worker));
+		dialog.hide();
+		this.import_report(report, jobs.length, stopped);
+		this.load_tree();
+	}
+
+	import_report(report, total, stopped) {
+		const esc = frappe.utils.escape_html;
+		const list = (title, rows) =>
+			rows.length ? `<p><b>${title}</b></p><ul>${rows.map((r) => `<li><bdi>${esc(r)}</bdi></li>`).join("")}</ul>` : "";
+		frappe.msgprint({
+			title: stopped ? __("Import Stopped") : __("Import Done"),
+			indicator: report.failed.length ? "orange" : "green",
+			message:
+				`<p>${__("{0} of {1} files uploaded", [report.done, total])}</p>` +
+				`<p>${__("Already there: {0}. Could not upload: {1}.", [report.there, report.failed.length])}</p>` +
+				list(__("Too large for the server ({0})", [report.large.length]), report.large) +
+				list(__("Left out of the database ({0})", [report.left.length]), report.left) +
+				list(__("Could not upload ({0})", [report.failed.length]), report.failed),
+		});
+	}
+
+	// a call to the server whose refusal is given back, not shown: an import goes on past it
+	async post(method, args) {
+		const body = new URLSearchParams();
+		Object.entries(args).forEach(([k, v]) => body.append(k, v == null ? "" : v));
+		const res = await fetch(`/api/method/${SP_LIB_API}.${method}`, {
+			method: "POST",
+			headers: { "X-Frappe-CSRF-Token": frappe.csrf_token, Accept: "application/json" },
+			body,
+		});
+		const data = await res.json();
+		if (!res.ok) {
+			const messages = JSON.parse(data._server_messages || "[]").map((m) => JSON.parse(m).message);
+			throw new Error(messages.join(" ") || data.exception || res.statusText);
+		}
+		return data.message;
 	}
 
 	new_version(row) {
