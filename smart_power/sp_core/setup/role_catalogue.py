@@ -1,5 +1,5 @@
-"""The role catalogue from the Miro board (36 keys, as of 8-11-2026, plus followup_all from SP-35)
-and the person-type profiles.
+"""The role catalogue from the Miro board (36 keys, as of 8-11-2026, plus followup_all from SP-35
+and database_manager, 15-12-2026) and the person-type profiles.
 
 Roles are small and do one job each; a person holds several and the admin moves them (decision 24).
 Each SP role sits on top of the ERPNext roles that give it the standard permissions it needs.
@@ -96,6 +96,9 @@ ROLES: tuple[RoleDef, ...] = (
 	RoleDef("driver", "سواق العربية", desk_access=False),
 	# Money held
 	RoleDef("custody_holder", "صاحب عهدة"),
+	# The company's database: uploads, imports a folder of the device, deletes a file (Eng. Mohamed,
+	# 15-12-2026: he and Eng. Amira for now; others get a section's Can Upload)
+	RoleDef("database_manager", "مدير قاعدة البيانات"),
 )
 
 BY_KEY: dict[str, RoleDef] = {r.key: r for r in ROLES}

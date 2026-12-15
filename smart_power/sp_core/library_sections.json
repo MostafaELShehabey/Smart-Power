@@ -97,7 +97,7 @@
      "roles": [
       [
        "SP System Designer",
-       1
+       0
       ]
      ]
     },
@@ -205,11 +205,11 @@
      "roles": [
       [
        "SP Commissioning Programmer",
-       1
+       0
       ],
       [
        "SP Installation Manager",
-       1
+       0
       ]
      ]
     },
@@ -258,11 +258,11 @@
      "roles": [
       [
        "SP Accountant",
-       1
+       0
       ],
       [
        "SP Contract Manager",
-       1
+       0
       ]
      ]
     },
@@ -348,7 +348,7 @@
      "roles": [
       [
        "SP System Designer",
-       1
+       0
       ]
      ]
     },
@@ -715,7 +715,7 @@
    "roles": [
     [
      "SP Accountant",
-     1
+     0
     ]
    ]
   },
@@ -726,11 +726,11 @@
    "roles": [
     [
      "SP Accountant",
-     1
+     0
     ],
     [
      "SP Supplier Accounts",
-     1
+     0
     ]
    ]
   }

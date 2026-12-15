@@ -5,7 +5,9 @@
 - Who sees a section: whoever sees the section it is in (every user, for a main section), unless it
   is closed ("Only the Roles Below See It"): then only its roles, where its parent is seen too.
   Who uploads: the roles on it, or on a section it is in, with Can Upload.
-- The managers (MANAGERS) see every section and upload to every one.
+- The managers (MANAGERS: the admin and the database manager, Eng. Mohamed and Eng. Amira for now)
+  see every section, upload to every one, import a folder of the device and delete a file. Anyone
+  else uploads only where a section gives their role Can Upload.
 - A file of the same title in the same section is that file's next version: the newest is the
   latest, the older stay and can still be opened. Deleting the latest makes the one before it the
   latest again.
@@ -24,7 +26,7 @@ from frappe.utils import cint, cstr, getdate, strip_html
 SECTION = "SP Library Section"
 SECTION_ROLE = "SP Library Section Role"
 FILE = "SP Library File"
-MANAGERS = ("SP Admin", "System Manager", "SP Catalog Manager")
+MANAGERS = ("SP Admin", "System Manager", "SP Database Manager")
 NOTE = "Note"
 FRAPPE_NAME_SUFFIX = 6  # sp-allow-number: Frappe ends a taken file name with content_hash[-6:]
 KINDS = (
