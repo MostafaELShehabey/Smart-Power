@@ -128,6 +128,25 @@ class TestLibrary(IntegrationTestCase):
 		section.parent_section = self.panels
 		self.assertRaises(frappe.ValidationError, section.save)
 
+	def test_only_the_database_manager_uploads_where_no_role_is_given(self):
+		"""Eng. Mohamed, 15-12-2026: he and Eng. Amira upload; the catalogue role no longer does."""
+		keeper = make_user("sp.lib.keeper@example.com", ("database_manager",))
+		catalog = make_user("sp.lib.catalog@example.com", ("catalog_manager",))
+		self.assertTrue(lib.is_manager(keeper))
+		self.assertFalse(lib.is_manager(catalog))
+		self.assertTrue(lib.can_upload(self.accounts, keeper))
+		self.assertFalse(lib.can_upload(self.panels, catalog))
+		seed = frappe.get_file_json(frappe.get_app_path("smart_power", *lib.SEED))
+		given = []
+
+		def walk(nodes):
+			for node in nodes:
+				given.extend(role for role, up in node.get("roles", []) if up)
+				walk(node.get("children", []))
+
+		walk(seed["sections"])
+		self.assertEqual(given, [])
+
 	def test_the_seed_leaves_the_private_folders_out(self):
 		seed = frappe.get_file_json(frappe.get_app_path("smart_power", *lib.SEED))
 		folders = []

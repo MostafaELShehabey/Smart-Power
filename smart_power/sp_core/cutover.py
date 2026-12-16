@@ -92,6 +92,7 @@ MAIN_ACTIONS = {
 	"SP System Designer": ("Quotation", "read"),
 	"SP Quote Creator": ("Quotation", "create"),
 	"SP Catalog Manager": ("Item", "create"),
+	"SP Database Manager": ("SP Library File", "create"),
 	"SP Pricing Manager": ("Item Price", "write"),
 	"SP Contract Manager": ("Sales Order", "create"),
 	"SP Project Manager": ("SP Station", "write"),
