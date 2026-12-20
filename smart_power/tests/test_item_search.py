@@ -71,4 +71,5 @@ class TestItemSearch(IntegrationTestCase):
 
 	def test_arabic_name_is_a_search_field(self):
 		self.assertIn("sp_name_ar", frappe.get_meta("Item").get_search_fields())
-		self.assertIn("/assets/smart_power/js/item_search.js", frappe.get_hooks("app_include_js"))
+		scripts = [path.split("?")[0] for path in frappe.get_hooks("app_include_js")]
+		self.assertIn("/assets/smart_power/js/item_search.js", scripts)

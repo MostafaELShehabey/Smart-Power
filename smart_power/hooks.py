@@ -1,3 +1,4 @@
+from smart_power.assets import fresh as _fresh
 from smart_power.constants import DEV_NAME_PREFIX, MODULE_OWNED_DOCTYPES, PREFIX_OWNED_DOCTYPES, SP_MODULES
 from smart_power.sp_core.setup.role_catalogue import LIGHT_ENTRY_ROLES
 
@@ -37,33 +38,34 @@ boot_session = [
 required_apps = ["frappe", "erpnext"]
 
 # Desk shell (SP-22): theme and font. Business logic never lives in client scripts.
-app_include_css = ["/assets/smart_power/css/sp_theme.css"]
-web_include_css = ["/assets/smart_power/css/sp_theme.css"]
+# Each address ends with a stamp of its file (smart_power.assets): a changed file is loaded again.
+app_include_css = [_fresh("/assets/smart_power/css/sp_theme.css")]
+web_include_css = [_fresh("/assets/smart_power/css/sp_theme.css")]
 # The login page's Forgot password: email or mobile, a request to the admin (SP-36)
-web_include_js = ["/assets/smart_power/js/sp_login.js"]
+web_include_js = [_fresh("/assets/smart_power/js/sp_login.js")]
 # Display formats only (12-hour clock with ص/م); stored values are unchanged.
 app_include_js = [
-	"/assets/smart_power/js/sp_locale.js",
+	_fresh("/assets/smart_power/js/sp_locale.js"),
 	# Item search by words in any order (SP-29)
-	"/assets/smart_power/js/item_search.js",
+	_fresh("/assets/smart_power/js/item_search.js"),
 	# Supplier and customer search in one spelling on purchase and sales forms (BUG-45)
-	"/assets/smart_power/js/party_search.js",
+	_fresh("/assets/smart_power/js/party_search.js"),
 	# F4 Give a discount, on the case and quote forms (SP-68)
-	"/assets/smart_power/js/sp_discount.js",
+	_fresh("/assets/smart_power/js/sp_discount.js"),
 	# A2 Record a customer payment, on the station and the case (SP-114)
-	"/assets/smart_power/js/sp_payment.js",
+	_fresh("/assets/smart_power/js/sp_payment.js"),
 	# A4 Transfer / deposit, from the Treasury and the holder's profile (SP-117)
-	"/assets/smart_power/js/sp_transfer.js",
+	_fresh("/assets/smart_power/js/sp_transfer.js"),
 	# App shell: "+ New" and My Tasks in the dock (SP-37)
-	"/assets/smart_power/js/sp_shell.js",
+	_fresh("/assets/smart_power/js/sp_shell.js"),
 	# Shared form components: edit with reason, rule banner, confirm, pickers, grid (SP-44)
-	"/assets/smart_power/js/sp_ui.js",
+	_fresh("/assets/smart_power/js/sp_ui.js"),
 	# List and record patterns: saved-view tabs, totals, status bar, owner chips (SP-45)
-	"/assets/smart_power/js/sp_list.js",
-	"/assets/smart_power/js/sp_form.js",
-	"/assets/smart_power/js/sp_sales.js",
+	_fresh("/assets/smart_power/js/sp_list.js"),
+	_fresh("/assets/smart_power/js/sp_form.js"),
+	_fresh("/assets/smart_power/js/sp_sales.js"),
 	# Site photos tagged usable for marketing, on the site log and the station (SP-96, SP-53)
-	"/assets/smart_power/js/sp_site.js",
+	_fresh("/assets/smart_power/js/sp_site.js"),
 ]
 
 # The same display formats for print formats and PDFs (SP-22, used by SP-23).
