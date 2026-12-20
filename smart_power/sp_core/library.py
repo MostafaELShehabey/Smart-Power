@@ -502,3 +502,52 @@ def seed_sections() -> int:
 
 	make(seed["sections"], None)
 	return made
+
+
+def arrange_sections(dropped: tuple = ()) -> list[str]:
+	"""The sections as library_sections.json has them now, on a site that has them already (the main
+	sections, Eng. Mohamed, 20-12-2026): each kept by its folder on the device, so its files stay with it,
+	named, moved and ordered again; the new ones made. The dropped folders are deleted when empty; those
+	holding files or folders stay where they are. Returns those kept."""
+	seed = frappe.get_file_json(frappe.get_app_path("smart_power", *SEED))
+	by_folder = {
+		r.local_folder: r.name
+		for r in frappe.get_all(SECTION, fields=["name", "local_folder"])
+		if r.local_folder
+	}
+
+	def place(nodes: list, parent: str | None) -> None:
+		for order, node in enumerate(nodes, 1):
+			values = {"section_name": node["name"], "parent_section": parent, "sort_order": order}
+			roles = [{"role": role, "can_upload": up} for role, up in node.get("roles", [])]
+			name = by_folder.get(node.get("folder"))
+			if name:
+				doc = frappe.get_doc(SECTION, name)
+				doc.update(values)
+				if cint(node.get("restricted")) and not doc.restricted:
+					doc.restricted = 1
+					doc.set("roles", roles)
+				doc.save(ignore_permissions=True)
+			else:
+				doc = frappe.get_doc(
+					{
+						"doctype": SECTION,
+						**values,
+						"local_folder": node.get("folder"),
+						"restricted": cint(node.get("restricted")),
+						"roles": roles,
+					}
+				).insert(ignore_permissions=True)
+			place(node.get("children", []), doc.name)
+
+	place(seed["sections"], None)
+	kept = []
+	for folder in sorted(dropped, key=lambda f: f.count("/"), reverse=True):
+		name = by_folder.get(folder)
+		if not name or not frappe.db.exists(SECTION, name):
+			continue
+		if frappe.db.exists(SECTION, {"parent_section": name}) or frappe.db.exists(FILE, {"section": name}):
+			kept.append(folder)
+			continue
+		frappe.delete_doc(SECTION, name, ignore_permissions=True)
+	return kept
