@@ -50,6 +50,7 @@ class SPLibrary {
 			.sp-lib-crumbs { margin-bottom: 10px; font-weight: bold; }
 			.sp-lib-crumbs a { cursor: pointer; color: #1f4678; }
 			.sp-lib-crumbs a:last-child { color: inherit; cursor: default; }
+			.sp-lib-back { margin-inline-end: 10px; }
 			.sp-lib-files table td, .sp-lib-files table th { vertical-align: middle; }
 			.sp-lib-where { color: var(--text-muted); font-size: 12px; }
 			.sp-lib-heading { font-weight: bold; color: #1f4678; margin: 12px 0 6px; }
@@ -190,6 +191,14 @@ class SPLibrary {
 		this.$crumbs.empty();
 		const names = [];
 		for (let s = this.by_name[this.section]; s; s = this.by_name[s.parent_section]) names.unshift(s.name);
+		// back one folder: from الكتالوجات to الطاقة الشمسية, not to the start (Eng. Mohamed, 20-12-2026)
+		if (names.length) {
+			const up = names.length > 1 ? names[names.length - 1 - 1] : null;
+			$(`<button class="btn btn-default btn-sm sp-lib-back">→ ${__("Back")}</button>`)
+				.attr("title", up ? this.by_name[up].section_name : __("All Sections"))
+				.on("click", () => this.open(up))
+				.appendTo(this.$crumbs);
+		}
 		[null, ...names].forEach((name, i) => {
 			if (i) $('<span class="sp-lib-path-sep">›</span>').appendTo(this.$crumbs);
 			$("<a></a>")
