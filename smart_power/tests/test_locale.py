@@ -73,6 +73,7 @@ class TestLocale(IntegrationTestCase):
 		self.assertIn(
 			"smart_power.sp_core.setup.locale.apply_locale", frappe.get_hooks("setup_wizard_complete")
 		)
-		self.assertIn("/assets/smart_power/js/sp_locale.js", frappe.get_hooks("app_include_js"))
+		scripts = [path.split("?")[0] for path in frappe.get_hooks("app_include_js")]
+		self.assertIn("/assets/smart_power/js/sp_locale.js", scripts)
 		methods = frappe.get_hooks("jinja")["methods"]
 		self.assertIn("smart_power.sp_core.formatting.time_12h", methods)

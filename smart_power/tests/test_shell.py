@@ -146,3 +146,19 @@ class TestNewMenuAndCounts(IntegrationTestCase):
 		self.assertTrue(
 			any(c.args[0] == REALTIME_EVENT and c.kwargs.get("user") == aya for c in push.call_args_list)
 		)
+
+
+class TestFreshAssets(IntegrationTestCase):
+	def test_the_apps_scripts_and_styles_carry_a_stamp_of_their_content(self):
+		"""A deploy changed sp_shell.js and the browsers kept the old one for a year (20-12-2026)."""
+		from smart_power.assets import fresh
+
+		path = "/assets/smart_power/js/sp_shell.js"
+		self.assertRegex(fresh(path), r"^/assets/smart_power/js/sp_shell\.js\?v=[0-9a-f]{8}$")
+		self.assertEqual(fresh(path), fresh(path))  # the same file keeps its address
+		self.assertNotEqual(fresh(path).split("?")[1], fresh("/assets/smart_power/js/sp_ui.js").split("?")[1])
+		missing = "/assets/smart_power/js/not-there.js"
+		self.assertEqual(fresh(missing), missing)
+		for hook in ("app_include_js", "app_include_css", "web_include_js", "web_include_css"):
+			own = [p for p in frappe.get_hooks(hook) if p.startswith("/assets/smart_power/")]
+			self.assertTrue(own and all("?v=" in p for p in own), hook)

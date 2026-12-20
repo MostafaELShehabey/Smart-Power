@@ -278,6 +278,42 @@ class TestPriceBook(IntegrationTestCase):
 			self.assertEqual(book.sheet_prices(tab["name"]), 0)  # an older offer changes nothing
 		self.assertEqual(prices.latest_price(code, COST, supplier=SUPPLIER).rate, 7.6)
 
+	def test_the_unit_in_words_is_printed_before_the_price(self):
+		tab = make_tab("_SP PB print unit").name
+		code = make_item("SP-PB-" + frappe.generate_hash(length=6)).name
+		prices.set_price(code, BTC, 5600)
+		table = make_table(tab, "Fuses")
+		table.append("items", {"item_code": code, "description": "fuse"})
+		table.save()
+		page = printed_text(book.print_tables(tab, BTC, extra=frappe.as_json(["unit"])))
+		unit = frappe._(frappe.db.get_value("Item", code, "stock_uom"))
+		price = frappe.utils.fmt_money(5600, precision=0)
+		self.assertIn(unit, page)
+		# the price is the last column on the left: the unit comes before it (20-12-2026)
+		self.assertLess(page.index(f">{unit}<"), page.index(price))
+
+	def test_a_row_a_column_and_a_table_are_deleted_on_the_list(self):
+		tab = make_tab("_SP PB delete").name
+		first, second = (make_item("SP-PB-" + frappe.generate_hash(length=6)).name for _ in range(2))
+		table = make_table(tab, "Pipes", spec_columns="الضغط | الطول")
+		for code, specs in ((first, "20 بار | 6 م"), (second, "16 بار | 4 م")):
+			table.append("items", {"item_code": code, "specs": specs})
+		table.save()
+		row = next(r["row_name"] for r in book.get_tab(tab)["tables"][0]["rows"] if r["item_code"] == first)
+		frappe.set_user(self.aya)  # the pricing manager edits the tables
+		book.delete_row(row)
+		book.delete_column(table.name, "الضغط")
+		table.reload()
+		self.assertEqual([r.item_code for r in table.items], [second])
+		self.assertEqual((table.spec_columns, table.items[0].specs), ("الطول", "4 م"))
+		self.assertTrue(frappe.db.exists("Item", first))  # the item stays
+		self.assertRaises(frappe.PermissionError, book.delete_table, table.name)  # the admin's
+		frappe.set_user(self.camelia)
+		self.assertRaises(frappe.PermissionError, book.delete_column, table.name, "x")
+		frappe.set_user("Administrator")
+		book.delete_table(table.name)
+		self.assertFalse(frappe.db.exists(book.TABLE, table.name))
+
 	def test_a_note_is_written_on_the_list(self):
 		tab = make_tab("_SP PB notes").name
 		code = make_item("SP-PB-" + frappe.generate_hash(length=6)).name

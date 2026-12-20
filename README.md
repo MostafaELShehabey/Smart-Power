@@ -16,6 +16,18 @@ The design is in the technical implementation plan (Claude doc, 6-11-2026), the 
 3. **Developer and admin own different records** (SP-164). See [docs/fixtures-runbook.md](docs/fixtures-runbook.md).
 4. **Every label has an Arabic translation** in `smart_power/translations/ar.csv`.
 
+### Rules for what the user sees (Eng. Mohamed)
+
+1. **Dates, never ages.** A screen shows the date something was set, never "N days".
+2. **The unit in words.** A unit is shown and printed in Arabic words: «عدد», never «Nos»
+   (`_()`/`__()` of the UOM, with its key in `ar.csv`) (20-12-2026).
+3. **The unit before the price, the price last.** In every list, table and print that has prices,
+   the unit comes before the prices and the prices are the last columns on the left (RTL): the
+   date, supplier and notes come before them; only a row's buttons may follow them (20-12-2026).
+4. **The test site is built as the real one.** Every change is made so the site moves to the
+   server, or keeps going, with no change left to make there: in code, patches and fixtures, and
+   data fixes the way the site's own screens make them (20-12-2026).
+
 ### Layout
 
 | Path | What it holds |
