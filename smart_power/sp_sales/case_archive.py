@@ -288,12 +288,20 @@ def _quotes(case: str) -> list:
 	)
 
 
-def _case_file(case, quotes: list, folder: str) -> str | None:
-	from frappe.utils.pdf import get_pdf
+def _pdf(html: str) -> bytes:
+	"""The page as a PDF, by Chromium as every print of the system: wkhtmltopdf is not installed,
+	and does not join Arabic letters."""
+	from frappe.utils.pdf import get_chrome_pdf
 
+	from smart_power.sp_core.setup.print_setup import PDF_GENERATOR
+
+	return get_chrome_pdf(None, html, {}, None, pdf_generator=PDF_GENERATOR)
+
+
+def _case_file(case, quotes: list, folder: str) -> str | None:
 	stamp = _stamp(frappe.utils.now_datetime())
 	title = "{0} {1} - {2}".format(_("Case File"), _customer(case), case.name)
-	pdf = get_pdf(case_file_html(case, quotes))
+	pdf = _pdf(case_file_html(case, quotes))
 	return _put(folder, f"{title} - {stamp}.pdf", pdf, CASE_FILE_KIND, title, getdate())
 
 

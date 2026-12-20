@@ -20,7 +20,7 @@ load_erpnext_test_data()
 CASE_FILE_PAGE = 144  # points: another size than blank_pdf's page, so the two PDFs differ
 
 
-def stand_in_pdf(html, *args, **kwargs):
+def stand_in_pdf(*args, **kwargs):
 	"""CI has no Chromium, so a blank page stands in for the case file's PDF. A real PDF: Frappe
 	reads every .pdf it saves and refuses one it cannot read. Another one than the sent quote's
 	stand-in: a folder keeps one copy of the same content."""
@@ -43,7 +43,7 @@ class TestCaseArchive(IntegrationTestCase):
 			self.addCleanup(patcher.stop)
 		for patcher in (
 			patch("frappe.get_print", return_value=blank_pdf()),
-			patch("frappe.utils.pdf.get_pdf", side_effect=stand_in_pdf),
+			patch("frappe.utils.pdf.get_chrome_pdf", side_effect=stand_in_pdf),
 		):
 			patcher.start()
 			self.addCleanup(patcher.stop)
@@ -151,6 +151,17 @@ class TestCaseArchive(IntegrationTestCase):
 		self.assertEqual(name, f"الاسم بعد التصحيح - {self.case.name}")
 		self.assertTrue(local.endswith(name))
 		self.assertEqual(case_archive.archive(self.case.name), folder)
+
+	def test_the_case_file_is_printed_by_chromium(self):
+		"""wkhtmltopdf is not installed on the servers: the case file was never written there."""
+		from frappe.utils import pdf
+
+		with patch("frappe.utils.pdf.get_pdf", side_effect=AssertionError("wkhtmltopdf")):
+			folder = case_archive.archive(self.case.name)
+		self.assertEqual(len(self.files(folder, case_archive.CASE_FILE_KIND)), 1)
+		(args, kwargs) = pdf.get_chrome_pdf.call_args
+		self.assertIn(self.case.name, args[1])  # the case file's page
+		self.assertEqual(kwargs["pdf_generator"], "chrome")
 
 	def test_the_case_file_has_every_version_with_its_cost_and_margin(self):
 		html = case_archive.case_file_html(self.case)
