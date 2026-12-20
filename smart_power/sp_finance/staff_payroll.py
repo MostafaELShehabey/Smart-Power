@@ -2,7 +2,8 @@
 winch and Jumbo crew, whose salaries stay in the winch's Crew Salary (SP-181).
 
 One payroll (SP Staff Payroll) a month, a line for each employee: the basic salary (the employee's
-monthly salary when left empty), the incentives, the deductions and the net. Each line is on the
+monthly salary when a new line leaves it empty; a zero that was typed stays zero), the incentives,
+the deductions and the net. Each line is on the
 employee's center: Indirect (the office), Projects, Showroom, Winch or Jumbo, so each center's
 profit carries its people (SP Center PnL).
 
@@ -22,7 +23,8 @@ from smart_power.sp_finance.centers import INDIRECT, JUMBO, PROJECTS, SHOWROOM, 
 from smart_power.sp_finance.posting import post
 from smart_power.sp_finance.queries import picker_accounts
 
-PAYROLL, CREW_SALARY, EMPLOYEE = "SP Staff Payroll", "SP Crew Salary", "Employee"
+PAYROLL, LINE = "SP Staff Payroll", "SP Staff Payroll Line"
+CREW_SALARY, EMPLOYEE = "SP Crew Salary", "Employee"
 EVENT, ACCOUNT = "Staff Salary", "Staff Salaries"
 CENTER_KEYS = {
 	"Indirect": INDIRECT,
@@ -47,8 +49,11 @@ def validate(doc) -> None:
 		if row.employee in seen:
 			frappe.throw(_("{0} is twice on the payroll.").format(row.employee_name or row.employee))
 		seen.add(row.employee)
-		if not flt(row.basic_salary):
-			row.basic_salary = flt(frappe.db.get_value(EMPLOYEE, row.employee, "sp_monthly_salary"))
+		# a new line that names no basic salary takes the employee's; a typed zero (unpaid leave)
+		# and a saved line stay as they are
+		fresh = doc.is_new() or not row.name or not frappe.db.exists(LINE, row.name)
+		if fresh and row.get("basic_salary") is None:
+			row.basic_salary = _monthly_salary(row.employee)
 		row.net_amount = flt(row.basic_salary) + flt(row.incentives) - flt(row.deductions)
 		if flt(row.basic_salary) < 0 or flt(row.incentives) < 0 or flt(row.deductions) < 0:
 			frappe.throw(_("{0}: no amount below zero.").format(row.employee_name or row.employee))
@@ -61,8 +66,19 @@ def validate(doc) -> None:
 	doc.total_incentives = sum(flt(r.incentives) for r in doc.lines)
 	doc.total_deductions = sum(flt(r.deductions) for r in doc.lines)
 	doc.total_net = sum(flt(r.net_amount) for r in doc.lines)
-	if doc.docstatus == 0 and doc.paid_from not in picker_accounts(doc.company):
+	if doc.docstatus == 0 and not _may_pay_from(doc):
 		frappe.throw(_("Paid From: choose an official account, or your own cash or custody."))
+
+
+def _may_pay_from(doc) -> bool:
+	"""An official account, or the cash or custody of the one who records the payroll: another
+	user (the admin correcting a line) saves it with the account its owner chose."""
+	holders = {frappe.session.user, doc.owner or frappe.session.user}
+	return any(doc.paid_from in picker_accounts(doc.company, user) for user in holders)
+
+
+def _monthly_salary(employee: str | None) -> float:
+	return flt(frappe.db.get_value(EMPLOYEE, employee, "sp_monthly_salary")) if employee else 0.0
 
 
 def _paid_once(doc, row) -> None:
@@ -104,6 +120,14 @@ def on_submit(doc) -> None:
 			)
 	finally:
 		frappe.flags.sp_system_posting = False
+
+
+@frappe.whitelist()
+def monthly_salary(employee: str) -> float:
+	"""The employee's monthly salary, for the line he is picked on: the payroll's roles may not
+	read HR's Employee list, so the form does not fetch it."""
+	frappe.has_permission(PAYROLL, "create", throw=True)
+	return _monthly_salary(employee)
 
 
 @frappe.whitelist()

@@ -22,7 +22,8 @@
   "paid_on",
   "payment_file",
   "section_more",
-  "note"
+  "note",
+  "last_reminded_on"
  ],
  "fields": [
   {
@@ -127,11 +128,19 @@
    "fieldname": "note",
    "fieldtype": "Small Text",
    "label": "Note"
+  },
+  {
+   "fieldname": "last_reminded_on",
+   "fieldtype": "Date",
+   "hidden": 1,
+   "label": "Last Reminded On",
+   "no_copy": 1,
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-20 12:00:00.000000",
+ "modified": "2026-12-20 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Finance",
  "name": "SP Tax Filing",

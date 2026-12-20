@@ -12,8 +12,9 @@ from smart_power.sp_finance.accounts import seed_accounts
 from smart_power.sp_finance.centers import SHOWROOM, center, seed_centers
 from smart_power.sp_finance.posting import postings
 from smart_power.sp_stock import warehouses as wh
+from smart_power.tests.test_customer_payment import account
 from smart_power.tests.test_field_entry import balance
-from smart_power.tests.utils import load_erpnext_test_data, set_setting
+from smart_power.tests.utils import load_erpnext_test_data, make_user, set_setting
 
 load_erpnext_test_data()
 
@@ -63,14 +64,14 @@ class TestStaffPayroll(IntegrationTestCase):
 		frappe.db.delete(sp.PAYROLL)
 		frappe.db.delete("SP Staff Payroll Line")
 
-	def payroll(self, lines, submit=True):
+	def payroll(self, lines, submit=True, paid_from=None):
 		doc = frappe.get_doc(
 			{
 				"doctype": sp.PAYROLL,
 				"company": COMPANY,
 				"month": today(),
 				"work_date": today(),
-				"paid_from": self.official,
+				"paid_from": paid_from or self.official,
 				"lines": lines,
 			}
 		).insert()
@@ -108,6 +109,30 @@ class TestStaffPayroll(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			self.payroll([{"employee": self.clerk, "deductions": SALARY + BONUS}], submit=False)
 
+	def test_a_typed_zero_basic_salary_stays_zero(self):
+		doc = self.payroll([{"employee": self.clerk, "basic_salary": 0, "incentives": BONUS}], submit=False)
+		self.assertEqual((doc.lines[0].basic_salary, doc.lines[0].net_amount), (0, BONUS))
+		doc.save()  # a saved line is not filled again
+		self.assertEqual(doc.lines[0].basic_salary, 0)
+		doc.append("lines", {"employee": self.seller})  # a new line left empty takes the salary
+		doc.save()
+		self.assertEqual(doc.lines[1].basic_salary, SALARY)
+		self.assertEqual(sp.monthly_salary(self.clerk), SALARY)
+
+	def test_another_user_saves_a_draft_paid_from_its_owners_custody(self):
+		hr = make_user("sp.payroll.hr@example.com", ("hr_payroll",))
+		custody = account("SP Payroll HR Custody", "Cash", "Custody", hr, account_type="Cash")
+		frappe.set_user(hr)
+		try:
+			doc = self.payroll([{"employee": self.clerk}], submit=False, paid_from=custody)
+		finally:
+			frappe.set_user("Administrator")
+		doc.reload()
+		doc.note = "corrected by the admin"
+		doc.save()  # the account is the owner's, not the admin's
+		with self.assertRaises(frappe.ValidationError):  # the admin's own draft: not his custody
+			self.payroll([{"employee": self.seller}], submit=False, paid_from=custody)
+
 
 class TestTaxFiling(IntegrationTestCase):
 	def filing(self, due, **kw):
@@ -140,3 +165,20 @@ class TestTaxFiling(IntegrationTestCase):
 		self.assertNotIn(later.name, reminded)
 		self.assertNotIn(filed.name, reminded)
 		self.assertEqual(sent.call_count, len(reminded))
+
+	def test_a_missed_day_is_made_up_and_a_late_filing_is_reminded_every_day(self):
+		missed = self.filing(add_days(today(), tf.WEEK - 2))  # the week's day passed without the job
+		late = self.filing(add_days(today(), tf.LATE - 3))
+		with patch("smart_power.notify.send"):
+			self.assertTrue({missed.name, late.name} <= set(tf.remind()))
+			again = tf.remind()  # the same day: nothing twice
+			self.assertFalse({missed.name, late.name} & set(again))
+			frappe.db.set_value(tf.FILING, late.name, "last_reminded_on", add_days(today(), -1))
+			frappe.db.set_value(tf.FILING, missed.name, "last_reminded_on", add_days(today(), -1))
+			tomorrow = tf.remind()
+		self.assertIn(late.name, tomorrow)  # still late: again the next day
+		self.assertNotIn(missed.name, tomorrow)  # reminded for the week; the next is the day before
+		self.assertTrue(tf.owed(tf.DAY, tf.WEEK))
+		self.assertTrue(tf.owed(tf.ON_THE_DAY, tf.DAY))
+		self.assertFalse(tf.owed(tf.DAY, tf.DAY))
+		self.assertTrue(tf.owed(tf.LATE, tf.ON_THE_DAY))
