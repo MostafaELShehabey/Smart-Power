@@ -4932,3 +4932,46 @@ Project {0} has no case.,المشروع {0} مش مربوط بحالة.
 The database has no «عروض الأسعار» section.,قاعدة البيانات مافيهاش قسم «عروض الأسعار».
 Only the roles that see cost open the customer's file.,ملف العميل بيفتحه بس اللي بيشوفوا التكلفة.
 Back,رجوع
+Add the employees of the payroll.,ضيف الموظفين في كشف المرتبات.
+Any day of the month the salaries are for.,أي يوم في الشهر اللي المرتبات بتاعته.
+Basic Salaries,المرتبات الأساسية
+Basic Salary,المرتب الأساسي
+Deductions,الخصومات
+Employee,الموظف
+Employee Name,اسم الموظف
+Employees,الموظفين
+Empty: the employee's monthly salary.,لو فاضي: المرتب الشهري للموظف.
+Filed,اتقدّم
+Filed On,تاريخ التقديم
+Filed and Paid,التقديم والدفع
+Filing Number,رقم الإقرار
+Get the Employees,هات الموظفين
+Incentives,الحوافز
+Income Tax,ضريبة الدخل
+Late,متأخر
+"Paid From: choose an official account, or your own cash or custody.",اتدفع من: اختار حساب رسمي، أو الكاش أو العهدة اللي معاك.
+Payroll Tax,ضريبة كسب العمل
+Property Tax,الضريبة العقارية
+Responsible,المسؤول
+SP Staff Payroll,كشف مرتبات الموظفين
+SP Staff Payroll Line,سطر كشف المرتبات
+SP Tax Filing,إقرار ضريبي
+Social Insurance,التأمينات الاجتماعية
+Staff Payroll,مرتبات الموظفين
+Stamp Duty,ضريبة الدمغة
+Tax,الضريبة
+Tax Filings,الضرايب
+The Filing,الإقرار
+The last day to file it.,آخر يوم لتقديمه.
+The period ends before it starts.,الفترة بتخلص قبل ما تبدأ.
+"The tax to pay, from the filing.",الضريبة المطلوب دفعها، من الإقرار.
+The {0} filing is due on {1}.,إقرار {0} آخر ميعاده {1}.
+The {0} filing was due on {1}: file it now.,إقرار {0} كان آخر ميعاده {1}: قدّمه دلوقتي.
+Total Paid,إجمالي المدفوع
+VAT,ضريبة القيمة المضافة
+Withholding Tax,ضريبة الخصم والإضافة
+{0} already has the crew salary of {1}: {2}.,{0} واخد مرتب الطاقم بتاع {1}: {2}.
+{0} is already on the payroll of {1}: {2}.,{0} موجود في كشف مرتبات {1}: {2}.
+{0} is twice on the payroll.,{0} متكرر في الكشف.
+{0}: no amount below zero.,{0}: مفيش مبلغ بالسالب.
+{0}: the deductions are more than the salary.,{0}: الخصومات أكتر من المرتب.

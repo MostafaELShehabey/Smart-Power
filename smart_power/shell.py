@@ -69,6 +69,8 @@ GROUP_ROLES = {
 	"Winch": ("SP Winch Manager", "SP Winch Reviewer", *ADMIN),
 	"Finance": (
 		"SP Accountant",
+		"SP HR Payroll",
+		"SP Tax Insurance",
 		"SP Collection Officer",
 		"SP Showroom Cashier",
 		"SP Custody Holder",
@@ -90,6 +92,9 @@ ITEM_ROLES = {
 	("Purchasing", "Suppliers"): ("SP Purchase Officer", "SP Supplier Accounts", *ADMIN),
 	("Purchasing", "Supplier Ledger"): ("SP Supplier Accounts", "SP Accountant", *ADMIN),
 	("Purchasing", "Consignment Containers"): ("SP Purchase Officer", "SP Main Store Keeper", *ADMIN),
+	# the staff's payroll and the taxes' file (20-12-2026)
+	("Finance", "Staff Payroll"): ("SP HR Payroll", "SP Accountant", *ADMIN),
+	("Finance", "Tax Filings"): ("SP Tax Insurance", "SP Accountant", *ADMIN),
 	("Stations", "Contracts"): ("SP Contract Manager", "SP Project Manager", "SP Accountant", *ADMIN),
 	# qualification and compliance (RG1, SP-101)
 	("Stations", "Installed Capacity"): ("SP Regulatory Compliance", *ADMIN),

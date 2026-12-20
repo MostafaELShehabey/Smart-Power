@@ -544,7 +544,8 @@
 		{"key": "installment_overdue", "label_ar": "قسط متأخر", "label_en": "Instalment overdue", "default_push": 1, "roles": "SP Collection Officer, SP Project Manager, SP Admin"},
 		{"key": "cash_held_too_long", "label_ar": "نقدية محتفظ بها مدة طويلة", "label_en": "Cash held too long", "default_push": 1, "roles": "SP Custody Holder, SP Showroom Cashier, SP Admin"},
 		{"key": "entry_locked", "label_ar": "إدخال مقفول", "label_en": "Entry locked", "default_push": 0, "roles": "SP Admin"},
-		{"key": "cheque_due", "label_ar": "شيك مستحق", "label_en": "Cheque due", "default_push": 1, "roles": "SP Collection Officer, SP Project Manager, SP Admin"},
+		{"key": "cheque_due", "label_ar": "Ø´ÙÙ ÙØ³ØªØ­Ù", "label_en": "Cheque due", "default_push": 1, "roles": "SP Collection Officer, SP Project Manager, SP Admin"},
+		{"key": "tax_filing_due", "label_ar": "إقرار ضريبي مستحق", "label_en": "Tax filing due", "default_push": 1, "roles": "SP Tax Insurance, SP Accountant, SP Admin"},
 		{"key": "cheque_bounced", "label_ar": "شيك مرتجع", "label_en": "Cheque bounced", "default_push": 1, "roles": "SP Collection Officer, SP Project Manager, SP Admin"},
 		{"key": "abnormal_flag", "label_ar": "علامة غير طبيعية", "label_en": "Abnormal flag", "default_push": 0, "roles": "SP Admin"},
 		{"key": "margin_breach", "label_ar": "هامش ربح خارج الحدود", "label_en": "Margin out of range", "default_push": 0, "roles": "SP Admin"},
@@ -602,6 +603,7 @@
 			{"account_name": "Winch Services", "parent": "Direct Expenses", "account_type": "Expense Account", "kind": "Other", "_source": "SP-108: a winch or Jumbo job charged to a station or center"},
 			{"account_name": "Winch Discounts", "parent": "Direct Expenses", "account_type": "Expense Account", "kind": "Other", "_source": "SP-112: a discount given when winch money is collected"},
 			{"account_name": "Crew Salaries", "parent": "Direct Expenses", "account_type": "Expense Account", "kind": "Other", "_source": "SP-181: monthly salaries of the winch and Jumbo crew, on the vehicle's center"},
+			{"account_name": "Staff Salaries", "parent": "Indirect Expenses", "account_type": "Expense Account", "kind": "Other", "_source": "Eng. Mohamed 20-12-2026: the monthly salaries of the office and site staff, on each one's center"},
 			{"account_name": "Vehicle Running Costs", "parent": "Direct Expenses", "account_type": "Expense Account", "kind": "Other", "_source": "SP-108: fuel, oil, repairs and crew wages of a vehicle, on its center"}
 		],
 		"modes_of_payment": [

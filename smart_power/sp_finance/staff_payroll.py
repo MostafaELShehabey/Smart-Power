@@ -1,0 +1,157 @@
+"""The staff's monthly payroll (Eng. Mohamed, 20-12-2026): the office and site staff, apart from the
+winch and Jumbo crew, whose salaries stay in the winch's Crew Salary (SP-181).
+
+One payroll (SP Staff Payroll) a month, a line for each employee: the basic salary (the employee's
+monthly salary when left empty), the incentives, the deductions and the net. Each line is on the
+employee's center: Indirect (the office), Projects, Showroom, Winch or Jumbo, so each center's
+profit carries its people (SP Center PnL).
+
+    submitted   Dr Staff Salaries / Cr the account it was paid from, each line's net on its
+                center                                                       (event Staff Salary)
+
+An employee is paid once a month: not twice on payrolls, nor on a payroll and a crew salary.
+Cancelling the payroll cancels its entries (posting.cancel_postings). Who: the HR and payroll
+role and the admin record and submit it; the accountant reads it.
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import flt, get_first_day, getdate
+
+from smart_power.sp_finance.centers import INDIRECT, JUMBO, PROJECTS, SHOWROOM, WINCH, center
+from smart_power.sp_finance.posting import post
+from smart_power.sp_finance.queries import picker_accounts
+
+PAYROLL, CREW_SALARY, EMPLOYEE = "SP Staff Payroll", "SP Crew Salary", "Employee"
+EVENT, ACCOUNT = "Staff Salary", "Staff Salaries"
+CENTER_KEYS = {
+	"Indirect": INDIRECT,
+	"Projects": PROJECTS,
+	"Showroom": SHOWROOM,
+	"Winch": WINCH,
+	"Jumbo": JUMBO,
+}
+CANCELLED_DOC = 2  # sp-allow-number: Frappe's docstatus of a cancelled document
+PENNY = 0.005  # sp-allow-number: half a piastre, rounding
+
+
+def validate(doc) -> None:
+	from smart_power.sp_core.workers import fill_worker
+
+	doc.month = get_first_day(getdate(doc.month))
+	if not doc.lines:
+		frappe.throw(_("Add the employees of the payroll."))
+	seen = set()
+	for row in doc.lines:
+		fill_worker(row)  # the name from the server: HR's Employee list is not read by the form
+		if row.employee in seen:
+			frappe.throw(_("{0} is twice on the payroll.").format(row.employee_name or row.employee))
+		seen.add(row.employee)
+		if not flt(row.basic_salary):
+			row.basic_salary = flt(frappe.db.get_value(EMPLOYEE, row.employee, "sp_monthly_salary"))
+		row.net_amount = flt(row.basic_salary) + flt(row.incentives) - flt(row.deductions)
+		if flt(row.basic_salary) < 0 or flt(row.incentives) < 0 or flt(row.deductions) < 0:
+			frappe.throw(_("{0}: no amount below zero.").format(row.employee_name or row.employee))
+		if row.net_amount < -PENNY:
+			frappe.throw(
+				_("{0}: the deductions are more than the salary.").format(row.employee_name or row.employee)
+			)
+		_paid_once(doc, row)
+	doc.total_basic = sum(flt(r.basic_salary) for r in doc.lines)
+	doc.total_incentives = sum(flt(r.incentives) for r in doc.lines)
+	doc.total_deductions = sum(flt(r.deductions) for r in doc.lines)
+	doc.total_net = sum(flt(r.net_amount) for r in doc.lines)
+	if doc.docstatus == 0 and doc.paid_from not in picker_accounts(doc.company):
+		frappe.throw(_("Paid From: choose an official account, or your own cash or custody."))
+
+
+def _paid_once(doc, row) -> None:
+	who = row.employee_name or row.employee
+	month = frappe.format(doc.month, "Date")
+	other = frappe.db.sql(
+		"""select p.name from `tabSP Staff Payroll` p join `tabSP Staff Payroll Line` l on l.parent = p.name
+		where l.employee = %s and p.month = %s and p.docstatus < %s and p.name != %s limit 1""",
+		(row.employee, doc.month, CANCELLED_DOC, doc.name or ""),
+	)
+	if other:
+		frappe.throw(_("{0} is already on the payroll of {1}: {2}.").format(who, month, other[0][0]))
+	crew = frappe.db.exists(
+		CREW_SALARY, {"employee": row.employee, "month": doc.month, "docstatus": ("!=", CANCELLED_DOC)}
+	)
+	if crew:
+		frappe.throw(_("{0} already has the crew salary of {1}: {2}.").format(who, month, crew))
+
+
+def on_submit(doc) -> None:
+	month = frappe.format(doc.month, "Date")
+	frappe.flags.sp_system_posting = True  # the posting is the system's (SP-26)
+	try:
+		for row in doc.lines:
+			if flt(row.net_amount) <= PENNY:
+				continue
+			cost_center = center(CENTER_KEYS.get(row.center, INDIRECT), doc.company)
+			post(
+				EVENT,
+				doc,
+				flt(row.net_amount),
+				company=doc.company,
+				posting_date=doc.work_date,
+				remark=_("Salary of {0} for {1}").format(row.employee_name or row.employee, month),
+				cost_center=cost_center,
+				debit_center=cost_center,
+				credit_center=cost_center,
+				credit_account=doc.paid_from,
+			)
+	finally:
+		frappe.flags.sp_system_posting = False
+
+
+@frappe.whitelist()
+def employees(company: str | None = None) -> list[dict]:
+	"""The active employees with a monthly salary, for a new payroll: not the crew, whose salaries
+	are the winch's."""
+	frappe.has_permission(PAYROLL, "create", throw=True)
+	crew = set(frappe.get_all(CREW_SALARY, pluck="employee", distinct=True))
+	filters = {"status": "Active", **({"company": company} if company else {})}
+	fields = ["name", "employee_name", "sp_monthly_salary", "sp_is_daily_worker"]
+	rows = frappe.get_all(EMPLOYEE, filters, fields, order_by="employee_name")
+	return [
+		{"employee": r.name, "employee_name": r.employee_name, "basic_salary": flt(r.sp_monthly_salary)}
+		for r in rows
+		if r.name not in crew and not r.sp_is_daily_worker
+	]
+
+
+def seed_account_map(company: str) -> None:
+	"""The Staff Salary row of the Account Map, once; the admin can change it."""
+	from smart_power.constants import SETTINGS_DOCTYPE
+	from smart_power.sp_finance.accounts import OFFICIAL
+
+	settings = frappe.get_single(SETTINGS_DOCTYPE)
+	if any(r.event == EVENT for r in settings.account_map):
+		return
+	debit = frappe.db.get_value("Account", {"company": company, "account_name": ACCOUNT, "is_group": 0})
+	official = frappe.db.get_value(
+		"Account",
+		{"company": company, "sp_account_kind": OFFICIAL, "is_group": 0, "disabled": 0},
+		order_by="account_name asc",
+	)
+	cc = frappe.get_cached_value("Company", company, "cost_center")
+	if not (debit and official and cc):
+		return
+	settings.append(
+		"account_map",
+		{
+			"event": EVENT,
+			"debit_account": debit,
+			"debit_center_rule": "From document",
+			"debit_cost_center": cc,
+			"credit_account": official,
+			"credit_center_rule": "From document",
+			"credit_cost_center": cc,
+			"project_rule": "None",
+			"note": "The credit is the account the salaries were paid from; the center is each line's.",
+		},
+	)
+	settings.flags.ignore_permissions = True
+	settings.save()

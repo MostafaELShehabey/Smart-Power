@@ -267,6 +267,7 @@ doc_events = {
 			"SP Expense",
 			"SP Cash Box Day",
 			"SP Indirect Split",
+			"SP Staff Payroll",
 		)
 	},
 	# a showroom sale's cash goes into the showroom box, whatever the Mode of Payment says (SP-102)
@@ -481,6 +482,8 @@ scheduler_events = {
 		"smart_power.sp_finance.transit.check_cash_held",
 		# postal cheques due soon: Due, with alerts (SP-118)
 		"smart_power.sp_finance.cheques.check_due",
+		# tax filings near their last day or past it, while still Due (20-12-2026)
+		"smart_power.sp_finance.tax_filing.remind",
 		# station hand-overs from today: the new owners, before the instalment alerts (SP-79)
 		"smart_power.sp_stations.reassign.apply_scheduled",
 		# contract instalments: allocated, Overdue, due and overdue alerts once (SP-81)
