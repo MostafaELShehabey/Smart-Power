@@ -544,7 +544,7 @@
 		{"key": "installment_overdue", "label_ar": "قسط متأخر", "label_en": "Instalment overdue", "default_push": 1, "roles": "SP Collection Officer, SP Project Manager, SP Admin"},
 		{"key": "cash_held_too_long", "label_ar": "نقدية محتفظ بها مدة طويلة", "label_en": "Cash held too long", "default_push": 1, "roles": "SP Custody Holder, SP Showroom Cashier, SP Admin"},
 		{"key": "entry_locked", "label_ar": "إدخال مقفول", "label_en": "Entry locked", "default_push": 0, "roles": "SP Admin"},
-		{"key": "cheque_due", "label_ar": "Ø´ÙÙ ÙØ³ØªØ­Ù", "label_en": "Cheque due", "default_push": 1, "roles": "SP Collection Officer, SP Project Manager, SP Admin"},
+		{"key": "cheque_due", "label_ar": "شيك مستحق", "label_en": "Cheque due", "default_push": 1, "roles": "SP Collection Officer, SP Project Manager, SP Admin"},
 		{"key": "tax_filing_due", "label_ar": "إقرار ضريبي مستحق", "label_en": "Tax filing due", "default_push": 1, "roles": "SP Tax Insurance, SP Accountant, SP Admin"},
 		{"key": "cheque_bounced", "label_ar": "شيك مرتجع", "label_en": "Cheque bounced", "default_push": 1, "roles": "SP Collection Officer, SP Project Manager, SP Admin"},
 		{"key": "abnormal_flag", "label_ar": "علامة غير طبيعية", "label_en": "Abnormal flag", "default_push": 0, "roles": "SP Admin"},
