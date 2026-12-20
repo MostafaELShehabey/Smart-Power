@@ -227,10 +227,9 @@ class SPPriceList {
 		const $wrap = $('<div class="sp-pb-table"></div>').attr("data-table", t.name);
 		const $head = $('<div class="sp-pb-head"></div>').appendTo($wrap);
 		$head.append(`<span class="sp-pb-title">${esc(t.title)}</span>`);
-		const supplier = t.supplier || t.supplier_text; // the supplier's name, not the sheet's «… - خصم 10%»
-		if (supplier) $head.append(`<span class="text-muted"><bdi>${esc(supplier)}</bdi></span>`);
-		// the title line has the name and supplier only: no date and no discount, as each price shows
-		// its own date and the discounts are under the column titles (Eng. Mohamed, 12-12-2026)
+		// the title line has the table's name only (الخلايا، الفيوزات، القواطع …): no supplier beside it
+		// (Eng. Mohamed, 20-12-2026), no date and no discount, as each price shows its own date and
+		// supplier and the discounts are under the column titles (12-12-2026)
 		if (this.book.can_edit) {
 			const $actions = $('<span class="sp-pb-actions"></span>').appendTo($head);
 			const button = (label, action) =>
@@ -241,16 +240,20 @@ class SPPriceList {
 			button(__("Move Down"), () => this.move_table(t, "down"));
 			if (sees_cost) button(__("Discounts"), () => this.edit_discounts(t));
 			button(__("Edit Table"), () => frappe.set_route("Form", "SP Price Table", t.name));
+			if (spec_head.length) button(__("Delete a Column"), () => this.delete_column(t));
+			if (this.book.can_delete) button(__("Delete the Table"), () => this.delete_table(t));
 		}
 		if (t.notes) $wrap.append(`<div class="sp-pb-notes text-muted">${esc(t.notes)}</div>`);
 
+		// the unit before the prices, and the prices the last columns on the left: date, supplier and
+		// notes come before them (Eng. Mohamed, 20-12-2026); the buttons' column only after them
+		const before_prices = [__("Date")].concat(sees_cost ? [__("Supplier")] : [], [__("Notes")]);
 		const head = [__("Item"), __("Model"), __("Unit")]
 			.concat(t.spec_head[0] || [])
+			.concat(before_prices)
 			.concat(columns.map((c) => c.label))
-			.concat([__("Date")])
-			.concat(sees_cost ? [__("Supplier")] : [])
-			.concat([__("Notes"), ""]);
-		const after_specs = columns.length + (sees_cost ? 4 : 3); // sp-allow-number: date, supplier, notes, history
+			.concat([""]);
+		const after_specs = before_prices.length + columns.length + 1;
 		const blank = (count) => Array(count).fill("");
 		const $table = $(`<table class="table table-bordered table-hover sp-price-table">
 			<thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody></tbody></table>`);
@@ -262,9 +265,9 @@ class SPPriceList {
 		// the discounts under the column titles, as the sheet writes them (0.25 → 25%); a click changes them
 		if (columns.some((c) => t[c.rule])) {
 			const pct = (v) => (v ? `${Math.round(v * 100 * 100) / 100}%` : "");
-			const cells = blank(3 + n_specs) // sp-allow-number: item, model, unit
+			const cells = blank(3 + n_specs + before_prices.length) // sp-allow-number: item, model, unit
 				.concat(columns.map((c) => pct(t[c.rule])))
-				.concat(blank(after_specs - columns.length));
+				.concat(blank(1));
 			const $rule = $(`<tr class="sp-pb-rule">${cells.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`);
 			if (this.book.can_edit && sees_cost) {
 				$rule.addClass("sp-editable").attr("title", __("Click to change the discounts")).on("click", () => this.edit_discounts(t));
@@ -286,8 +289,22 @@ class SPPriceList {
 		const name = row.description || row.sp_name_ar || row.item_name || row.item_code;
 		$tr.append(`<td><a href="/desk/item/${encodeURIComponent(row.item_code)}">${esc(name)}</a></td>`);
 		$tr.append(`<td><bdi>${esc(row.model || "")}</bdi></td>`);
-		$tr.append(`<td>${esc(row.uom || "")}</td>`);
+		// the unit in words: «عدد», never «Nos» (Eng. Mohamed, 20-12-2026)
+		$tr.append(`<td>${esc(row.uom ? __(row.uom) : "")}</td>`);
 		t.fit_specs(row.specs).forEach((cell) => $tr.append(`<td class="sp-pb-spec"><bdi>${esc(cell)}</bdi></td>`));
+		// the price's date (the discount date in the price list, rules v6: the P1 date, else the sale
+		// price's), the supplier and the note, before the prices
+		const date = (sees_cost && row.cost_date) || row.btc_date || row.btb_date;
+		$tr.append(`<td><bdi>${date ? frappe.datetime.str_to_user(date) : ""}</bdi></td>`);
+		if (sees_cost) $tr.append(`<td><bdi>${esc(row.cost_supplier || row.list_supplier || "")}</bdi></td>`);
+		const $note = $(`<td class="sp-pb-note">${esc(row.note || "")}</td>`).appendTo($tr);
+		// the note is written here, by a click, by those who edit the list (Eng. Mohamed, 12-12-2026)
+		if (this.book.can_edit && row.row_name) {
+			$note
+				.addClass("sp-editable")
+				.attr("title", __("Click to write a note"))
+				.on("click", () => this.edit_note(row, $note));
+		}
 		columns.forEach((c) => {
 			const value = row[c.value];
 			const $td = $(`<td class="sp-price-cell"><bdi>${value == null ? "–" : format_currency(value)}</bdi></td>`);
@@ -300,24 +317,61 @@ class SPPriceList {
 			}
 			$tr.append($td);
 		});
-		// the date in the price list is the discount date (rules v6): the P1 date, else the sale price's
-		const date = (sees_cost && row.cost_date) || row.btc_date || row.btb_date;
-		$tr.append(`<td><bdi>${date ? frappe.datetime.str_to_user(date) : ""}</bdi></td>`);
-		if (sees_cost) $tr.append(`<td><bdi>${esc(row.cost_supplier || row.list_supplier || "")}</bdi></td>`);
-		const $note = $(`<td class="sp-pb-note">${esc(row.note || "")}</td>`).appendTo($tr);
-		// the note is written here, by a click, by those who edit the list (Eng. Mohamed, 12-12-2026)
-		if (this.book.can_edit && row.row_name) {
-			$note
-				.addClass("sp-editable")
-				.attr("title", __("Click to write a note"))
-				.on("click", () => this.edit_note(row, $note));
-		}
-		const $actions = $("<td></td>");
+		const $actions = $('<td style="white-space: nowrap;"></td>');
 		$(`<button class="btn btn-xs btn-default">${__("History")}</button>`)
 			.on("click", () => this.show_history(row))
 			.appendTo($actions);
+		// a row is taken out of its table here; the item and its prices stay (20-12-2026)
+		if (this.book.can_edit && row.row_name) {
+			$(`<button class="btn btn-xs btn-default" style="margin-inline-start: 4px;">${__("Delete")}</button>`)
+				.on("click", () => this.delete_row(row))
+				.appendTo($actions);
+		}
 		$tr.append($actions);
 		return $tr;
+	}
+
+	// Deleting a row, a column or a table (smart_power.sp_stock.price_book, Eng. Mohamed, 20-12-2026)
+	delete_row(row) {
+		const name = row.description || row.sp_name_ar || row.item_name || row.item_code;
+		frappe.confirm(__("Take {0} out of this table? The item and its prices stay in the system.", [frappe.utils.escape_html(name).bold()]), async () => {
+			await frappe.call({ method: `${SP_BOOK_API}.delete_row`, type: "POST", args: { row: row.row_name } });
+			this.refresh_tab();
+		});
+	}
+
+	delete_column(t) {
+		const names = [...new Set(t.spec_head.flatMap((line) => line).filter(Boolean))];
+		const dialog = new frappe.ui.Dialog({
+			title: __("Delete a Column: {0}", [t.title]),
+			fields: [
+				{
+					fieldtype: "Select",
+					fieldname: "column",
+					label: __("Column"),
+					options: names,
+					reqd: 1,
+					description: __("The column goes from the table's titles and from every row."),
+				},
+			],
+			primary_action_label: __("Delete"),
+			primary_action: async ({ column }) => {
+				await frappe.call({ method: `${SP_BOOK_API}.delete_column`, type: "POST", args: { table: t.name, column } });
+				dialog.hide();
+				this.refresh_tab();
+			},
+		});
+		dialog.show();
+	}
+
+	delete_table(t) {
+		frappe.confirm(
+			__("Delete the table {0} with its {1} rows? The items and their prices stay in the system.", [frappe.utils.escape_html(t.title).bold(), t.rows.length]),
+			async () => {
+				await frappe.call({ method: `${SP_BOOK_API}.delete_table`, type: "POST", args: { table: t.name } });
+				this.refresh_tab();
+			}
+		);
 	}
 
 	async move_table(t, direction) {
@@ -437,12 +491,13 @@ class SPPriceList {
 		const hidden = new Set(last.hide || (SP_PRINT_PUMPS.test(this.view) ? SP_PRINT_HIDDEN : []));
 		const offered = (list, keys) => keys.filter((key) => list.some(([value]) => value === key));
 		const shown_prices = new Set(offered(prices, last.prices || ["btc"]));
-		// the other columns, after the prices (smart_power.sp_stock.price_book.PRINT_EXTRAS)
+		// the other columns, before the prices: the price is the last column on the left, and the unit
+		// is printed unless taken off (smart_power.sp_stock.price_book.PRINT_EXTRAS, 20-12-2026)
 		const extras = [
 			["unit", __("Unit")],
 			["date", __("Date")],
 		].concat(data.sees_cost ? [["supplier", __("Supplier")]] : [], [["notes", __("Notes")]]);
-		const shown_extras = new Set(offered(extras, last.extras || []));
+		const shown_extras = new Set(offered(extras, last.extras || ["unit"]));
 		// what is printed: the price list, or a supply-only quote when only some of a table's items are
 		// ticked (Eng. Mohamed, 12-12-2026). null: worked out from the rows, until the user picks one.
 		let kind = null;

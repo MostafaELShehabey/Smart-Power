@@ -4976,3 +4976,11 @@ Withholding Tax,ضريبة الخصم والإضافة
 {0} is twice on the payroll.,{0} متكرر في الكشف.
 {0}: no amount below zero.,{0}: مفيش مبلغ بالسالب.
 {0}: the deductions are more than the salary.,{0}: الخصومات أكتر من المرتب.
+Kilowatt,كيلووات
+Delete a Column,حذف عمود
+Delete the Table,حذف الجدول
+"Take {0} out of this table? The item and its prices stay in the system.","تشيل {0} من الجدول ده؟ الصنف وأسعاره بيفضلوا في السيستم."
+Delete a Column: {0},حذف عمود: {0}
+The column goes from the table's titles and from every row.,العمود هيتشال من عناوين الجدول ومن كل الصفوف.
+"Delete the table {0} with its {1} rows? The items and their prices stay in the system.","تحذف جدول {0} بصفوفه الـ {1}؟ الأصناف وأسعارها بيفضلوا في السيستم."
+The table has no column {0}.,الجدول مافيهوش عمود {0}.
