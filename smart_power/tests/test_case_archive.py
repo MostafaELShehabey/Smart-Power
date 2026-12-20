@@ -102,3 +102,15 @@ class TestCaseArchive(IntegrationTestCase):
 			self.case.status = "Lost"
 			case_archive.on_case_change(self.case)
 		queued.assert_called_once_with(self.case.name)
+
+	def test_the_project_opens_its_customer_folder(self):
+		from smart_power.sp_stock import warehouses as wh
+
+		wh.seed_warehouses("_Test Company")
+		station = frappe.get_doc(
+			{"doctype": "SP Station", "case": self.case.name, "company": "_Test Company"}
+		).insert()
+		folder = case_archive.project_folder(station.name)
+		self.assertEqual(folder, case_archive.folder_of(self.case))
+		# a case won before the folder existed: the button fills it first
+		self.assertTrue(self.files(folder, case_archive.CASE_FILE_KIND))

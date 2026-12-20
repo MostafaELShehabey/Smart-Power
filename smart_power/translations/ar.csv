@@ -1844,7 +1844,7 @@ Station {0} is closed; only the admin cancels its commissioning.,المحطة {0
 Station {0} is {1}: it takes no more site logs.,المحطة {0} في حالة {1}: لا تقبل يوميات أخرى.
 Station {0} not found.,المحطة {0} غير موجودة.
 "Station {0} still has {1} to collect. Collect it, or the admin records a write-off, before the financial close.",المحطة {0} عليها {1} للتحصيل. حصّله، أو يسجل المدير شطبًا، قبل الإغلاق المالي.
-Stations,المحطات
+Stations,المشروعات
 Stations late: {0},محطات متأخرة: {0}
 Stations with overdue instalments,محطات عليها أقساط متأخرة
 Status,الحالة
@@ -4926,3 +4926,8 @@ Printed On,تاريخ الطباعة
 The Customer and the Request,العميل والطلب
 Sends to the Customer,مرات الإرسال للعميل
 The customer's file was not saved in the database,ملف العميل مااتحفظش في قاعدة البيانات
+Open the Project {0},افتح المشروع {0}
+Customer's File,ملف العميل
+Project {0} has no case.,المشروع {0} مش مربوط بحالة.
+The database has no «عروض الأسعار» section.,قاعدة البيانات مافيهاش قسم «عروض الأسعار».
+Only the roles that see cost open the customer's file.,ملف العميل بيفتحه بس اللي بيشوفوا التكلفة.

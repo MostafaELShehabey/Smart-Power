@@ -112,6 +112,24 @@ def _archive(case) -> str | None:
 	return folder
 
 
+@frappe.whitelist()
+def project_folder(station: str) -> str:
+	"""The project's «ملف العميل» button: its case's folder, filled first when it is still empty
+	(a case won before this folder existed)."""
+	frappe.get_doc(STATION, station).check_permission("read")
+	case = frappe.db.get_value(STATION, station, "case")
+	if not case:
+		frappe.throw(_("Project {0} has no case.").format(station))
+	folder = folder_of(frappe.get_doc(CASE, case))
+	if not folder:
+		frappe.throw(_("The database has no «عروض الأسعار» section."))
+	if not frappe.db.exists(lib.FILE, {"section": folder}):
+		archive(case)
+	if not lib.rights().get(folder, (False, False))[0]:
+		frappe.throw(_("Only the roles that see cost open the customer's file."), frappe.PermissionError)
+	return folder
+
+
 # --- the folder ----------------------------------------------------------------------------------
 
 

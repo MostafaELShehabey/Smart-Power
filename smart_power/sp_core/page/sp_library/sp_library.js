@@ -1,6 +1,6 @@
 // قاعدة بيانات سمارت باور (Smart Power Database, Eng. Mohamed, 12-12-2026): the company's data folder
-// on the system. The main sections on top, as the price list's tabs (15-12-2026); the sections of the
-// one picked on the side, as the folder's folders; in the middle, the folders inside the section picked,
+// on the system. The main sections on top, as the price list's tabs (15-12-2026); no tree on the side
+// (20-12-2026): the path to the section picked, each part opens its folder, then the folders inside it,
 // then its files and those of the sections inside it, each group under its folder's path, the latest
 // version of each. A search finds folders and files apart, each with the path it is in. Upload files,
 // write a note, add a version, open the older ones; send a file to any app without opening it; the
@@ -30,6 +30,14 @@ frappe.pages["sp-library"].on_page_load = function (wrapper) {
 	wrapper.sp_library = new SPLibrary(page);
 };
 
+// opened on a folder: frappe.route_options = { section } (the project's «ملف العميل», 20-12-2026)
+frappe.pages["sp-library"].on_page_show = function (wrapper) {
+	const section = frappe.route_options && frappe.route_options.section;
+	if (!section || !wrapper.sp_library) return;
+	frappe.route_options = null;
+	wrapper.sp_library.go_to(section);
+};
+
 class SPLibrary {
 	constructor(page) {
 		this.page = page;
@@ -39,14 +47,9 @@ class SPLibrary {
 			.sp-lib-nav { margin-bottom: 12px; flex-wrap: wrap; }
 			.sp-lib-nav .nav-link { cursor: pointer; font-weight: bold; }
 			.sp-lib-nav .nav-link.active { color: #1f4678; border-bottom: 3px solid #f2a23a; }
-			.sp-lib { display: flex; gap: 16px; align-items: flex-start; }
-			.sp-lib-tree { flex: 0 0 280px; max-height: 75vh; overflow: auto; border: 1px solid var(--border-color); border-radius: 8px; padding: 6px; }
-			.sp-lib-files { flex: 1 1 auto; min-width: 0; }
-			.sp-lib-node { padding: 3px 6px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; gap: 6px; }
-			.sp-lib-node:hover { background: var(--fg-hover-color); }
-			.sp-lib-node.active { background: #1f4678; color: #fff; }
-			.sp-lib-node .sp-lib-count { font-size: 11px; color: var(--text-muted); }
-			.sp-lib-node.active .sp-lib-count { color: #fff; }
+			.sp-lib-crumbs { margin-bottom: 10px; font-weight: bold; }
+			.sp-lib-crumbs a { cursor: pointer; color: #1f4678; }
+			.sp-lib-crumbs a:last-child { color: inherit; cursor: default; }
 			.sp-lib-files table td, .sp-lib-files table th { vertical-align: middle; }
 			.sp-lib-where { color: var(--text-muted); font-size: 12px; }
 			.sp-lib-heading { font-weight: bold; color: #1f4678; margin: 12px 0 6px; }
@@ -59,9 +62,9 @@ class SPLibrary {
 			.sp-lib-path-sep { color: #f2a23a; margin: 0 4px; }
 		</style>`).appendTo(page.main);
 		this.$nav = $('<ul class="nav nav-tabs sp-lib-nav"></ul>').appendTo(page.main);
-		this.$main = $('<div class="sp-lib"></div>').appendTo(page.main);
-		this.$tree = $('<div class="sp-lib-tree"></div>').appendTo(this.$main);
-		this.$files = $('<div class="sp-lib-files"></div>').appendTo(this.$main);
+		// no tree on the side (Eng. Mohamed, 20-12-2026: it confused): the tabs on top, then where you are
+		this.$crumbs = $('<div class="sp-lib-crumbs"></div>').appendTo(page.main);
+		this.$files = $('<div class="sp-lib-files"></div>').appendTo(page.main);
 		this.make_bar();
 		this.load_tree();
 	}
@@ -102,6 +105,11 @@ class SPLibrary {
 			(this.children[s.name] || []).forEach(walk);
 		};
 		this.roots().forEach(walk);
+		if (this.wanted) {
+			this.section = this.wanted;
+			this.top = this.main_of(this.wanted);
+			this.wanted = null;
+		}
 		if (this.section && !this.by_name[this.section]) this.section = null;
 		if (this.top && !this.by_name[this.top]) this.top = null;
 		const kind = this.kind.get_value() || "";
@@ -116,7 +124,7 @@ class SPLibrary {
 			this.page.add_inner_button(__("Import a Folder from the Device"), () => this.import_folder());
 		}
 		this.draw_nav();
-		this.draw_tree();
+		this.draw_crumbs();
 		this.refresh();
 	}
 
@@ -148,12 +156,19 @@ class SPLibrary {
 		return s ? s.name : null;
 	}
 
-	// open a section: its main section on top, the section in the tree
+	// a folder asked for from another screen: opened now, or once the sections are loaded
+	go_to(name) {
+		if (this.by_name && this.by_name[name]) return this.open(name);
+		this.wanted = name; // a folder made since the page was opened: the sections again
+		if (this.by_name) this.load_tree();
+	}
+
+	// open a section: its main section on top, the path to it over its folders and files
 	open(name) {
 		this.top = name ? this.main_of(name) : null;
 		this.section = name;
 		this.draw_nav();
-		this.draw_tree();
+		this.draw_crumbs();
 		this.refresh();
 	}
 
@@ -170,31 +185,18 @@ class SPLibrary {
 		});
 	}
 
-	// the sections of the main section picked (all of them when none), each under the one it is in
-	draw_tree() {
-		const esc = frappe.utils.escape_html;
-		this.$tree.empty();
-		const node = (label, count, name, depth) =>
-			$(`<div class="sp-lib-node" style="padding-inline-start: calc(${depth} * 14px + 6px)">
-				<span>${esc(label)}</span><span class="sp-lib-count">${count}</span></div>`)
-				.toggleClass("active", (this.section || null) === name)
-				.on("click", () => {
-					this.section = name;
-					this.draw_tree();
-					this.refresh();
-				})
-				.appendTo(this.$tree);
-		const walk = (s, depth) => {
-			node(s.section_name, this.total(s), s.name, depth);
-			(this.children[s.name] || []).forEach((c) => walk(c, depth + 1));
-		};
-		const top = this.top && this.by_name[this.top];
-		if (top) {
-			walk(top, 0);
-		} else {
-			node(__("All Sections"), this.roots().reduce((sum, s) => sum + this.total(s), 0), null, 0);
-			this.roots().forEach((s) => walk(s, 1));
-		}
+	// where you are: «كل الأقسام › الطاقة الشمسية › الكتالوجات», each part opens its folder
+	draw_crumbs() {
+		this.$crumbs.empty();
+		const names = [];
+		for (let s = this.by_name[this.section]; s; s = this.by_name[s.parent_section]) names.unshift(s.name);
+		[null, ...names].forEach((name, i) => {
+			if (i) $('<span class="sp-lib-path-sep">›</span>').appendTo(this.$crumbs);
+			$("<a></a>")
+				.text(name ? this.by_name[name].section_name : __("All Sections"))
+				.on("click", () => name !== this.section && this.open(name))
+				.appendTo(this.$crumbs);
+		});
 		const section = this.section && this.by_name[this.section];
 		this.page.btn_primary.prop("disabled", !(section && section.can_upload));
 		this.page.btn_primary.attr("title", section ? "" : __("Pick the section to upload to"));
@@ -252,7 +254,9 @@ class SPLibrary {
 			const files_found = __("Files Found ({0})", [rows.length]);
 			$(`<div class="sp-lib-heading"></div>`).text(files_found).appendTo(this.$files);
 		} else {
-			this.draw_folders(this.section ? this.children[this.section] || [] : [], __("Folders in It"), false);
+			// with no side tree, the folders are the way in: the main sections when none is picked
+			const folders = this.section ? this.children[this.section] || [] : this.roots();
+			this.draw_folders(folders, __("Folders in It"), false);
 			if (!rows.length) {
 				$(`<p class="text-muted">${__("No files here yet.")}</p>`).appendTo(this.$files);
 				return;
