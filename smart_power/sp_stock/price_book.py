@@ -41,7 +41,8 @@ DATE_FORMAT = "dd-mm-yyyy"
 TITLE_DATE = re.compile(r"\s*(?:بتاريخ|تاريخ)?\s*\d{1,2}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*\d{2,4}\s*$")
 # a title that already says «لستة أسعار»
 LIST_WORDS = re.compile(r"^\s*(?:لستة|ليستة|قائمة)\s+[أا]سعار")
-# the other columns a printed list may carry, in their order after the prices
+# the other columns a printed list may carry, in their order before the prices: the unit before
+# the price, and the price the last column on the left (Eng. Mohamed, 20-12-2026)
 PRINT_EXTRAS = ("unit", "date", "supplier", "notes")
 ITEM_FIELDS = [
 	"name",
@@ -168,6 +169,7 @@ def get_tabs() -> dict:
 	return {
 		"tabs": [{**t, "tables": counts.get(t.name, 0)} for t in tabs],
 		"can_edit": bool(frappe.has_permission(TABLE, "write")),
+		"can_delete": bool(frappe.has_permission(TABLE, "delete")),
 		"can_edit_prices": bool(frappe.has_permission("Item Price", "write")),
 		"sees_cost": can_see_cost(),
 	}
@@ -186,6 +188,56 @@ def set_note(row: str, note: str | None = None) -> str:
 	line.note = (note or "").strip() or None
 	doc.save()
 	return line.note or ""
+
+
+# --- deleting a row, a column or a table (Eng. Mohamed, 20-12-2026) ---------------------------
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_row(row: str) -> None:
+	"""Take one item out of its table, on the price list itself. The item and its prices stay: only
+	its line in this table goes."""
+	table = frappe.db.get_value(ROW, {"name": row, "parenttype": TABLE}, "parent")
+	if not table:
+		frappe.throw(_("This item is no longer in the table. Refresh the list."))
+	doc = frappe.get_doc(TABLE, table)
+	doc.check_permission("write")
+	doc.items = [r for r in doc.items if r.name != row]
+	doc.save()
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_column(table: str, column: str) -> None:
+	"""Take one of a table's own columns (a spec column: the pressure, a head of the flow table …)
+	out of its titles and out of every row. The item, model, unit, price, date, supplier and notes
+	columns are the list's own: they are left out of a print, not deleted."""
+	doc = frappe.get_doc(TABLE, table)
+	doc.check_permission("write")
+	head = spec_lines(doc.spec_columns)
+	n = max((len(line) for line in head), default=0)
+	head = [_width(line, n) for line in head]
+	group = next((g for g in spec_groups(head) if g["name"] == column), None)
+	if not group:
+		frappe.throw(_("The table has no column {0}.").format(column))
+	gone = set(group["columns"])
+
+	def without(cells: list) -> str | None:
+		left = [c for i, c in enumerate(_width(cells, n)) if i not in gone]
+		return " | ".join(left) if any(left) else None
+
+	kept = [without(line) for line in head]
+	doc.spec_columns = "\n".join(line for line in kept if line) or None
+	for r in doc.items:
+		lines = spec_lines(r.specs)
+		r.specs = without(lines[0]) if lines else None
+	doc.save()
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_table(table: str) -> None:
+	"""Delete a whole table of the price list. Its items and their prices stay in the system (and in
+	the other tables that hold them): only this table goes. Only those who may delete tables."""
+	frappe.delete_doc(TABLE, table)
 
 
 @frappe.whitelist()
@@ -418,8 +470,8 @@ def print_tables(
 def _extra(row: dict, column: str, sees_cost: bool, table: dict) -> str:
 	"""One of the other columns of a printed row: the unit, the price's date (the date in the price
 	list, rules v6), the supplier or the note."""
-	if column == "unit":
-		return row.get("uom") or ""
+	if column == "unit":  # in words: «عدد», never «Nos» (Eng. Mohamed, 20-12-2026)
+		return _(row.get("uom")) if row.get("uom") else ""
 	if column == "date":
 		date = (sees_cost and row.get("cost_date")) or row.get("btc_date") or row.get("btb_date")
 		return frappe.utils.formatdate(date, DATE_FORMAT) if date else ""
