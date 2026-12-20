@@ -17,9 +17,22 @@ from smart_power.tests.utils import load_erpnext_test_data, make_quotation, make
 load_erpnext_test_data()
 
 
+CASE_FILE_PAGE = 144  # points: another size than blank_pdf's page, so the two PDFs differ
+
+
 def stand_in_pdf(html, *args, **kwargs):
-	# CI has no Chromium: the case file's HTML stands in for its PDF
-	return html.encode()
+	"""CI has no Chromium, so a blank page stands in for the case file's PDF. A real PDF: Frappe
+	reads every .pdf it saves and refuses one it cannot read. Another one than the sent quote's
+	stand-in: a folder keeps one copy of the same content."""
+	import io
+
+	from pypdf import PdfWriter
+
+	writer = PdfWriter()
+	writer.add_blank_page(width=CASE_FILE_PAGE, height=CASE_FILE_PAGE)
+	stream = io.BytesIO()
+	writer.write(stream)
+	return stream.getvalue()
 
 
 class TestCaseArchive(IntegrationTestCase):
