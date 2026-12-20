@@ -1844,7 +1844,7 @@ Station {0} is closed; only the admin cancels its commissioning.,المحطة {0
 Station {0} is {1}: it takes no more site logs.,المحطة {0} في حالة {1}: لا تقبل يوميات أخرى.
 Station {0} not found.,المحطة {0} غير موجودة.
 "Station {0} still has {1} to collect. Collect it, or the admin records a write-off, before the financial close.",المحطة {0} عليها {1} للتحصيل. حصّله، أو يسجل المدير شطبًا، قبل الإغلاق المالي.
-Stations,المحطات
+Stations,المشروعات
 Stations late: {0},محطات متأخرة: {0}
 Stations with overdue instalments,محطات عليها أقساط متأخرة
 Status,الحالة
@@ -4917,3 +4917,64 @@ Too large for the server ({0}),أكبر من المسموح على السيرف�
 Where Does «{0}» Go?,الفولدر «{0}» يتحط فين؟
 {0} of {1} files uploaded,اترفع {0} من {1} ملف
 SP Database Manager,مدير قاعدة البيانات
+Price Quote,عرض سعر
+Case File,ملف الحالة
+Opened On,تاريخ فتح الحالة
+Sent On,تاريخ الإرسال
+Owner Changes,تغيير المسؤولين
+Printed On,تاريخ الطباعة
+The Customer and the Request,العميل والطلب
+Sends to the Customer,مرات الإرسال للعميل
+A file of the case was not copied to the customer's file,ملف من ملفات الحالة مااتنسخش في ملف العميل
+The customer's file was not saved in the database,ملف العميل مااتحفظش في قاعدة البيانات
+Open the Project {0},افتح المشروع {0}
+Customer's File,ملف العميل
+Project {0} has no case.,المشروع {0} مش مربوط بحالة.
+The database has no «عروض الأسعار» section.,قاعدة البيانات مافيهاش قسم «عروض الأسعار».
+Only the roles that see cost open the customer's file.,ملف العميل بيفتحه بس اللي بيشوفوا التكلفة.
+Back,رجوع
+Add the employees of the payroll.,ضيف الموظفين في كشف المرتبات.
+Any day of the month the salaries are for.,أي يوم في الشهر اللي المرتبات بتاعته.
+Basic Salaries,المرتبات الأساسية
+Basic Salary,المرتب الأساسي
+Deductions,الخصومات
+Employee,الموظف
+Employee Name,اسم الموظف
+Employees,الموظفين
+Empty: the employee's monthly salary.,لو فاضي: المرتب الشهري للموظف.
+Filed,اتقدّم
+Filed On,تاريخ التقديم
+Filed and Paid,التقديم والدفع
+Filing Number,رقم الإقرار
+Get the Employees,هات الموظفين
+Incentives,الحوافز
+Income Tax,ضريبة الدخل
+Late,متأخر
+"Paid From: choose an official account, or your own cash or custody.",اتدفع من: اختار حساب رسمي، أو الكاش أو العهدة اللي معاك.
+Payroll Tax,ضريبة كسب العمل
+Property Tax,الضريبة العقارية
+Responsible,المسؤول
+SP Staff Payroll,كشف مرتبات الموظفين
+SP Staff Payroll Line,سطر كشف المرتبات
+SP Tax Filing,إقرار ضريبي
+Social Insurance,التأمينات الاجتماعية
+Staff Payroll,مرتبات الموظفين
+Staff Salary,مرتب موظف
+Stamp Duty,ضريبة الدمغة
+Tax,الضريبة
+Tax Filings,الضرايب
+Last Reminded On,آخر تذكير
+The Filing,الإقرار
+The last day to file it.,آخر يوم لتقديمه.
+The period ends before it starts.,الفترة بتخلص قبل ما تبدأ.
+"The tax to pay, from the filing.",الضريبة المطلوب دفعها، من الإقرار.
+The {0} filing is due on {1}.,إقرار {0} آخر ميعاده {1}.
+The {0} filing was due on {1}: file it now.,إقرار {0} كان آخر ميعاده {1}: قدّمه دلوقتي.
+Total Paid,إجمالي المدفوع
+VAT,ضريبة القيمة المضافة
+Withholding Tax,ضريبة الخصم والإضافة
+{0} already has the crew salary of {1}: {2}.,{0} واخد مرتب الطاقم بتاع {1}: {2}.
+{0} is already on the payroll of {1}: {2}.,{0} موجود في كشف مرتبات {1}: {2}.
+{0} is twice on the payroll.,{0} متكرر في الكشف.
+{0}: no amount below zero.,{0}: مفيش مبلغ بالسالب.
+{0}: the deductions are more than the salary.,{0}: الخصومات أكتر من المرتب.

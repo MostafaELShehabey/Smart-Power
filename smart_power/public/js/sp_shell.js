@@ -27,8 +27,7 @@ smart_power.shell = {
 	async refresh_counts() {
 		const { message } = await frappe.call({ method: `${this.API}.get_counts`, type: "GET" });
 		const tasks = (message && message.tasks) || 0;
-		this.$tasks
-			.find(".sp-dock-count")
+		$(".sp-dock-tasks .sp-dock-count, .sp-menu-tasks .sp-dock-count")
 			.text(tasks > 99 ? "99+" : tasks) // sp-allow-number: the badge's widest number
 			.toggleClass("hidden", !tasks);
 	},
@@ -51,7 +50,8 @@ smart_power.shell = {
 				})
 				.appendTo(this.$menu)
 		);
-		const rect = this.$new[0].getBoundingClientRect();
+		// beside the button pressed: the dock's, or the one in the single menu (the dock is hidden then)
+		const rect = e.currentTarget.getBoundingClientRect();
 		const rtl = frappe.utils.is_rtl();
 		this.$menu.css({
 			position: "fixed",
@@ -88,6 +88,101 @@ smart_power.shell = {
 
 $(document).on("app_ready", () => smart_power.shell.init());
 $(document).on("page-change", () => smart_power.shell.init());
+
+// One menu (Eng. Mohamed, 20-12-2026): Frappe shows the menus as icons only in the dock, with the open
+// menu's items in a second column beside it, and a name shows only under the mouse. Here the dock is
+// hidden and the sidebar becomes one list: every menu with its icon and name, and the open menu's items
+// under it. A menu's row presses the dock's own button, so Frappe still opens it (and its roles).
+smart_power.menu = {
+	init() {
+		const container = document.querySelector(".body-sidebar-container");
+		if (!container || this.observer) return;
+		// Frappe draws the sidebar again for each menu, and moves "active" between the dock's buttons
+		this.observer = new MutationObserver(() => this.queue());
+		this.init_observer();
+		this.draw();
+	},
+
+	queue() {
+		if (this.waiting) return;
+		this.waiting = true;
+		requestAnimationFrame(() => {
+			this.waiting = false;
+			this.draw();
+		});
+	},
+
+	draw() {
+		const $sidebar = $(".body-sidebar");
+		const $items = $sidebar.find(".body-sidebar-top");
+		const $buttons = $(".dock .dock-items > .dock-item");
+		if (!$sidebar.length || !$items.length || !$buttons.length) return;
+		const active = $buttons.filter(".active").attr("aria-label") || "";
+		const key = `${active}|${$buttons.length}`;
+		// already drawn for this menu, around the items Frappe drew now
+		if ($sidebar.find(".sp-menus").length && this.key === key && $items.prev(".sp-menus").length) return;
+		this.key = key;
+		this.observer && this.observer.disconnect();
+		$sidebar.find(".sp-menus").remove();
+		const $before = $(`<div class="sp-menus"></div>`);
+		const $after = $(`<div class="sp-menus"></div>`);
+		let passed = false;
+		$buttons.each((i, button) => {
+			const $button = $(button);
+			const is_active = $button.hasClass("active");
+			const $row = $(`<a href="#" class="sp-menu${is_active ? " active" : ""}" role="button"></a>`)
+				.append(
+					$button.find(".dock-item-icon").clone(),
+					$(`<span class="sp-menu-label sidebar-item-label"></span>`).text(
+						$button.find(".dock-item-label").text()
+					)
+				)
+				.on("click", (e) => {
+					e.preventDefault();
+					button.click();
+				});
+			(passed ? $after : $before).append($row);
+			if (is_active) passed = true;
+		});
+		$items.before($before).after($after);
+		this.add_actions($sidebar);
+		$("body").addClass("sp-one-menu");
+		this.init_observer();
+	},
+
+	// "+ New" and My Tasks lived in the dock: here they sit under the search and the bell
+	add_actions($sidebar) {
+		const $band = $sidebar.find(".standard-items-band");
+		if (!$band.length || $band.find(".sp-menu-new").length) return;
+		const row = (cls, icon, label) =>
+			$(`<div class="standard-sidebar-item ${cls}"><a href="#" class="item-anchor" role="button">
+				<span class="sidebar-item-icon">${frappe.utils.icon(icon, "sm")}</span>
+				<span class="sidebar-item-label">${frappe.utils.escape_html(label)}</span></a></div>`);
+		const $new = row("sp-menu-new", "add", __("New")).on("click", "a", (e) => {
+			e.preventDefault();
+			smart_power.shell.toggle_menu(e);
+		});
+		const $tasks = row("sp-menu-tasks", "check", __("My Tasks")).on("click", "a", (e) => {
+			e.preventDefault();
+			frappe.set_route(smart_power.shell.INBOX);
+		});
+		$tasks.find("a").append(`<span class="sp-dock-count hidden" aria-live="polite"></span>`);
+		$band.append($new, $tasks);
+		smart_power.shell.refresh_counts();
+	},
+
+	init_observer() {
+		const container = document.querySelector(".body-sidebar-container");
+		const dock = document.querySelector(".dock");
+		if (!this.observer || !container) return;
+		this.observer.observe(container, { childList: true, subtree: true });
+		if (!dock) return;
+		this.observer.observe(dock, { subtree: true, attributes: true, attributeFilter: ["class"] });
+	},
+};
+
+$(document).on("app_ready", () => smart_power.menu.init());
+$(document).on("page-change", () => smart_power.menu.init());
 
 // Global search (SP-41): Frappe's search box also offers "Find … in Smart Power", which opens
 // the grouped results (sp-search) for what was typed.

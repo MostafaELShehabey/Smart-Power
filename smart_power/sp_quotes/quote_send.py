@@ -27,6 +27,7 @@ from smart_power.rules import (
 from smart_power.rules.sales import QUOTE_SEND_EVENT
 from smart_power.rules.technical import technical_hits
 from smart_power.sp_core.services.settings import get_value
+from smart_power.sp_sales import case_archive
 
 CASE, LOG, TASK = "SP Case", "SP Quote Send Log", "SP Task"
 CHANNELS = ("WhatsApp", "In person", "Other")
@@ -178,6 +179,8 @@ def send_quote(
 	mark_case_sent(case)
 	notify(doc, case)
 	call_task(doc, case)
+	# a copy of what was sent, in the customer's folder of the database (20-12-2026)
+	case_archive.queue(doc.sp_case)
 	warnings = check_margin(doc, reason)
 	return {
 		"file_url": file.file_url,

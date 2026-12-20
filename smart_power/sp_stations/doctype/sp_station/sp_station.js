@@ -44,6 +44,16 @@ frappe.ui.form.on("SP Station", {
 		// photos of the finished station, tagged usable for marketing (SP-53)
 		smart_power.site_photos(frm, "photos_html", "");
 		const admin = SP_ST_ADMIN_ROLES.some((r) => frappe.user.has_role(r));
+		// the customer's folder in the database: every quote, sheet and the case's history (20-12-2026)
+		if (frm.doc.case) {
+			frm.add_custom_button(__("Customer's File"), async () => {
+				const section = await frappe.xcall("smart_power.sp_sales.case_archive.project_folder", {
+					station: frm.doc.name,
+				});
+				frappe.route_options = { section };
+				frappe.set_route("sp-library");
+			});
+		}
 		if (frm.doc.status !== "Cancelled" && frm.get_perm(1, "read")) {
 			frm.add_custom_button(__("Record Payment"), () =>
 				smart_power.record_payment_dialog({ station: frm.doc.name }, () => frm.reload_doc())

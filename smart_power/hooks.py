@@ -236,6 +236,8 @@ doc_events = {
 			"smart_power.sp_sales.campaigns.on_case_change",
 			# its quotes follow the follow-up owner, system and size in the Q1 list (SP-64)
 			"smart_power.sp_sales.quote_list.on_case_change",
+			# won or lost: its folder in the database's «عروض الأسعار» gets its case file (20-12-2026)
+			"smart_power.sp_sales.case_archive.on_case_change",
 		],
 	},
 	# a lead counts in its campaign (SP-52)
@@ -265,6 +267,7 @@ doc_events = {
 			"SP Expense",
 			"SP Cash Box Day",
 			"SP Indirect Split",
+			"SP Staff Payroll",
 		)
 	},
 	# a showroom sale's cash goes into the showroom box, whatever the Mode of Payment says (SP-102)
@@ -479,6 +482,8 @@ scheduler_events = {
 		"smart_power.sp_finance.transit.check_cash_held",
 		# postal cheques due soon: Due, with alerts (SP-118)
 		"smart_power.sp_finance.cheques.check_due",
+		# tax filings near their last day or past it, while still Due (20-12-2026)
+		"smart_power.sp_finance.tax_filing.remind",
 		# station hand-overs from today: the new owners, before the instalment alerts (SP-79)
 		"smart_power.sp_stations.reassign.apply_scheduled",
 		# contract instalments: allocated, Overdue, due and overdue alerts once (SP-81)

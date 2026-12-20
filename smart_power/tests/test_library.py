@@ -159,5 +159,30 @@ class TestLibrary(IntegrationTestCase):
 		walk(seed["sections"])
 		for left in seed["left_out"]:
 			self.assertFalse([f for f in folders if f.split("/")[0] == left], left)
-		accounts = next(n for n in seed["sections"] if n["folder"] == "أرقام حساب موردين")
-		self.assertTrue(accounts["restricted"])
+		self.assertEqual(len(seed["sections"]), 10)  # sp-allow-number: the main sections (20-12-2026)
+		for folder in ("أرقام حساب موردين", "اوراق العاملين سمارت باور", "أوراق المكتب والمحل"):
+			self.assertTrue(self.node(seed["sections"], folder)["restricted"], folder)
+
+	def node(self, nodes, folder):
+		for node in nodes:
+			if node["folder"] == folder:
+				return node
+			found = self.node(node.get("children", []), folder)
+			if found:
+				return found
+
+	def test_the_sections_are_arranged_again_and_an_empty_dropped_folder_goes(self):
+		tag = frappe.generate_hash(length=6)
+		empty = make_section(f"_Dropped {tag}")
+		full = make_section(f"_Dropped full {tag}")
+		frappe.db.set_value(lib.SECTION, empty.name, "local_folder", f"_dropped {tag}")
+		frappe.db.set_value(lib.SECTION, full.name, "local_folder", f"_dropped full {tag}")
+		make_section("Inside", full.name)
+		kept = lib.arrange_sections((f"_dropped {tag}", f"_dropped full {tag}"))
+		self.assertFalse(frappe.db.exists(lib.SECTION, empty.name))
+		self.assertEqual(kept, [f"_dropped full {tag}"])
+		solar = frappe.db.get_value(lib.SECTION, {"local_folder": "solar"})
+		templates = frappe.db.get_value(
+			lib.SECTION, {"local_folder": "نماذج"}, ["parent_section", "section_name"]
+		)
+		self.assertEqual(templates, (solar, "النماذج"))

@@ -51,7 +51,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Kind",
-   "options": "File\nCatalogue\nDatasheet\nSettings File\nNote\nTemplate\nCertificate\nSupplier Price List\nReport"
+   "options": "File\nCatalogue\nDatasheet\nSettings File\nNote\nTemplate\nCertificate\nSupplier Price List\nReport\nPrice Quote\nCase File"
   },
   {
    "fieldname": "brand",
@@ -151,7 +151,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-15 12:00:00.000000",
+ "modified": "2026-12-20 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Core",
  "name": "SP Library File",

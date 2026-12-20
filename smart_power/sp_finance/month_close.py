@@ -30,6 +30,7 @@ GUARDED = {
 	"SP Expense": "work_date",
 	"SP Cash Box Day": "day",
 	"SP Indirect Split": "month",
+	"SP Staff Payroll": "work_date",
 }
 
 

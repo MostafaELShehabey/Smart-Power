@@ -262,7 +262,10 @@ async function sp_contract_buttons(frm, case_name) {
 		frm.add_custom_button(__("Contract"), () => frappe.set_route("Form", "Sales Order", info.sales_order), __("View"));
 	}
 	if (info.station && frm.doctype !== "SP Station") {
-		frm.add_custom_button(__("Station"), () => frappe.set_route("Form", "SP Station", info.station), __("View"));
+		// the case is the project's now (Eng. Mohamed, 20-12-2026): its button on the bar, not in a menu
+		frm.add_custom_button(__("Open the Project {0}", [info.station]), () =>
+			frappe.set_route("Form", "SP Station", info.station)
+		).addClass("btn-primary");
 	}
 	if (!info.station && info.approved && frm.doctype === "SP Case" && frm.doc.status !== "Lost") {
 		// SP-114: the deposit, before the station exists; confirming it makes both (SP-175)
