@@ -236,6 +236,8 @@ doc_events = {
 			"smart_power.sp_sales.campaigns.on_case_change",
 			# its quotes follow the follow-up owner, system and size in the Q1 list (SP-64)
 			"smart_power.sp_sales.quote_list.on_case_change",
+			# won or lost: its folder in the database's «عروض الأسعار» gets its case file (20-12-2026)
+			"smart_power.sp_sales.case_archive.on_case_change",
 		],
 	},
 	# a lead counts in its campaign (SP-52)

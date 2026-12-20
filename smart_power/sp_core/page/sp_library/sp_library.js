@@ -18,6 +18,8 @@ const SP_LIB_FOLDER_KINDS = {
 	"شهادات اختبار": "Certificate",
 	"لستة أسعار": "Supplier Price List",
 	"لستة اسعار": "Supplier Price List",
+	"عروض أسعار": "Price Quote",
+	"عروض اسعار": "Price Quote",
 	نماذج: "Template",
 };
 const SP_LIB_UPLOADS_AT_ONCE = 3; // sp-allow-number: files a folder import sends at the same time

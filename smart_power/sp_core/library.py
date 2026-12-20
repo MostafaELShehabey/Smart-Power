@@ -39,6 +39,8 @@ KINDS = (
 	"Certificate",
 	"Supplier Price List",
 	"Report",
+	"Price Quote",
+	"Case File",
 )
 READ_PTYPES = (None, "read", "select", "print", "email", "report", "export", "share")
 FILE_FIELDS = [

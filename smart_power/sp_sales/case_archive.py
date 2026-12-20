@@ -1,0 +1,346 @@
+"""The customer's file in the Smart Power Database (Eng. Mohamed, 20-12-2026): every case keeps a
+folder in «عروض الأسعار», won or lost, so the quotes made on the system sit with the history of
+the quotes made before it, by year and month.
+
+The folder: عروض الأسعار / <year> / <month> / <customer> - <case>, the year and month of the
+case's request. It holds:
+- every PDF the customer was sent, each send of each version;
+- every file attached to the case, to its quote versions and to its calls: the Excel sheets,
+  the price analysis, the photos, the voice notes;
+- the case file (Case File): the customer and the request, the owners and their changes, every
+  version with its total, cost and margin, every send, every call and the result. Each time it
+  changes it is a new version of the same file; the older ones stay.
+
+It is filled when a version is sent and when the case is won or lost; a file already in the folder
+is not copied again. The folder is closed: only the roles that see cost (the price analysis is in
+it) and the database managers see it. Filling it never stops a send: a failure is logged.
+"""
+
+import hashlib
+import os
+
+import frappe
+from frappe import _
+from frappe.utils import cstr, escape_html, flt, format_datetime, get_fullname, getdate, strip_html
+
+from smart_power.sp_core import library as lib
+from smart_power.sp_core.setup.role_catalogue import COST_ROLES
+
+CASE, QUOTE, SEND_LOG = "SP Case", "Quotation", "SP Quote Send Log"
+CALL, STATION = "SP Call Log", "SP Station"
+ROOT_FOLDER = "solar/عروض أسعار"
+CLOSED = ("Won", "Lost")
+QUOTE_KIND, CASE_FILE_KIND, PLAIN_KIND = "Price Quote", "Case File", "File"
+MONTHS = (
+	"يناير",
+	"فبراير",
+	"مارس",
+	"أبريل",
+	"مايو",
+	"يونيو",
+	"يوليو",
+	"أغسطس",
+	"سبتمبر",
+	"أكتوبر",
+	"نوفمبر",
+	"ديسمبر",
+)
+STAMP = "%d-%m-%Y الساعة %I-%M"
+AM_PM = {"AM": "ص", "PM": "م"}
+NAVY, ORANGE = "#1f4678", "#f2a23a"
+
+
+# --- when ----------------------------------------------------------------------------------------
+
+
+def queue(case: str | None) -> None:
+	"""The case's folder filled after this request commits (at once in tests)."""
+	if not case:
+		return
+	frappe.enqueue(
+		"smart_power.sp_sales.case_archive.archive",
+		case=case,
+		enqueue_after_commit=True,
+		now=bool(frappe.flags.in_test),
+	)
+
+
+def on_case_change(doc, method=None) -> None:
+	"""A case won or lost: its folder is filled, with the result in its case file."""
+	if doc.status in CLOSED and doc.has_value_changed("status"):
+		queue(doc.name)
+
+
+def archive(case: str) -> str | None:
+	"""Fill the case's folder; returns the folder (a section), or None when there is nowhere to put
+	it (a site without the «عروض الأسعار» section)."""
+	try:
+		return _archive(frappe.get_doc(CASE, case))
+	except Exception:
+		frappe.log_error(
+			title=_("The customer's file was not saved in the database"),
+			reference_doctype=CASE,
+			reference_name=case,
+		)
+		return None
+
+
+def _archive(case) -> str | None:
+	folder = folder_of(case)
+	if not folder:
+		return None
+	quotes = _quotes(case.name)
+	for log in frappe.get_all(
+		SEND_LOG, {"case": case.name}, ["quotation", "sent_at", "file"], order_by="sent_at asc"
+	):
+		title = "{0} {1} - {2} - {3}".format(
+			_("Price Quote"), _customer(case), log.quotation, _stamp(log.sent_at)
+		)
+		_copy(folder, log.file, QUOTE_KIND, title, getdate(log.sent_at))
+	sent = set(frappe.get_all(SEND_LOG, {"case": case.name}, pluck="file"))
+	calls = frappe.get_all(CALL, {"case": case.name}, pluck="name")
+	for doctype, names in ((CASE, [case.name]), (QUOTE, [q.name for q in quotes]), (CALL, calls)):
+		for row in frappe.get_all(
+			"File",
+			{"attached_to_doctype": doctype, "attached_to_name": ("in", names or [""]), "is_folder": 0},
+			["name", "file_name", "creation"],
+		):
+			if row.name not in sent:
+				title = os.path.splitext(cstr(row.file_name))[0]
+				_copy(folder, row.name, PLAIN_KIND, title, getdate(row.creation))
+	_case_file(case, quotes, folder)
+	return folder
+
+
+# --- the folder ----------------------------------------------------------------------------------
+
+
+def folder_of(case) -> str | None:
+	"""عروض الأسعار / year / month / customer - case, made as needed; the last one closed."""
+	root = frappe.db.get_value(lib.SECTION, {"local_folder": ROOT_FOLDER})
+	if not root:
+		return None
+	opened = getdate(case.creation)
+	year = _section(root, str(opened.year), opened.year)
+	month = _section(year, MONTHS[opened.month - 1], opened.month)
+	name = "{0} - {1}".format(_customer(case), case.name).replace("/", "-")
+	return _section(month, name, 0, restricted=True)
+
+
+def _section(parent: str, name: str, order: int, restricted: bool = False) -> str:
+	there = frappe.db.get_value(lib.SECTION, {"parent_section": parent, "section_name": name})
+	if there:
+		return there
+	above = frappe.db.get_value(lib.SECTION, parent, "local_folder")
+	return (
+		frappe.get_doc(
+			{
+				"doctype": lib.SECTION,
+				"section_name": name,
+				"parent_section": parent,
+				"sort_order": order,
+				"local_folder": "/".join(p for p in (above, name) if p) if above else None,
+				"restricted": int(restricted),
+				"roles": [{"role": role, "can_upload": 0} for role in COST_ROLES] if restricted else [],
+			}
+		)
+		.insert(ignore_permissions=True)
+		.name
+	)
+
+
+# --- the files -----------------------------------------------------------------------------------
+
+
+def _copy(folder: str, file_name: str | None, kind: str, title: str, doc_date) -> str | None:
+	"""A file of the case copied into its folder, unless the folder has it already."""
+	if not file_name or not frappe.db.exists("File", file_name):
+		return None
+	source = frappe.get_doc("File", file_name)
+	content = source.get_content()
+	if isinstance(content, str):
+		content = content.encode()
+	return _put(folder, source.file_name, content, kind, title, doc_date)
+
+
+def _put(folder: str, file_name: str, content: bytes, kind: str, title: str, doc_date) -> str | None:
+	digest = hashlib.md5(content).hexdigest()  # Frappe's own content hash
+	if frappe.db.exists(lib.FILE, {"section": folder, "content_hash": digest}):
+		return None
+	copy = frappe.get_doc(
+		{"doctype": "File", "file_name": file_name, "content": content, "is_private": 1}
+	).insert(ignore_permissions=True)
+	return (
+		frappe.get_doc(
+			{
+				"doctype": lib.FILE,
+				"section": folder,
+				"title": title,
+				"kind": kind,
+				"doc_date": doc_date,
+				"file": copy.file_url,
+			}
+		)
+		.insert(ignore_permissions=True)
+		.name
+	)
+
+
+# --- the case file -------------------------------------------------------------------------------
+
+
+def _stamp(value) -> str:
+	"""dd-mm-yyyy الساعة hh-mm ص/م, as the company names its files."""
+	value = frappe.utils.get_datetime(value)
+	return "{0} {1}".format(value.strftime(STAMP), AM_PM[value.strftime("%p")])
+
+
+def _customer(case) -> str:
+	return cstr(case.customer_name or case.customer or case.name).strip()
+
+
+def _quotes(case: str) -> list:
+	return frappe.get_all(
+		QUOTE,
+		{"sp_case": case},
+		[
+			"name",
+			"sp_version",
+			"sp_option_label",
+			"transaction_date",
+			"docstatus",
+			"status",
+			"grand_total",
+			"sp_total_cost",
+			"sp_margin_pct",
+		],
+		order_by="creation asc",
+	)
+
+
+def _case_file(case, quotes: list, folder: str) -> str | None:
+	from frappe.utils.pdf import get_pdf
+
+	stamp = _stamp(frappe.utils.now_datetime())
+	title = "{0} {1} - {2}".format(_("Case File"), _customer(case), case.name)
+	pdf = get_pdf(case_file_html(case, quotes))
+	return _put(folder, f"{title} - {stamp}.pdf", pdf, CASE_FILE_KIND, title, getdate())
+
+
+def _table(heads: list, rows: list) -> str:
+	if not rows:
+		return "<p class='none'>{0}</p>".format(_("None"))
+	head = "".join(f"<th>{escape_html(h)}</th>" for h in heads)
+	cells = ("".join(f"<td>{escape_html(cstr(c))}</td>" for c in r) for r in rows)
+	body = "".join(f"<tr>{c}</tr>" for c in cells)
+	return f"<table><tr>{head}</tr>{body}</table>"
+
+
+def _who(user: str | None) -> str:
+	return get_fullname(user) if user else ""
+
+
+def _when(value) -> str:
+	return format_datetime(value, "dd-MM-yyyy HH:mm") if value else ""
+
+
+def case_file_html(case, quotes: list | None = None) -> str:
+	"""The case file: everything the case knows, with the cost and margin of every version."""
+	quotes = _quotes(case.name) if quotes is None else quotes
+	money = frappe.utils.fmt_money
+	facts = [
+		(_("Customer"), _customer(case)),
+		(_("Mobile"), case.mobile),
+		(_("Case"), case.name),
+		(_("Status"), _(case.status)),
+		(_("Channel"), case.channel),
+		(_("Source"), case.source),
+		(_("Campaign"), case.campaign),
+		(_("Systems"), ", ".join(r.system_type for r in case.get("system_types") or [])),
+		(_("Location"), case.location_text),
+		(_("Payment Method"), case.payment_method),
+		(_("Requested By"), _who(case.requested_by)),
+		(_("Quote Creator"), _who(case.quote_creator)),
+		(_("Follow-up Owner"), _who(case.follow_up_owner)),
+		(_("Opened On"), _when(case.creation)),
+		(_("Indicative Price"), money(case.indicative_price) if case.indicative_price else ""),
+	]
+	facts_html = _table([_("Field"), _("Value")], [f for f in facts if cstr(f[1]).strip()])
+	versions = _table(
+		[_("Quote"), _("Version"), _("Date"), _("Status"), _("Total"), _("Cost"), _("Margin %")],
+		[
+			(
+				q.name + (" ✔" if q.name == case.accepted_quotation else ""),
+				"{0}{1}".format(q.sp_version or "", q.sp_option_label or ""),
+				frappe.utils.formatdate(q.transaction_date, "dd-MM-yyyy"),
+				_(q.status),
+				money(q.grand_total),
+				money(q.sp_total_cost),
+				"{0}%".format(flt(q.sp_margin_pct, 1)),
+			)
+			for q in quotes
+		],
+	)
+	sends = _table(
+		[_("Quote"), _("Sent On"), _("Sent By"), _("Channel")],
+		[
+			(r.quotation, _when(r.sent_at), _who(r.sent_by), _(r.channel))
+			for r in frappe.get_all(
+				SEND_LOG,
+				{"case": case.name},
+				["quotation", "sent_at", "sent_by", "channel"],
+				order_by="sent_at asc",
+			)
+		],
+	)
+	calls = _table(
+		[_("Call Time"), _("Result"), _("Note"), _("Logged By"), _("Next Call")],
+		[
+			(_when(r.call_time), r.result, strip_html(cstr(r.note)), _who(r.logged_by), _when(r.next_call_at))
+			for r in frappe.get_all(
+				CALL,
+				{"case": case.name},
+				["call_time", "result", "note", "logged_by", "next_call_at"],
+				order_by="call_time asc",
+			)
+		],
+	)
+	owners = _table(
+		[_("Role"), _("From"), _("To"), _("Date"), _("Reason")],
+		[
+			(_(r.role_kind), _who(r.from_user), _who(r.to_user), _when(r.from_date), r.reason)
+			for r in case.get("owner_history") or []
+		],
+	)
+	station = frappe.db.get_value(STATION, {"case": case.name})
+	result = [
+		(_("Won On"), _when(case.won_on)),
+		(_("Accepted Quote"), case.accepted_quotation),
+		(_("Station"), station),
+		(_("Lost On"), _when(case.lost_on)),
+		(_("Lost Reason"), case.lost_reason),
+		(_("Lost Note"), strip_html(cstr(case.lost_note))),
+	]
+	result_html = _table([_("Field"), _("Value")], [r for r in result if cstr(r[1]).strip()])
+	request = strip_html(cstr(case.request_notes)).strip()
+	parts = [
+		(_("The Customer and the Request"), facts_html + (f"<p>{escape_html(request)}</p>" * bool(request))),
+		(_("Quote Versions"), versions),
+		(_("Sends to the Customer"), sends),
+		(_("Calls"), calls),
+		(_("Owner Changes"), owners),
+		(_("Result"), result_html),
+	]
+	heading = escape_html("{0}: {1} - {2}".format(_("Case File"), _customer(case), case.name))
+	printed = escape_html("{0}: {1}".format(_("Printed On"), _stamp(frappe.utils.now_datetime())))
+	sections = "".join(f"<h2>{escape_html(h)}</h2>{body}" for h, body in parts)
+	return f"""<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><style>
+body {{ font-family: Calibri, sans-serif; font-weight: bold; color: #222; }}
+h1 {{ color: {NAVY}; border-bottom: 3px solid {ORANGE}; padding-bottom: 4px; }}
+h2 {{ color: {NAVY}; margin-top: 18px; }}
+table {{ width: 100%; border-collapse: collapse; }}
+th {{ background: {NAVY}; color: #fff; }}
+th, td {{ border: 1px solid #999; padding: 4px 6px; text-align: right; }}
+.none {{ color: #777; }}
+</style></head><body><h1>{heading}</h1>
+<p>{printed}</p>{sections}</body></html>"""

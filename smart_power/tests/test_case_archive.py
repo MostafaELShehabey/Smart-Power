@@ -1,0 +1,104 @@
+"""The customer's file in the database: every case's quotes, files and history in «عروض الأسعار»
+by year and month (Eng. Mohamed, 20-12-2026)."""
+
+from unittest.mock import patch
+
+import frappe
+from frappe.tests import IntegrationTestCase
+from frappe.utils import getdate
+
+from smart_power.sp_core import library as lib
+from smart_power.sp_core.documents import seed_quote_template
+from smart_power.sp_quotes.quote_send import send_quote
+from smart_power.sp_sales import case_archive
+from smart_power.tests.test_quote_send import blank_pdf
+from smart_power.tests.utils import load_erpnext_test_data, make_quotation, make_user, set_setting
+
+load_erpnext_test_data()
+
+
+def stand_in_pdf(html, *args, **kwargs):
+	# CI has no Chromium: the case file's HTML stands in for its PDF
+	return html.encode()
+
+
+class TestCaseArchive(IntegrationTestCase):
+	def setUp(self):
+		if frappe.utils.get_assets_json() is None:
+			patcher = patch("frappe.utils.get_assets_json", return_value={})
+			patcher.start()
+			self.addCleanup(patcher.stop)
+		for patcher in (
+			patch("frappe.get_print", return_value=blank_pdf()),
+			patch("frappe.utils.pdf.get_pdf", side_effect=stand_in_pdf),
+		):
+			patcher.start()
+			self.addCleanup(patcher.stop)
+		seed_quote_template()
+		set_setting(followup_delay_days=2, default_quote_print_format="SP Quotation")
+		if not frappe.db.exists(lib.SECTION, {"local_folder": case_archive.ROOT_FOLDER}):
+			frappe.get_doc(
+				{
+					"doctype": lib.SECTION,
+					"section_name": "عروض الأسعار",
+					"local_folder": case_archive.ROOT_FOLDER,
+				}
+			).insert(ignore_permissions=True)
+		self.quote = make_quotation()
+		self.case = frappe.get_doc("SP Case", self.quote.sp_case)
+
+	def files(self, folder, kind=None):
+		filters = {"section": folder, **({"kind": kind} if kind else {})}
+		return frappe.get_all(lib.FILE, filters, ["title", "kind", "version"], order_by="creation asc")
+
+	def test_a_send_puts_the_quote_and_the_case_file_in_the_year_and_month(self):
+		send_quote(self.quote.name)
+		folder = case_archive.folder_of(self.case)
+		month = frappe.db.get_value(lib.SECTION, folder, "parent_section")
+		year = frappe.db.get_value(lib.SECTION, month, "parent_section")
+		opened = getdate(self.case.creation)
+		self.assertEqual(
+			[frappe.db.get_value(lib.SECTION, s, "section_name") for s in (year, month)],
+			[str(opened.year), case_archive.MONTHS[opened.month - 1]],
+		)
+		self.assertIn(self.case.name, frappe.db.get_value(lib.SECTION, folder, "section_name"))
+		sent = self.files(folder, case_archive.QUOTE_KIND)
+		self.assertEqual(len(sent), 1)
+		self.assertIn(self.quote.name, sent[0].title)
+		self.assertEqual(len(self.files(folder, case_archive.CASE_FILE_KIND)), 1)
+
+	def test_the_case_files_are_copied_once(self):
+		frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": "تحليل سعر.xlsx",
+				"content": b"the price analysis " + frappe.generate_hash().encode(),
+				"attached_to_doctype": "SP Case",
+				"attached_to_name": self.case.name,
+				"is_private": 1,
+			}
+		).insert(ignore_permissions=True)
+		folder = case_archive.archive(self.case.name)
+		case_archive.archive(self.case.name)
+		self.assertEqual([f.title for f in self.files(folder, case_archive.PLAIN_KIND)], ["تحليل سعر"])
+
+	def test_the_case_file_has_every_version_with_its_cost_and_margin(self):
+		html = case_archive.case_file_html(self.case)
+		self.assertIn(self.quote.name, html)
+		self.assertIn(frappe.utils.fmt_money(self.quote.grand_total), html)
+		self.assertIn("%", html)
+		self.assertIn('dir="rtl"', html)
+
+	def test_only_the_cost_roles_see_the_customer_folder(self):
+		folder = case_archive.archive(self.case.name)
+		creator = make_user("sp.archive.creator@example.com", ("quote_creator",))
+		intake = make_user("sp.archive.intake@example.com", ("lead_intake",))
+		self.assertTrue(lib.rights(creator)[folder][0])
+		self.assertFalse(lib.rights(intake)[folder][0])
+
+	def test_a_case_won_or_lost_fills_its_folder(self):
+		with patch.object(case_archive, "queue") as queued:
+			self.case.reload()
+			self.case.status = "Lost"
+			case_archive.on_case_change(self.case)
+		queued.assert_called_once_with(self.case.name)

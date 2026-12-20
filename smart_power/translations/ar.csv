@@ -4917,3 +4917,12 @@ Too large for the server ({0}),أكبر من المسموح على السيرف�
 Where Does «{0}» Go?,الفولدر «{0}» يتحط فين؟
 {0} of {1} files uploaded,اترفع {0} من {1} ملف
 SP Database Manager,مدير قاعدة البيانات
+Price Quote,عرض سعر
+Case File,ملف الحالة
+Opened On,تاريخ فتح الحالة
+Sent On,تاريخ الإرسال
+Owner Changes,تغيير المسؤولين
+Printed On,تاريخ الطباعة
+The Customer and the Request,العميل والطلب
+Sends to the Customer,مرات الإرسال للعميل
+The customer's file was not saved in the database,ملف العميل مااتحفظش في قاعدة البيانات
