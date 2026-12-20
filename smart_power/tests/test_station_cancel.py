@@ -1,5 +1,7 @@
 """Cancel a station after the deposit (SP-176): refunds, reservations, orders, the site's goods."""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import flt, today
@@ -110,7 +112,9 @@ class TestStationCancel(IntegrationTestCase):
 		self.assertTrue(
 			frappe.db.count("Stock Reservation Entry", {"voucher_no": self.so, "docstatus": 1})
 		)  # the deposit reserved the one in stock
-		result = self.cancel()
+		with patch("smart_power.sp_sales.case_archive.queue") as archived:
+			result = self.cancel()
+		archived.assert_called_once_with(self.case)  # the Lost result goes into the customer's file
 		[name] = result["refunds"]
 		refund = frappe.get_doc(ENTRY, name)
 		self.assertEqual(

@@ -13,7 +13,9 @@ case's request. It holds:
 
 It is filled when a version is sent and when the case is won or lost; a file already in the folder
 is not copied again. The folder is closed: only the roles that see cost (the price analysis is in
-it) and the database managers see it. Filling it never stops a send: a failure is logged.
+it) and the database managers see it. Filling it never stops a send: a failure is logged, and a file
+that cannot be copied is logged and left out, the rest and the case file still go in. The folder is
+the case's: when the customer's name changes it is named again, not made again.
 """
 
 import hashlib
@@ -96,7 +98,7 @@ def _archive(case) -> str | None:
 		title = "{0} {1} - {2} - {3}".format(
 			_("Price Quote"), _customer(case), log.quotation, _stamp(log.sent_at)
 		)
-		_copy(folder, log.file, QUOTE_KIND, title, getdate(log.sent_at))
+		_try_copy(case, folder, log.file, QUOTE_KIND, title, getdate(log.sent_at))
 	sent = set(frappe.get_all(SEND_LOG, {"case": case.name}, pluck="file"))
 	calls = frappe.get_all(CALL, {"case": case.name}, pluck="name")
 	for doctype, names in ((CASE, [case.name]), (QUOTE, [q.name for q in quotes]), (CALL, calls)):
@@ -107,7 +109,7 @@ def _archive(case) -> str | None:
 		):
 			if row.name not in sent:
 				title = os.path.splitext(cstr(row.file_name))[0]
-				_copy(folder, row.name, PLAIN_KIND, title, getdate(row.creation))
+				_try_copy(case, folder, row.name, PLAIN_KIND, title, getdate(row.creation))
 	_case_file(case, quotes, folder)
 	return folder
 
@@ -142,7 +144,29 @@ def folder_of(case) -> str | None:
 	year = _section(root, str(opened.year), opened.year)
 	month = _section(year, MONTHS[opened.month - 1], opened.month)
 	name = "{0} - {1}".format(_customer(case), case.name).replace("/", "-")
-	return _section(month, name, 0, restricted=True)
+	return _case_folder(root, case, name) or _section(month, name, 0, restricted=True)
+
+
+def _case_folder(root: str, case, name: str) -> str | None:
+	"""The folder the case has already, by its case number: named again when the customer's name
+	changed since, so the case keeps one folder."""
+	tail = " - {0}".format(case.name).replace("/", "-")
+	under = "{0}/".format(frappe.db.get_value(lib.SECTION, root, "local_folder"))  # ROOT_FOLDER
+	rows = frappe.get_all(
+		lib.SECTION,
+		{"restricted": 1, "section_name": ("like", "%" + tail), "local_folder": ("like", under + "%")},
+		["name", "section_name", "local_folder"],
+		order_by="creation asc",
+	)
+	found = next((r for r in rows if r.section_name.endswith(tail)), None)
+	if not found:
+		return None
+	if found.section_name != name:
+		above = found.local_folder.rsplit("/", 1)[0]
+		frappe.db.set_value(
+			lib.SECTION, found.name, {"section_name": name, "local_folder": f"{above}/{name}"}
+		)
+	return found.name
 
 
 def _section(parent: str, name: str, order: int, restricted: bool = False) -> str:
@@ -170,6 +194,23 @@ def _section(parent: str, name: str, order: int, restricted: bool = False) -> st
 # --- the files -----------------------------------------------------------------------------------
 
 
+def _try_copy(case, folder: str, file_name: str | None, kind: str, title: str, doc_date) -> str | None:
+	"""A file that cannot be read or stored (deleted from the disk, refused by Frappe) is logged and
+	left out: the other files and the case file still go into the folder."""
+	frappe.db.savepoint("sp_case_archive_file")
+	try:
+		return _copy(folder, file_name, kind, title, doc_date)
+	except Exception:
+		frappe.db.rollback(save_point="sp_case_archive_file")
+		frappe.log_error(
+			title=_("A file of the case was not copied to the customer's file"),
+			message="{0}: {1}\n\n{2}".format(file_name, title, frappe.get_traceback()),
+			reference_doctype=CASE,
+			reference_name=case.name,
+		)
+		return None
+
+
 def _copy(folder: str, file_name: str | None, kind: str, title: str, doc_date) -> str | None:
 	"""A file of the case copied into its folder, unless the folder has it already."""
 	if not file_name or not frappe.db.exists("File", file_name):
@@ -182,12 +223,17 @@ def _copy(folder: str, file_name: str | None, kind: str, title: str, doc_date) -
 
 
 def _put(folder: str, file_name: str, content: bytes, kind: str, title: str, doc_date) -> str | None:
-	digest = hashlib.md5(content).hexdigest()  # Frappe's own content hash
-	if frappe.db.exists(lib.FILE, {"section": folder, "content_hash": digest}):
+	digest = hashlib.md5(content, usedforsecurity=False).hexdigest()  # Frappe's own content hash
+	if _has(folder, digest):
 		return None
 	copy = frappe.get_doc(
 		{"doctype": "File", "file_name": file_name, "content": content, "is_private": 1}
 	).insert(ignore_permissions=True)
+	# Frappe saves a JPEG again without its EXIF, so its copy is not the bytes it was given: the
+	# folder may have this photo already, under the hash of what was saved
+	if copy.content_hash != digest and _has(folder, copy.content_hash):
+		frappe.delete_doc("File", copy.name, ignore_permissions=True)
+		return None
 	return (
 		frappe.get_doc(
 			{
@@ -201,6 +247,12 @@ def _put(folder: str, file_name: str, content: bytes, kind: str, title: str, doc
 		)
 		.insert(ignore_permissions=True)
 		.name
+	)
+
+
+def _has(folder: str, content_hash: str | None) -> bool:
+	return bool(content_hash) and bool(
+		frappe.db.exists(lib.FILE, {"section": folder, "content_hash": content_hash})
 	)
 
 

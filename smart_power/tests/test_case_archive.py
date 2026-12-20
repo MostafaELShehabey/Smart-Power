@@ -95,6 +95,61 @@ class TestCaseArchive(IntegrationTestCase):
 		case_archive.archive(self.case.name)
 		self.assertEqual([f.title for f in self.files(folder, case_archive.PLAIN_KIND)], ["تحليل سعر"])
 
+	def attach(self, file_name, content):
+		return frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": file_name,
+				"content": content,
+				"attached_to_doctype": "SP Case",
+				"attached_to_name": self.case.name,
+				"is_private": 1,
+			}
+		).insert(ignore_permissions=True)
+
+	def test_a_file_that_cannot_be_read_is_left_out_and_the_rest_goes_in(self):
+		import os
+
+		gone = self.attach("ضاع.xlsx", b"deleted from the disk " + frappe.generate_hash().encode())
+		self.attach("تحليل سعر.xlsx", b"the price analysis " + frappe.generate_hash().encode())
+		os.remove(gone.get_full_path())
+		folder = case_archive.archive(self.case.name)
+		self.assertTrue(folder)
+		self.assertEqual([f.title for f in self.files(folder, case_archive.PLAIN_KIND)], ["تحليل سعر"])
+		self.assertEqual(len(self.files(folder, case_archive.CASE_FILE_KIND)), 1)
+		self.assertTrue(
+			frappe.db.exists("Error Log", {"reference_doctype": "SP Case", "reference_name": self.case.name})
+		)
+
+	def test_a_photo_frappe_saves_again_is_copied_once(self):
+		"""A JPEG that kept its EXIF (uploaded before the site strips it) is saved without it in the
+		folder: its copy has other bytes than the photo, and is still found the next time."""
+		import io
+
+		from PIL import Image
+
+		exif = Image.Exif()
+		exif[0x010F] = "Maker"  # sp-allow-number: the EXIF tag of the camera's maker
+		stream = io.BytesIO()
+		Image.effect_noise((64, 48), 40).convert("RGB").save(stream, "JPEG", exif=exif)
+		strip = "strip_exif_metadata_from_uploaded_images"
+		with self.change_settings("System Settings", {strip: 0}):
+			self.attach(f"الموقع {frappe.generate_hash(length=6)}.jpg", stream.getvalue())
+		with self.change_settings("System Settings", {strip: 1}):
+			folder = case_archive.archive(self.case.name)
+			self.assertEqual(case_archive.archive(self.case.name), folder)
+		self.assertEqual(len(self.files(folder, case_archive.PLAIN_KIND)), 1)
+
+	def test_the_folder_stays_the_cases_when_the_customer_is_named_again(self):
+		folder = case_archive.archive(self.case.name)
+		frappe.db.set_value("SP Case", self.case.name, "customer_name", "الاسم بعد التصحيح")
+		self.case.reload()
+		self.assertEqual(case_archive.folder_of(self.case), folder)
+		name, local = frappe.db.get_value(lib.SECTION, folder, ["section_name", "local_folder"])
+		self.assertEqual(name, f"الاسم بعد التصحيح - {self.case.name}")
+		self.assertTrue(local.endswith(name))
+		self.assertEqual(case_archive.archive(self.case.name), folder)
+
 	def test_the_case_file_has_every_version_with_its_cost_and_margin(self):
 		html = case_archive.case_file_html(self.case)
 		self.assertIn(self.quote.name, html)

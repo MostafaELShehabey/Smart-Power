@@ -409,6 +409,10 @@ def _close(doc, reason: str, refund_total: float, lines: list[dict]) -> None:
 		if lost:
 			values["lost_reason"] = lost
 		frappe.db.set_value(CASE, doc.case, values)
+		# set without the case's own events: its customer's file gets the result here (20-12-2026)
+		from smart_power.sp_sales import case_archive
+
+		case_archive.queue(doc.case)
 
 
 def _review(doc, reason: str, refund_total: float) -> None:

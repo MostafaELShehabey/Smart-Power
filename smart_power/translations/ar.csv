@@ -4925,6 +4925,7 @@ Owner Changes,تغيير المسؤولين
 Printed On,تاريخ الطباعة
 The Customer and the Request,العميل والطلب
 Sends to the Customer,مرات الإرسال للعميل
+A file of the case was not copied to the customer's file,ملف من ملفات الحالة مااتنسخش في ملف العميل
 The customer's file was not saved in the database,ملف العميل مااتحفظش في قاعدة البيانات
 Open the Project {0},افتح المشروع {0}
 Customer's File,ملف العميل
