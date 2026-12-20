@@ -192,6 +192,31 @@ body .es-button[data-variant="solid"] {
 }
 .sp-new-menu { z-index: 1050; min-width: 200px; }
 
+/* One menu (Eng. Mohamed, 20-12-2026): no icon-only dock; the sidebar lists every menu with its icon
+ * and name, and the open menu's items under it (smart_power.menu in sp_shell.js). */
+body.sp-one-menu .dock { display: none !important; }
+body.sp-one-menu .body-sidebar .sidebar-header { display: none; }
+body.sp-one-menu .body-sidebar .standard-items-band > .navbar-modal-search-mobile,
+body.sp-one-menu .body-sidebar .standard-items-band > .sidebar-notification { display: block !important; }
+body.sp-one-menu .body-sidebar .dropdown-navbar-user { display: flex !important; }
+body.sp-one-menu .body-sidebar-top { flex: 0 0 auto !important; min-height: 0; }
+.sp-menus { display: flex; flex-direction: column; gap: 2px; padding: 0 8px; }
+.sp-menu {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 8px;
+	border-radius: 8px;
+	color: var(--ink-gray-8);
+	font-weight: 600;
+}
+.sp-menu:hover { background: var(--surface-gray-2); color: var(--ink-gray-9); text-decoration: none; }
+.sp-menu.active { background: var(--sp-navy); color: #fff; margin-bottom: 4px; }
+.sp-menu.active:hover { color: #fff; }
+.sp-menu .dock-item-icon { display: inline-flex; }
+.body-sidebar-container:not(.expanded) .sp-menu-label { display: none; }
+.sp-menu-tasks .item-anchor { position: relative; }
+
 /* Home (SP-38): the number cards */
 .sp-home-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 .sp-home-card { padding: 14px; cursor: pointer; border-inline-start: 4px solid var(--gray-300, #d1d5db); }
