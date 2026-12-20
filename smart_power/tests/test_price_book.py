@@ -296,7 +296,7 @@ class TestPriceBook(IntegrationTestCase):
 		tab = make_tab("_SP PB delete").name
 		first, second = (make_item("SP-PB-" + frappe.generate_hash(length=6)).name for _ in range(2))
 		table = make_table(tab, "Pipes", spec_columns="الضغط | الطول")
-		for code, specs in ((first, "20بار | 6م"), (second, "16بار | 4م")):
+		for code, specs in ((first, "20 بار | 6 م"), (second, "16 بار | 4 م")):
 			table.append("items", {"item_code": code, "specs": specs})
 		table.save()
 		row = next(r["row_name"] for r in book.get_tab(tab)["tables"][0]["rows"] if r["item_code"] == first)
@@ -305,7 +305,7 @@ class TestPriceBook(IntegrationTestCase):
 		book.delete_column(table.name, "الضغط")
 		table.reload()
 		self.assertEqual([r.item_code for r in table.items], [second])
-		self.assertEqual((table.spec_columns, table.items[0].specs), ("الطول", "4م"))
+		self.assertEqual((table.spec_columns, table.items[0].specs), ("الطول", "4 م"))
 		self.assertTrue(frappe.db.exists("Item", first))  # the item stays
 		self.assertRaises(frappe.PermissionError, book.delete_table, table.name)  # the admin's
 		frappe.set_user(self.camelia)
