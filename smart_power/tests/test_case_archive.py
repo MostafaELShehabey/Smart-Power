@@ -110,12 +110,14 @@ class TestCaseArchive(IntegrationTestCase):
 	def test_a_file_that_cannot_be_read_is_left_out_and_the_rest_goes_in(self):
 		import os
 
-		gone = self.attach("ضاع.xlsx", b"deleted from the disk " + frappe.generate_hash().encode())
-		self.attach("تحليل سعر.xlsx", b"the price analysis " + frappe.generate_hash().encode())
+		# names of their own: Frappe ends a file name another file has taken with a hash
+		tag = frappe.generate_hash(length=6)
+		gone = self.attach(f"ضاع {tag}.xlsx", b"deleted from the disk " + tag.encode())
+		self.attach(f"مقايسة {tag}.xlsx", b"the bill of quantities " + tag.encode())
 		os.remove(gone.get_full_path())
 		folder = case_archive.archive(self.case.name)
 		self.assertTrue(folder)
-		self.assertEqual([f.title for f in self.files(folder, case_archive.PLAIN_KIND)], ["تحليل سعر"])
+		self.assertEqual([f.title for f in self.files(folder, case_archive.PLAIN_KIND)], [f"مقايسة {tag}"])
 		self.assertEqual(len(self.files(folder, case_archive.CASE_FILE_KIND)), 1)
 		self.assertTrue(
 			frappe.db.exists("Error Log", {"reference_doctype": "SP Case", "reference_name": self.case.name})
