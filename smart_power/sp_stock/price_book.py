@@ -225,7 +225,8 @@ def delete_column(table: str, column: str) -> None:
 		left = [c for i, c in enumerate(_width(cells, n)) if i not in gone]
 		return " | ".join(left) if any(left) else None
 
-	doc.spec_columns = "\n".join(filter(None, (without(line) for line in head))) or None
+	kept = [without(line) for line in head]
+	doc.spec_columns = "\n".join(line for line in kept if line) or None
 	for r in doc.items:
 		lines = spec_lines(r.specs)
 		r.specs = without(lines[0]) if lines else None
