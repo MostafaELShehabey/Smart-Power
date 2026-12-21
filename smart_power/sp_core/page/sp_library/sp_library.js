@@ -552,8 +552,10 @@ class SPLibrary {
 			const now = current ? `<p class="text-muted"><bdi>${frappe.utils.escape_html(current)}</bdi></p>` : "";
 			dialog.fields_dict.state.$wrapper.html(`<p><b>${done}</b></p><p>${passed}</p>${now}`);
 		};
+		// closed by the user, the import stops; closed when it is done, it was not stopped (21-12-2026)
+		let finished = false;
 		dialog.onhide = () => {
-			stopped = true;
+			if (!finished) stopped = true;
 		};
 		dialog.show();
 		show();
@@ -596,6 +598,7 @@ class SPLibrary {
 			}
 		};
 		await Promise.all(Array.from({ length: SP_LIB_UPLOADS_AT_ONCE }, worker));
+		finished = true;
 		dialog.hide();
 		this.import_report(report, jobs.length, stopped);
 		this.load_tree();
