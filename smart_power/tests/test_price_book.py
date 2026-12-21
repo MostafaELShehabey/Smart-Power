@@ -344,6 +344,22 @@ class TestPriceBook(IntegrationTestCase):
 			frappe.set_user(self.camelia)  # reads the list, uploads to no folder
 			self.assertRaises(frappe.PermissionError, book.save_print, tab, BTC, section=folder)
 
+	def test_a_tab_is_added_and_deleted_with_its_tables_on_the_list(self):
+		name = "_SP PB new tab " + frappe.generate_hash(length=6)
+		frappe.set_user(self.aya)  # the pricing manager adds a tab, and does not delete one
+		self.assertEqual(book.add_tab(f"  {name}  "), name)
+		self.assertRaises(frappe.ValidationError, book.add_tab, name)  # there already
+		code = make_item("SP-PB-" + frappe.generate_hash(length=6)).name
+		table = make_table(name, "Fuses", [code])
+		self.assertRaises(frappe.PermissionError, book.delete_tab, name)
+		frappe.set_user("Administrator")
+		self.assertEqual(book.delete_tab(name), 1)
+		self.assertFalse(frappe.db.exists(book.TAB, name))
+		self.assertFalse(frappe.db.exists(book.TABLE, table.name))
+		self.assertTrue(frappe.db.exists("Item", code))  # the item stays
+		frappe.set_user(self.camelia)
+		self.assertRaises(frappe.PermissionError, book.add_tab, "x")
+
 	def test_a_note_is_written_on_the_list(self):
 		tab = make_tab("_SP PB notes").name
 		code = make_item("SP-PB-" + frappe.generate_hash(length=6)).name

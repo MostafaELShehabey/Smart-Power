@@ -171,10 +171,38 @@ def get_tabs() -> dict:
 		"tabs": [{**t, "tables": counts.get(t.name, 0)} for t in tabs],
 		"can_edit": bool(frappe.has_permission(TABLE, "write")),
 		"can_delete": bool(frappe.has_permission(TABLE, "delete")),
+		"can_add_tab": bool(frappe.has_permission(TAB, "create")),
+		"can_delete_tab": bool(frappe.has_permission(TAB, "delete")),
 		"can_edit_prices": bool(frappe.has_permission("Item Price", "write")),
 		"sees_cost": can_see_cost(),
 	}
 
+
+# --- adding and deleting a tab, on the price list itself (Eng. Mohamed, 21-12-2026) -----------------
+
+
+@frappe.whitelist(methods=["POST"])
+def add_tab(name: str) -> str:
+	"""A new tab, after the others, for who makes tables; returns its name."""
+	frappe.has_permission(TAB, "create", throw=True)
+	name = (name or "").strip()
+	if not name:
+		frappe.throw(_("Write the tab's name."))
+	if frappe.db.exists(TAB, name):
+		frappe.throw(_("There is a tab named {0} already.").format(frappe.bold(name)))
+	return frappe.get_doc({"doctype": TAB, "tab_name": name}).insert().name
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_tab(tab: str) -> int:
+	"""A tab deleted with its tables, by who deletes tabs (the admin); the items and their prices stay
+	in the system. Returns how many tables went with it."""
+	frappe.has_permission(TAB, "delete", throw=True)
+	tables = frappe.get_all(TABLE, {"tab": tab}, pluck="name")
+	for table in tables:
+		frappe.delete_doc(TABLE, table)
+	frappe.delete_doc(TAB, tab)
+	return len(tables)
 
 @frappe.whitelist()
 def set_note(row: str, note: str | None = None) -> str:

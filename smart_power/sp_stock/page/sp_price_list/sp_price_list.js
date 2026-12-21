@@ -80,6 +80,8 @@ class SPPriceList {
 			.sp-pb-spec { direction: ltr; text-align: center; white-space: nowrap; }
 			.sp-pb-rule.sp-editable { cursor: pointer; }
 			.sp-pb-note.sp-editable { cursor: pointer; }
+			.sp-pb-tab-delete { margin-inline-start: 8px; color: #c0392b; font-weight: bold; cursor: pointer; }
+			.sp-pb-tab-new { color: #1f4678; font-weight: bold; cursor: pointer; }
 		</style>`).appendTo(this.page.main);
 		this.$nav = $('<ul class="nav nav-tabs sp-pb-nav"></ul>').appendTo(this.page.main);
 		this.$body = $('<div class="sp-price-list"></div>').appendTo(this.page.main);
@@ -116,16 +118,57 @@ class SPPriceList {
 		this.$nav.empty();
 		const tabs = this.book.tabs.map((t) => ({ name: t.name, label: t.name })).concat([{ name: SP_ALL_ITEMS, label: __("All Items") }]);
 		tabs.forEach((t) => {
-			$(`<li class="nav-item"><a class="nav-link ${t.name === this.view ? "active" : ""}">${esc(t.label)}</a></li>`)
+			const $tab = $(`<li class="nav-item"><a class="nav-link ${t.name === this.view ? "active" : ""}">${esc(t.label)}</a></li>`)
 				.on("click", () => {
 					this.view = t.name;
 					this.render_nav();
 					this.refresh();
 				})
 				.appendTo(this.$nav);
+			// the tab open is deleted from its own ×, by the admin (Eng. Mohamed, 21-12-2026)
+			if (t.name === this.view && t.name !== SP_ALL_ITEMS && this.book.can_delete_tab) {
+				$(`<span class="sp-pb-tab-delete" title="${esc(__("Delete This Tab"))}">×</span>`)
+					.on("click", (e) => {
+						e.stopPropagation();
+						this.delete_tab(t.name);
+					})
+					.appendTo($tab.find("a"));
+			}
 		});
+		// a new tab, after the others (21-12-2026)
+		if (this.book.can_add_tab) {
+			$(`<li class="nav-item"><a class="nav-link sp-pb-tab-new">+ ${esc(__("New Tab"))}</a></li>`)
+				.on("click", () => this.add_tab())
+				.appendTo(this.$nav);
+		}
 		// the filters belong to All Items; a tab has its own search box
 		Object.values(this.filters).forEach((field) => field.$wrapper.toggle(this.view === SP_ALL_ITEMS));
+	}
+
+	add_tab() {
+		frappe.prompt(
+			{ fieldname: "name", label: __("Tab Name"), fieldtype: "Data", reqd: 1 },
+			async ({ name }) => {
+				const { message } = await frappe.call({ method: `${SP_BOOK_API}.add_tab`, type: "POST", args: { name } });
+				this.view = message;
+				this.load_tabs();
+			},
+			__("New Tab"),
+			__("Add")
+		);
+	}
+
+	delete_tab(tab) {
+		const esc = frappe.utils.escape_html;
+		const count = (this.book.tabs.find((t) => t.name === tab) || {}).tables || 0;
+		const question = count
+			? __("Delete the tab {0} with its {1} tables? The items and their prices stay in the system.", [esc(tab).bold(), count])
+			: __("Delete the tab {0}?", [esc(tab).bold()]);
+		frappe.confirm(question, async () => {
+			await frappe.call({ method: `${SP_BOOK_API}.delete_tab`, type: "POST", args: { tab }, freeze: true });
+			this.view = null;
+			this.load_tabs();
+		});
 	}
 
 	refresh(more = false) {
