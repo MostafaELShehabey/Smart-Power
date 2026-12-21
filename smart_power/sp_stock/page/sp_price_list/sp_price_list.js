@@ -363,8 +363,11 @@ class SPPriceList {
 			<thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody></tbody></table>`);
 		// the flow table's other title lines (m3/h, L/S), under the first
 		t.spec_head.slice(1).forEach((line) => {
-			const cells = lay(lead_blank, line, blank(columns.length), blank(details.length), blank(1));
-			$table.find("thead").append(`<tr>${cells.map((v) => `<th class="sp-pb-spec">${esc(v)}</th>`).join("")}</tr>`);
+			// only the flow table's own cells read left to right (m3/h, 0, 12 …)
+			const spec = line.map((v) => `<th class="sp-pb-spec">${esc(v)}</th>`);
+			const empty = (count) => blank(count).map(() => "<th></th>");
+			const cells = lay(empty(3), spec, empty(columns.length), empty(details.length), empty(1)); // sp-allow-number: item, model, unit
+			$table.find("thead").append(`<tr>${cells.join("")}</tr>`);
 		});
 		// the discounts under the column titles, as the sheet writes them (0.25 → 25%); a click changes them
 		if (columns.some((c) => t[c.rule])) {
