@@ -5030,3 +5030,13 @@ Delete the {0} rows ticked?,تمسح الـ {0} صفوف اللي متعلّم �
 Delete this row?,تمسح الصف ده؟
 Delete the column {0} from {1} and from every row?,تمسح العمود {0} من {1} ومن كل الصفوف؟
 "Nothing new: every file of the folder is in the database already, by its name or by the same content.","مافيش جديد: كل ملفات الفولدر موجودة في قاعدة البيانات قبل كده، بنفس الاسم أو بنفس المحتوى."
+Video Clip,فيديو
+PDF File,PDF
+Excel Sheet,إكسل
+Word Document,وورد
+PowerPoint Slides,باوربوينت
+Compressed Archive,ملف مضغوط
+CAD Drawing,رسمة أوتوكاد
+Text File,ملف نصي
+Other File,ملف
+Voice Clip,صوت

@@ -43,6 +43,19 @@ const SP_LIB_BADGES = [
 	[/^(pptx?)$/, "#c43e1c"],
 	[/^(mp3|amr|wav|m4a|ogg|opus)$/, "#7d3c98"],
 ];
+// the file's type in words under its preview (Eng. Mohamed, 21-12-2026): a sign, the type, its extension
+const SP_LIB_TYPES = [
+	[/^(jpe?g|png|gif|webp|bmp|heic|svg)$/, "🖼", "Photo", "#1f4678"],
+	[/^(mp4|webm|mov|m4v|ogv|avi|mkv|3gp)$/, "🎬", "Video Clip", "#d35400"],
+	[/^(mp3|amr|wav|m4a|ogg|opus|aac)$/, "🎤", "Voice Clip", "#7d3c98"],
+	[/^pdf$/, "📕", "PDF File", "#c0392b"],
+	[/^(xlsx?|xlsm|csv)$/, "📊", "Excel Sheet", "#1d6f42"],
+	[/^(docx?|rtf)$/, "📘", "Word Document", "#2b579a"],
+	[/^(pptx?)$/, "📙", "PowerPoint Slides", "#c43e1c"],
+	[/^(zip|rar|7z)$/, "🗜", "Compressed Archive", "#7f8c8d"],
+	[/^(dwg|dxf)$/, "📐", "CAD Drawing", "#16a085"],
+	[/^(txt)$/, "📄", "Text File", "#7f8c8d"],
+];
 
 frappe.pages["sp-library"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({ parent: wrapper, title: __("Smart Power Database"), single_column: true });
@@ -107,6 +120,8 @@ class SPLibrary {
 			.sp-lib-peek table { border-collapse: collapse; width: 100%; table-layout: fixed; }
 			.sp-lib-peek td { border: 1px solid #ddd; padding: 0 1px; white-space: nowrap; overflow: hidden; }
 			.sp-lib-peek div { white-space: nowrap; overflow: hidden; }
+			.sp-lib-type { display: block; margin-top: 3px; font-size: 11px; font-weight: bold; line-height: 1.3; }
+			.sp-lib-type small { display: block; font-weight: normal; color: var(--text-muted); direction: ltr; }
 			.sp-lib-badge { display: inline-flex; width: 72px; height: 54px; align-items: center; justify-content: center;
 				border-radius: 4px; color: #fff; font-weight: bold; font-size: 13px; }
 		</style>`).appendTo(page.main);
@@ -938,8 +953,14 @@ class SPLibrary {
 	// type; the kind stays in the hover text. A press opens the file.
 	preview(row) {
 		const $td = $('<td class="sp-lib-thumb"></td>').attr("title", __(row.kind));
-		if (!row.file) return $td.append('<span class="sp-lib-badge" style="background: #1f4678;">📝</span>');
+		if (!row.file) {
+			$td.append('<span class="sp-lib-badge" style="background: #1f4678;">📝</span>');
+			return $td.append($('<span class="sp-lib-type" style="color: #1f4678;"></span>').text(`📝 ${__("Note")}`));
+		}
 		const type = row.file.split(".").pop().toLowerCase();
+		const [, sign, word, tint] = SP_LIB_TYPES.find(([test]) => test.test(type)) || [null, "📎", "Other File", "#7f8c8d"];
+		const $type = $('<span class="sp-lib-type"></span>').css("color", tint).text(`${sign} ${__(word)}`);
+		if (__(word).toUpperCase() !== type.toUpperCase()) $("<small></small>").text(type.toUpperCase()).appendTo($type);
 		const $open = $('<a target="_blank" rel="noopener"></a>').attr("href", row.file).appendTo($td);
 		this.open_on_press($open, row);
 		if (row.thumb || SP_LIB_IMAGE.test(type)) {
@@ -961,7 +982,7 @@ class SPLibrary {
 			const colour = (SP_LIB_BADGES.find(([test]) => test.test(type)) || [null, "#7f8c8d"])[1];
 			$('<span class="sp-lib-badge"></span>').css("background", colour).text(type.toUpperCase()).appendTo($open);
 		}
-		return $td;
+		return $td.append($type); // under the preview, whichever it is
 	}
 
 	// the work done once the row comes into view, so a long folder does not fetch every file at once
