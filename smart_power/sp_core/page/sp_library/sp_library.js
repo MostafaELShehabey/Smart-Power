@@ -82,7 +82,7 @@ class SPLibrary {
 			.sp-lib-nav .nav-link.active { color: #1f4678; border-bottom: 3px solid #f2a23a; }
 			.sp-lib-crumbs { margin-bottom: 10px; font-weight: bold; }
 			.sp-lib-crumbs a { cursor: pointer; color: #1f4678; }
-			.sp-lib-crumbs a:last-child { color: inherit; cursor: default; }
+			.sp-lib-crumbs a:last-of-type { color: inherit; cursor: default; }
 			.sp-lib-back { margin-inline-end: 10px; }
 			.sp-lib-files table td, .sp-lib-files table th { vertical-align: middle; }
 			.sp-lib-where { color: var(--text-muted); font-size: 12px; }
@@ -92,8 +92,10 @@ class SPLibrary {
 			.sp-lib-folder:hover { border-color: #f2a23a; }
 			.sp-lib-folder.sp-lib-new { border-style: dashed; color: #1f4678; font-weight: bold; }
 			.sp-lib-folder .sp-lib-count { color: var(--text-muted); font-size: 11px; margin-inline-start: 6px; }
-			.sp-lib-folder .sp-lib-drop { margin-inline-start: 8px; color: var(--text-muted); border: 0; background: none; padding: 0 2px; }
-			.sp-lib-folder .sp-lib-drop:hover { color: var(--red-500, #e03131); }
+			.sp-lib-folder .sp-lib-drop { margin-inline-start: 8px; color: #e03131; border: 1px solid #e03131; border-radius: 4px; background: #fff; padding: 0 6px; font-size: 12px; }
+			.sp-lib-folder .sp-lib-drop:hover { color: #fff; background: #e03131; }
+			.sp-lib-crumbs .btn.sp-lib-drop-here { margin-inline-start: 16px; color: #e03131; border-color: #e03131; }
+			.sp-lib-crumbs .btn.sp-lib-drop-here:hover { color: #fff; background: #e03131; }
 			.sp-lib-folders.sp-lib-found { flex-direction: column; }
 			.sp-lib-group td { background: var(--subtle-fg); font-weight: bold; color: #1f4678; }
 			.sp-lib-path-sep { color: #f2a23a; margin: 0 4px; }
@@ -295,6 +297,12 @@ class SPLibrary {
 				.on("click", () => name !== this.section && this.open(name))
 				.appendTo(this.$crumbs);
 		});
+		// the folder you stand in deleted from here too, by the manager (Eng. Mohamed, 21-12-2026)
+		if (this.section && this.data.is_manager) {
+			$(`<button class="btn btn-default btn-sm sp-lib-drop-here">🗑 ${__("Delete This Folder")}</button>`)
+				.on("click", () => this.remove_folder(this.by_name[this.section]))
+				.appendTo(this.$crumbs);
+		}
 		const section = this.section && this.by_name[this.section];
 		this.page.btn_primary.prop("disabled", !(section && section.can_upload));
 		this.page.btn_primary.attr("title", section ? "" : __("Pick the section to upload to"));
@@ -333,7 +341,7 @@ class SPLibrary {
 				.appendTo($folders);
 			// any folder deleted by the database manager, as a file is (Eng. Mohamed, 21-12-2026)
 			if (this.data.is_manager) {
-				$(`<button class="sp-lib-drop">🗑</button>`)
+				$(`<button class="sp-lib-drop">🗑 ${__("Delete")}</button>`)
 					.attr("title", __("Delete the folder"))
 					.on("click", (e) => {
 						e.stopPropagation();
@@ -1182,6 +1190,10 @@ class SPLibrary {
 		frappe.confirm(message, async () => {
 			await frappe.call({ method: `${SP_LIB_API}.delete_folder`, type: "POST", args: { name: s.name } });
 			frappe.show_alert({ message: __("Folder deleted: {0}", [s.section_name]), indicator: "green" });
+			// standing in it, or in a folder inside it: back to the folder it was in
+			for (let o = this.by_name[this.section]; o; o = this.by_name[o.parent_section]) {
+				if (o.name === s.name) this.section = s.parent_section || null;
+			}
 			this.load_tree();
 		});
 	}

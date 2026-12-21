@@ -5059,3 +5059,4 @@ You cannot upload to this section.,مش مسموح لك ترفع في القسم
 The server refused it,السيرفر رفضه
 The folder «{0}» could not be made in the database.,الفولدر «{0}» مااتعملش في قاعدة البيانات.
 "A file larger than the server takes (100 MB) stays on the Drive: the record keeps its link.","الملف الأكبر من اللي السيرفر بيقبله (100 ميجا) بيفضل على الدرايف، والسجل بيحتفظ بلينكه."
+Delete This Folder,امسح الفولدر ده
