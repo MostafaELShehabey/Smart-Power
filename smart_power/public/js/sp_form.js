@@ -124,8 +124,8 @@ $(document).on("form-refresh", (e, frm) => {
 			}
 			e.preventDefault();
 			e.stopImmediatePropagation();
-			const grid = button.closest(".form-grid-container, .grid-field, .frappe-control");
-			const ticked = grid ? grid.querySelectorAll(".grid-body .grid-row-check:checked").length : 0;
+			// the number on the button («Delete 3 rows»): the rows ticked on the table's other pages count too
+			const ticked = cint((button.textContent.match(/\d+/) || [])[0]);
 			const question = button.matches(".grid-remove-rows") && ticked > 1
 				? __("Delete the {0} rows ticked?", [ticked])
 				: __("Delete this row?");

@@ -98,7 +98,7 @@ class SPLibrary {
 			.sp-lib-group td { background: var(--subtle-fg); font-weight: bold; color: #1f4678; }
 			.sp-lib-path-sep { color: #f2a23a; margin: 0 4px; }
 			.sp-lib-thumb { width: 84px; text-align: center; }
-			.sp-lib-viewer { position: fixed; inset: 0; z-index: 1060; background: rgba(15, 25, 40, 0.92); display: flex; flex-direction: column; }
+			.sp-lib-viewer { position: fixed; inset: 0; z-index: 1060; background: rgba(15, 25, 40, 0.92); display: flex; flex-direction: column; } /* sp-allow-number: a layer and a colour */
 			.sp-lib-viewer-bar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; color: #fff; background: #1f4678; }
 			.sp-lib-viewer-title { font-weight: bold; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 			.sp-lib-viewer-count { direction: ltr; color: #f2a23a; font-weight: bold; }
@@ -106,8 +106,8 @@ class SPLibrary {
 			.sp-lib-viewer-body img, .sp-lib-viewer-body video { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff; }
 			.sp-lib-viewer-body iframe { width: 100%; height: 100%; border: 0; background: #fff; }
 			.sp-lib-viewer-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 52px; height: 52px; border-radius: 50%; border: 0;
-				background: #f2a23a; color: #fff; font-size: 34px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
-			.sp-lib-viewer-arrow:disabled { opacity: 0.3; cursor: default; }
+				background: #f2a23a; color: #fff; font-size: 34px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); } /* sp-allow-number: a shadow */
+			.sp-lib-viewer-arrow:disabled { opacity: 0.3; cursor: default; } /* sp-allow-number: dimmed */
 			.sp-lib-viewer-prev { right: 10px; }
 			.sp-lib-viewer-next { left: 10px; }
 			.sp-lib-thumb a { position: relative; display: inline-block; }
@@ -121,7 +121,7 @@ class SPLibrary {
 			.sp-lib-peek table { border-collapse: collapse; width: 100%; table-layout: fixed; }
 			.sp-lib-peek td { border: 1px solid #ddd; padding: 0 1px; white-space: nowrap; overflow: hidden; }
 			.sp-lib-peek div { white-space: nowrap; overflow: hidden; }
-			.sp-lib-type { display: block; margin-top: 3px; font-size: 11px; font-weight: bold; line-height: 1.3; }
+			.sp-lib-type { display: block; margin-top: 3px; font-size: 11px; font-weight: bold; line-height: 1.3; } /* sp-allow-number: the lines of a text */
 			.sp-lib-type small { display: block; font-weight: normal; color: var(--text-muted); direction: ltr; }
 			.sp-lib-badge { display: inline-flex; width: 72px; height: 54px; align-items: center; justify-content: center;
 				border-radius: 4px; color: #fff; font-weight: bold; font-size: 13px; }
@@ -729,8 +729,9 @@ class SPLibrary {
 				const wait = () => {
 					clearTimeout(quiet);
 					quiet = setTimeout(() => {
-						xhr.abort();
+						// said before the abort, which says «Stopped» itself
 						reject(new Error(__("Nothing more of it was sent for {0} seconds.", [SP_LIB_UPLOAD_QUIET_S])));
+						xhr.abort();
 					}, SP_LIB_UPLOAD_QUIET_S * 1000); // sp-allow-number: milliseconds in a second
 				};
 				const end = () => {
@@ -751,15 +752,20 @@ class SPLibrary {
 				xhr.onload = () => {
 					end();
 					let answer = {};
+					let said = "";
 					try {
-						answer = JSON.parse(xhr.responseText);
+						answer = JSON.parse(xhr.responseText) || {};
+						said = JSON.parse(answer._server_messages || "[]")
+							.map((m) => JSON.parse(m).message)
+							.join(" ");
 					} catch {
 						// not JSON: the status says it
 					}
 					if (xhr.status === 200 && answer.message) return resolve(answer.message.file_url); // sp-allow-number: HTTP OK
 					if (xhr.status === 413) return reject(new Error(__("Too large for the server"))); // sp-allow-number: HTTP too large
-					const said = (answer._server_messages && JSON.parse(answer._server_messages)[0]) || answer.exception;
-					reject(new Error(String((said && (JSON.parse(said).message || said)) || xhr.statusText || xhr.status)));
+					// a deadlock has no message, only its exception: plain words, never read as JSON (that error
+					// was thrown here, the file was never answered for and the import stood still)
+					reject(new Error(String(said || answer.exception || answer.exc_type || xhr.statusText || xhr.status)));
 				};
 				xhr.onerror = () => {
 					end();
@@ -991,7 +997,7 @@ class SPLibrary {
 			return;
 		}
 		const page = `<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><style>
-			body { font-family: Calibri, Arial, sans-serif; font-size: 15px; line-height: 1.5; margin: 24px auto; max-width: 820px;
+			body { font-family: Calibri, Arial, sans-serif; font-size: 15px; line-height: 1.5; margin: 24px auto; max-width: 820px; /* sp-allow-number: the lines of a text */
 				padding: 0 24px; color: #222; } p, li, td, th, h1, h2, h3, h4 { unicode-bidi: plaintext; text-align: start; }
 			h1, h2, h3, h4 { color: #1f4678; } table { border-collapse: collapse; margin: 8px 0; }
 			td, th { border: 1px solid #ccc; padding: 4px 8px; } img { max-width: 100%; height: auto; }

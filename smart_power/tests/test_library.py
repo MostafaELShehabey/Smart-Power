@@ -298,7 +298,8 @@ class TestLibrary(IntegrationTestCase):
 		walk(seed["sections"])
 		for left in seed["left_out"]:
 			self.assertFalse([f for f in folders if f.split("/")[0] == left], left)
-		self.assertEqual(len(seed["sections"]), 10)  # sp-allow-number: the main sections (20-12-2026)
+		self.assertEqual(len(seed["sections"]), 9)  # sp-allow-number: the main sections (21-12-2026)
+		self.assertNotIn("لستة اسعار موردين", folders)  # put there by mistake, gone since 21-12-2026
 		for folder in ("أرقام حساب موردين", "اوراق العاملين سمارت باور", "أوراق المكتب والمحل"):
 			self.assertTrue(self.node(seed["sections"], folder)["restricted"], folder)
 
