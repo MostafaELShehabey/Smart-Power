@@ -45,6 +45,8 @@ KINDS = (
 )
 # the pictures a row shows small, and the size they are made at (Eng. Mohamed, 21-12-2026)
 IMAGE_EXTENSIONS = ("jpg", "jpeg", "png", "gif", "webp", "bmp")
+# a PDF is shown by its first page (21-12-2026)
+PDF_EXTENSION = "pdf"
 THUMBNAIL_PX = 160  # sp-allow-number: the small picture's side, not a business value
 THUMBNAIL_QUALITY = 80  # sp-allow-number: JPEG quality of the small picture
 READ_PTYPES = (None, "read", "select", "print", "email", "report", "export", "share")
@@ -274,18 +276,46 @@ def is_image(file_url: str | None) -> bool:
 	return bool(file_url) and file_url.rsplit(".", 1)[-1].lower() in IMAGE_EXTENSIONS
 
 
+def has_preview(file_url: str | None) -> bool:
+	"""A picture, or a PDF shown by its first page."""
+	return is_image(file_url) or (bool(file_url) and file_url.rsplit(".", 1)[-1].lower() == PDF_EXTENSION)
+
+
+def _first_page(content: bytes):
+	"""A PDF's first page as a picture, by pypdfium2 (pyproject.toml); None without it."""
+	try:
+		import pypdfium2 as pdfium
+	except ImportError:
+		return None
+	pdf = pdfium.PdfDocument(content)
+	try:
+		page = pdf[0]
+		width, height = page.get_size()
+		# drawn at twice the small picture's side, then made small, so the text stays sharp
+		scale = 2 * THUMBNAIL_PX / max(width, height, 1)  # sp-allow-number: twice the side
+		return page.render(scale=scale).to_pil()
+	finally:
+		pdf.close()
+
+
 def make_thumbnail(file_doc) -> None:
-	"""A picture's small copy, shown beside it in the list (Eng. Mohamed, 21-12-2026): a private file
-	attached to the same record, so it is seen by those who see the picture and goes with it. Made
-	here, as Frappe's own File.make_thumbnail writes under public/ only. A picture that cannot be read
-	keeps none."""
-	if file_doc.thumbnail_url or not is_image(file_doc.file_url):
+	"""A picture's small copy, or a PDF's first page, shown beside it in the list (Eng. Mohamed,
+	21-12-2026): a private file attached to the same record, so it is seen by those who see the file
+	and goes with it. Made here, as Frappe's own File.make_thumbnail writes under public/ only. A
+	picture or a PDF that cannot be read (a PDF with a password) keeps none."""
+	if file_doc.thumbnail_url or not has_preview(file_doc.file_url):
 		return
 	from PIL import Image, ImageOps
 
 	try:
-		with Image.open(BytesIO(file_doc.get_content())) as picture:
-			small = ImageOps.exif_transpose(picture).convert("RGB")
+		if is_image(file_doc.file_url):
+			with Image.open(BytesIO(file_doc.get_content())) as picture:
+				small = ImageOps.exif_transpose(picture).convert("RGB")
+		else:
+			page = _first_page(file_doc.get_content())
+			if page is None:
+				return
+			small = page.convert("RGB")
 		small.thumbnail((THUMBNAIL_PX, THUMBNAIL_PX))
 		out = BytesIO()
 		small.save(out, "JPEG", quality=THUMBNAIL_QUALITY)
@@ -413,7 +443,7 @@ def files(section: str | None = None, search: str | None = None, kind: str | Non
 	same = {"section": ("in", seen or [""]), "title": ("in", titles or [""])}
 	for r in frappe.get_all(FILE, same, ["section", "title"]):
 		versions[(r.section, r.title)] = versions.get((r.section, r.title), 0) + 1
-	pictures = [r.file for r in rows if is_image(r.file)] or [""]
+	pictures = [r.file for r in rows if has_preview(r.file)] or [""]
 	thumbs = dict(
 		frappe.get_all(
 			"File",

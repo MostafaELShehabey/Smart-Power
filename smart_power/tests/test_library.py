@@ -89,6 +89,18 @@ class TestLibrary(IntegrationTestCase):
 		text = next(r for r in lib.files(self.panels) if r["name"] == lib.add(self.panels, urls(b"t"))[0])
 		self.assertIsNone(text["thumb"])  # a file that is not a picture has none
 
+	def test_a_pdf_is_shown_by_its_first_page(self):
+		from PIL import Image
+
+		from smart_power.tests.test_quote_send import blank_pdf
+
+		pdf = blank_pdf() + b"%" + frappe.generate_hash().encode()  # a comment after the end: still read
+		name = lib.add(self.panels, json.dumps([uploaded(pdf, "datasheet.pdf").file_url]))[0]
+		row = next(r for r in lib.files(self.panels) if r["name"] == name)
+		self.assertTrue(row["thumb"])
+		with Image.open(frappe.get_doc("File", {"file_url": row["thumb"]}).get_full_path()) as page:
+			self.assertEqual(page.format, "JPEG")
+
 	def test_an_upload_leaves_no_public_copy(self):
 		public = uploaded(b"bank account " + frappe.generate_hash().encode(), "account.txt")
 		path = public.get_full_path()

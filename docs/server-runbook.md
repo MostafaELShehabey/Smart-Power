@@ -28,3 +28,10 @@ Check: upload a 90 MB file in the database's «استيراد فولدر من ا
 listed under «أكبر من المسموح على السيرفر».
 
 Backups grow with the videos: give the backup disk room for them.
+
+## The PDFs' first page (21-12-2026)
+
+The database shows a PDF by its first page, drawn by `pypdfium2` (in `pyproject.toml`). After the
+deploy, `bench setup requirements` (or `bench pip install pypdfium2`) installs it, then
+`bench migrate` runs `smart_power.patches.library_thumbnails` for the files already there. Without
+it, a PDF shows its red «PDF» badge and nothing fails.
