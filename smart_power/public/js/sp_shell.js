@@ -94,13 +94,29 @@ $(document).on("page-change", () => smart_power.shell.init());
 // hidden and the sidebar becomes one list: every menu with its icon and name, and the open menu's items
 // under it. A menu's row presses the dock's own button, so Frappe still opens it (and its roles).
 smart_power.menu = {
+	TRIES: 40, // sp-allow-number: times it looks for the sidebar and the dock on a fresh load
+	WAIT: 250, // sp-allow-number: ms between two looks
+
 	init() {
-		const container = document.querySelector(".body-sidebar-container");
-		if (!container || this.observer) return;
+		if (!document.querySelector(".body-sidebar-container")) return;
 		// Frappe draws the sidebar again for each menu, and moves "active" between the dock's buttons
-		this.observer = new MutationObserver(() => this.queue());
+		if (!this.observer) this.observer = new MutationObserver(() => this.queue());
 		this.init_observer();
 		this.draw();
+		this.retry();
+	},
+
+	// A form opened directly (a link, a refresh) gets its dock's buttons after its sidebar, and
+	// nothing in the sidebar changes after that: the menu was never drawn there. Until it has been
+	// drawn once, look again; later changes are the observer's.
+	retry(tries = 0) {
+		if (this.key !== undefined || this.retrying || tries >= this.TRIES) return;
+		this.retrying = setTimeout(() => {
+			this.retrying = null;
+			this.init_observer();
+			this.draw();
+			this.retry(tries + 1);
+		}, this.WAIT);
 	},
 
 	queue() {
@@ -177,7 +193,13 @@ smart_power.menu = {
 		if (!this.observer || !container) return;
 		this.observer.observe(container, { childList: true, subtree: true });
 		if (!dock) return;
-		this.observer.observe(dock, { subtree: true, attributes: true, attributeFilter: ["class"] });
+		// its buttons are made after the page (childList), and "active" moves between them (class)
+		this.observer.observe(dock, {
+			childList: true,
+			subtree: true,
+			attributes: true,
+			attributeFilter: ["class"],
+		});
 	},
 };
 
