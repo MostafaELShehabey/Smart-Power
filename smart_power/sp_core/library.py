@@ -307,6 +307,13 @@ def has_preview(file_url: str | None) -> bool:
 	return is_image(file_url) or (bool(file_url) and file_url.rsplit(".", 1)[-1].lower() == PDF_EXTENSION)
 
 
+def _bytes(file_doc) -> bytes:
+	"""A file's own bytes. Frappe's get_content alone reads a small PDF or picture as a windows-1250
+	text when it can: a PDF reader refuses that, and a copy saved from it is another file."""
+	content = file_doc.get_content(encodings=())
+	return content.encode() if isinstance(content, str) else content
+
+
 def _first_page(content: bytes):
 	"""A PDF's first page as a picture, by pypdfium2 (pyproject.toml); None without it."""
 	try:
@@ -335,10 +342,10 @@ def make_thumbnail(file_doc) -> None:
 
 	try:
 		if is_image(file_doc.file_url):
-			with Image.open(BytesIO(file_doc.get_content())) as picture:
+			with Image.open(BytesIO(_bytes(file_doc))) as picture:
 				small = ImageOps.exif_transpose(picture).convert("RGB")
 		else:
-			page = _first_page(file_doc.get_content())
+			page = _first_page(_bytes(file_doc))
 			if page is None:
 				return
 			small = page.convert("RGB")
@@ -374,7 +381,7 @@ def _private_copy(file_doc):
 		{
 			"doctype": "File",
 			"file_name": file_doc.file_name,
-			"content": file_doc.get_content(),
+			"content": _bytes(file_doc),
 			"is_private": 1,
 		}
 	).insert(ignore_permissions=True)
@@ -512,15 +519,13 @@ def peek(name: str) -> dict:
 	if kept is not None:
 		return kept
 	try:
-		content = frappe.get_doc("File", {"file_url": doc.file}).get_content()
-		if isinstance(content, str):
-			content = content.encode()
+		content = _bytes(frappe.get_doc("File", {"file_url": doc.file}))
 		if type_ in PEEK_SHEETS:
 			found = {"rows": _sheet_rows(content)}
 		elif type_ in PEEK_DOCUMENTS:
 			found = {"lines": _document_lines(content)}
 		else:
-			text = content.decode("utf-8", errors="replace")
+			text = content.decode("utf-8-sig", errors="replace")
 			found = {"lines": [_cut(line) for line in text.splitlines() if line.strip()][:PEEK_LINES]}
 	except Exception:
 		found = {}
@@ -540,7 +545,9 @@ def _sheet_rows(content: bytes) -> list[list[str]]:
 		out = []
 		for row in book.active.iter_rows(max_row=PEEK_SCAN, max_col=PEEK_COLUMNS, values_only=True):
 			cells = ["" if v is None else _cut(v) for v in row]
-			if any(cells):
+			while cells and not cells[-1]:  # the empty cells after the row's last one
+				cells.pop()
+			if cells:
 				out.append(cells)
 			if len(out) >= PEEK_LINES:
 				break

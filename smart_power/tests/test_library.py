@@ -86,7 +86,8 @@ class TestLibrary(IntegrationTestCase):
 		self.assertEqual((small.is_private, small.attached_to_name), (1, record.name))
 		with Image.open(small.get_full_path()) as picture:
 			self.assertLessEqual(max(picture.size), lib.THUMBNAIL_PX)
-		text = next(r for r in lib.files(self.panels) if r["name"] == lib.add(self.panels, urls(b"t"))[0])
+		other = lib.add(self.panels, urls(b"t"))[0]
+		text = next(r for r in lib.files(self.panels) if r["name"] == other)
 		self.assertIsNone(text["thumb"])  # a file that is not a picture has none
 
 	def test_a_pdf_is_shown_by_its_first_page(self):
@@ -98,6 +99,9 @@ class TestLibrary(IntegrationTestCase):
 		name = lib.add(self.panels, json.dumps([uploaded(pdf, "datasheet.pdf").file_url]))[0]
 		row = next(r for r in lib.files(self.panels) if r["name"] == name)
 		self.assertTrue(row["thumb"])
+		# the private copy is the file uploaded, byte for byte
+		with open(frappe.get_doc("File", {"file_url": row["file"]}).get_full_path(), "rb") as kept:
+			self.assertEqual(kept.read(), pdf)
 		with Image.open(frappe.get_doc("File", {"file_url": row["thumb"]}).get_full_path()) as page:
 			self.assertEqual(page.format, "JPEG")
 
