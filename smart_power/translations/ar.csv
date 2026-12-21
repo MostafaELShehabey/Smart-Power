@@ -5012,3 +5012,7 @@ Delete the tab {0}?,تحذف تاب {0}؟
 Write the tab's name.,اكتب اسم التاب.
 There is a tab named {0} already.,فيه تاب اسمه {0} قبل كده.
 "Delete the tab {0} with its {1} tables? The items and their prices stay in the system.","تحذف تاب {0} بجداوله الـ {1}؟ الأصناف وأسعارها بيفضلوا في السيستم."
+Open in a New Tab,افتحه في تاب جديد
+Close,اقفل
+Previous File,الملف اللي قبله
+Next File,الملف اللي بعده

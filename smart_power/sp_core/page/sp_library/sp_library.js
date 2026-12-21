@@ -28,6 +28,8 @@ const SP_LIB_SKIPPED = /^(desktop\.ini|thumbs\.db)$|^~\$/i; // the system's own 
 // first second, else a badge in the colour of its kind
 const SP_LIB_IMAGE = /^(jpe?g|png|gif|webp|bmp)$/;
 const SP_LIB_VIDEO = /^(mp4|webm|mov|m4v|ogv)$/;
+// the files that open over the page, with arrows between them (21-12-2026)
+const SP_LIB_VIEW = /^(jpe?g|png|gif|webp|bmp|pdf|mp4|webm|mov|m4v|ogv)$/;
 // a sheet, a document or a text: its first lines, written small (21-12-2026)
 const SP_LIB_PEEK = /^(xlsx|xlsm|docx|txt|csv)$/;
 const SP_LIB_BADGES = [
@@ -76,6 +78,18 @@ class SPLibrary {
 			.sp-lib-group td { background: var(--subtle-fg); font-weight: bold; color: #1f4678; }
 			.sp-lib-path-sep { color: #f2a23a; margin: 0 4px; }
 			.sp-lib-thumb { width: 84px; text-align: center; }
+			.sp-lib-viewer { position: fixed; inset: 0; z-index: 1060; background: rgba(15, 25, 40, 0.92); display: flex; flex-direction: column; }
+			.sp-lib-viewer-bar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; color: #fff; background: #1f4678; }
+			.sp-lib-viewer-title { font-weight: bold; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			.sp-lib-viewer-count { direction: ltr; color: #f2a23a; font-weight: bold; }
+			.sp-lib-viewer-body { flex: 1; display: flex; align-items: center; justify-content: center; padding: 12px 72px; min-height: 0; }
+			.sp-lib-viewer-body img, .sp-lib-viewer-body video { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff; }
+			.sp-lib-viewer-body iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+			.sp-lib-viewer-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 52px; height: 52px; border-radius: 50%; border: 0;
+				background: #f2a23a; color: #fff; font-size: 34px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
+			.sp-lib-viewer-arrow:disabled { opacity: 0.3; cursor: default; }
+			.sp-lib-viewer-prev { right: 10px; }
+			.sp-lib-viewer-next { left: 10px; }
 			.sp-lib-thumb a { position: relative; display: inline-block; }
 			.sp-lib-thumb img, .sp-lib-thumb video { width: 72px; height: 54px; object-fit: cover; border-radius: 4px;
 				border: 1px solid var(--border-color); background: var(--subtle-fg); display: block; }
@@ -324,6 +338,7 @@ class SPLibrary {
 				(b.doc_date || "").localeCompare(a.doc_date || "") ||
 				a.title.localeCompare(b.title)
 		);
+		this.shown = rows; // the order the viewer's arrows follow
 		let group = null;
 		rows.forEach((row) => {
 			if (row.section !== group) {
@@ -336,7 +351,8 @@ class SPLibrary {
 			const $tr = $("<tr></tr>").appendTo($body);
 			const $title = $("<td></td>").appendTo($tr);
 			if (row.file) {
-				$(`<a target="_blank" rel="noopener"></a>`).attr("href", row.file).text(row.title).appendTo($title);
+				const $link = $(`<a target="_blank" rel="noopener"></a>`).attr("href", row.file).text(row.title).appendTo($title);
+				this.open_on_press($link, row);
 			} else {
 				$(`<a href="#"></a>`)
 					.text(row.title)
@@ -766,6 +782,76 @@ class SPLibrary {
 		frappe.msgprint({ title: esc(row.title), message: html, wide: true });
 	}
 
+	// A picture, a PDF or a video opens over the page, with arrows to the file before and after it in
+	// the list as it is shown, so the next file is seen without closing this one (Eng. Mohamed,
+	// 21-12-2026). The keyboard's arrows move too (← the next, as the page reads right to left), Esc
+	// closes; a press with Ctrl, or the middle button, still opens the file in a new tab.
+	viewable(row) {
+		return !!row.file && SP_LIB_VIEW.test(row.file.split(".").pop().toLowerCase());
+	}
+
+	open_on_press($link, row) {
+		if (!this.viewable(row)) return;
+		$link.on("click", (e) => {
+			if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+			e.preventDefault();
+			this.view_file(row);
+		});
+	}
+
+	view_file(row) {
+		const list = this.shown.filter((r) => this.viewable(r));
+		let at = Math.max(0, list.findIndex((r) => r.name === row.name));
+		const esc = frappe.utils.escape_html;
+		this.$viewer && this.$viewer.remove();
+		const $viewer = (this.$viewer = $(`<div class="sp-lib-viewer" role="dialog" aria-modal="true">
+			<div class="sp-lib-viewer-bar">
+				<span class="sp-lib-viewer-title"></span>
+				<span class="sp-lib-viewer-count"></span>
+				<a class="btn btn-sm btn-default sp-lib-viewer-tab" target="_blank" rel="noopener">${esc(__("Open in a New Tab"))}</a>
+				<button class="btn btn-sm btn-default sp-lib-viewer-close" title="${esc(__("Close"))}">✕</button>
+			</div>
+			<div class="sp-lib-viewer-body"></div>
+			<button class="sp-lib-viewer-arrow sp-lib-viewer-prev" title="${esc(__("Previous File"))}">›</button>
+			<button class="sp-lib-viewer-arrow sp-lib-viewer-next" title="${esc(__("Next File"))}">‹</button>
+		</div>`).appendTo(document.body));
+		const show = () => {
+			const r = list[at];
+			const type = r.file.split(".").pop().toLowerCase();
+			$viewer.find(".sp-lib-viewer-title").text(r.title);
+			$viewer.find(".sp-lib-viewer-count").text(`${at + 1} / ${list.length}`);
+			$viewer.find(".sp-lib-viewer-tab").attr("href", r.file);
+			$viewer.find(".sp-lib-viewer-prev").prop("disabled", at === 0);
+			$viewer.find(".sp-lib-viewer-next").prop("disabled", at === list.length - 1);
+			const $body = $viewer.find(".sp-lib-viewer-body").empty();
+			if (SP_LIB_IMAGE.test(type)) $("<img alt=\"\">").attr("src", r.file).appendTo($body);
+			else if (SP_LIB_VIDEO.test(type)) $("<video controls playsinline></video>").attr("src", r.file).appendTo($body);
+			else $("<iframe></iframe>").attr("src", r.file).attr("title", r.title).appendTo($body);
+		};
+		const step = (by) => {
+			if (at + by < 0 || at + by >= list.length) return;
+			at += by;
+			show();
+		};
+		const close = () => {
+			$(document).off("keydown.sp_lib_viewer");
+			$viewer.remove();
+			if (this.$viewer === $viewer) this.$viewer = null;
+		};
+		$viewer.find(".sp-lib-viewer-prev").on("click", () => step(-1));
+		$viewer.find(".sp-lib-viewer-next").on("click", () => step(1));
+		$viewer.find(".sp-lib-viewer-close").on("click", close);
+		$(document).on("keydown.sp_lib_viewer", (e) => {
+			if (e.key === "Escape") close();
+			else if (e.key === "ArrowLeft") step(1);
+			else if (e.key === "ArrowRight") step(-1);
+			else return;
+			e.preventDefault();
+		});
+		frappe.router.once("change", close); // leaving the page closes it
+		show();
+	}
+
 	// what is in the file, small, in place of the kind's word (Eng. Mohamed, 21-12-2026): a picture's
 	// small copy, a video's first second (fetched when its row comes into view), else a badge with its
 	// type; the kind stays in the hover text. A press opens the file.
@@ -774,6 +860,7 @@ class SPLibrary {
 		if (!row.file) return $td.append('<span class="sp-lib-badge" style="background: #1f4678;">📝</span>');
 		const type = row.file.split(".").pop().toLowerCase();
 		const $open = $('<a target="_blank" rel="noopener"></a>').attr("href", row.file).appendTo($td);
+		this.open_on_press($open, row);
 		if (row.thumb || SP_LIB_IMAGE.test(type)) {
 			$('<img loading="lazy" decoding="async" alt="">').attr("src", row.thumb || row.file).appendTo($open);
 		} else if (SP_LIB_VIDEO.test(type)) {
