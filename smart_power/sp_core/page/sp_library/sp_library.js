@@ -105,7 +105,8 @@ class SPLibrary {
 			.sp-lib-viewer-body { flex: 1; display: flex; align-items: center; justify-content: center; padding: 12px 72px; min-height: 0; }
 			.sp-lib-viewer-body img, .sp-lib-viewer-body video { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff; }
 			.sp-lib-viewer-body iframe { width: 100%; height: 100%; border: 0; background: #fff; }
-			.sp-lib-viewer-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 52px; height: 52px; border-radius: 50%; border: 0;
+			/* left to right: in an Arabic page the browser turns ‹ and › over, and they pointed inward */
+			.sp-lib-viewer-arrow { direction: ltr; position: absolute; top: 50%; transform: translateY(-50%); width: 52px; height: 52px; border-radius: 50%; border: 0;
 				background: #f2a23a; color: #fff; font-size: 34px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); } /* sp-allow-number: a shadow */
 			.sp-lib-viewer-arrow:disabled { opacity: 0.3; cursor: default; } /* sp-allow-number: dimmed */
 			.sp-lib-viewer-prev { right: 10px; }
