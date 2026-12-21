@@ -607,6 +607,15 @@ class SPLibrary {
 	// the power), the one the user picks
 	place_folder(files) {
 		const root = files[0].webkitRelativePath.split("/")[0];
+		// a folder open: the import goes into it, never asked (Eng. Mohamed, 21-12-2026). The folder
+		// picked is that one itself, a folder of that name already in it, or a new folder in it.
+		const open = this.section && this.by_name[this.section];
+		if (open && open.can_upload && open.local_folder && this.by_folder[open.local_folder] === open) {
+			const own = open.local_folder;
+			if (open.section_name === root || own.split("/").pop() === root) return this.import_files(files, own);
+			const child = (this.children[open.name] || []).find((s) => s.section_name === root && s.local_folder);
+			return this.import_files(files, child ? child.local_folder : `${own}/${root}`);
+		}
 		const folders = Object.keys(this.by_folder);
 		const anchors = folders.filter((f) => f === root || f.endsWith(`/${root}`));
 		if (anchors.length === 1) return this.import_files(files, anchors[0]);
