@@ -470,10 +470,17 @@ class SPPriceList {
 				},
 			],
 			primary_action_label: __("Delete"),
-			primary_action: async ({ column }) => {
-				await frappe.call({ method: `${SP_BOOK_API}.delete_column`, type: "POST", args: { table: t.name, column } });
-				dialog.hide();
-				this.refresh_tab();
+			// asked again before it goes (Eng. Mohamed, 21-12-2026)
+			primary_action: ({ column }) => {
+				const question = __("Delete the column {0} from {1} and from every row?", [
+					frappe.utils.escape_html(column).bold(),
+					frappe.utils.escape_html(t.title).bold(),
+				]);
+				frappe.confirm(question, async () => {
+					await frappe.call({ method: `${SP_BOOK_API}.delete_column`, type: "POST", args: { table: t.name, column } });
+					dialog.hide();
+					this.refresh_tab();
+				});
 			},
 		});
 		dialog.show();

@@ -107,3 +107,33 @@ $(document).on("form-refresh", (e, frm) => {
 	if ((frappe.boot.sp_owner_fields || {})[frm.doctype]) sp.form.status_bar(frm);
 	setTimeout(() => sp.form.voice_notes(frm), 1500); // sp-allow-number: after the sidebar and timeline render
 });
+
+// A press on Delete asks first, everywhere (Eng. Mohamed, 21-12-2026): Frappe's table rows go at
+// once, the ticked ones («Delete», «Delete 3 rows») and the open one («Delete» in its form). Caught
+// before Frappe's own handler; on yes the same button is pressed again and let through.
+(function () {
+	const BUTTONS = ".grid-remove-rows, .grid-delete-row";
+	document.addEventListener(
+		"click",
+		(e) => {
+			const button = e.target.closest && e.target.closest(BUTTONS);
+			if (!button) return;
+			if (button.dataset.spConfirmed) {
+				delete button.dataset.spConfirmed;
+				return;
+			}
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			const grid = button.closest(".form-grid-container, .grid-field, .frappe-control");
+			const ticked = grid ? grid.querySelectorAll(".grid-body .grid-row-check:checked").length : 0;
+			const question = button.matches(".grid-remove-rows") && ticked > 1
+				? __("Delete the {0} rows ticked?", [ticked])
+				: __("Delete this row?");
+			frappe.confirm(question, () => {
+				button.dataset.spConfirmed = "1";
+				button.click();
+			});
+		},
+		true
+	);
+})();

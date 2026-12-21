@@ -5026,3 +5026,6 @@ A deleted file does not come back.,الملف اللي يتمسح مش بيرج�
 Folder deleted: {0},اتمسح الفولدر: {0}
 Only the database manager deletes a folder.,مسح الفولدرات لمدير قاعدة البيانات بس.
 The folder is not there any more.,الفولدر ده مابقاش موجود.
+Delete the {0} rows ticked?,تمسح الـ {0} صفوف اللي متعلّم عليهم؟
+Delete this row?,تمسح الصف ده؟
+Delete the column {0} from {1} and from every row?,تمسح العمود {0} من {1} ومن كل الصفوف؟
