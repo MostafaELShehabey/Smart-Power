@@ -35,3 +35,9 @@ The database shows a PDF by its first page, drawn by `pypdfium2` (in `pyproject.
 deploy, `bench setup requirements` (or `bench pip install pypdfium2`) installs it, then
 `bench migrate` runs `smart_power.patches.library_thumbnails` for the files already there. Without
 it, a PDF shows its red «PDF» badge and nothing fails.
+
+## Word documents shown as a page (21-12-2026)
+
+The database's viewer shows a `.docx` as a page made by `mammoth` (in `pyproject.toml`): `bench setup
+requirements` (or `bench pip install mammoth`), then restart. Without it the viewer shows the
+document's paragraphs only. An old `.doc` is not shown; it downloads as before.

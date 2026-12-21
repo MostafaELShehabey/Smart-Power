@@ -23,11 +23,18 @@ const SP_LIB_FOLDER_KINDS = {
 	نماذج: "Template",
 };
 const SP_LIB_UPLOADS_AT_ONCE = 3; // sp-allow-number: files a folder import sends at the same time
+const SP_LIB_UPLOAD_QUIET_S = 120; // sp-allow-number: seconds a file may send nothing more before it is given up
 const SP_LIB_SKIPPED = /^(desktop\.ini|thumbs\.db)$|^~\$/i; // the system's own files, never uploaded
 // a file shown small beside its title, by what it is (Eng. Mohamed, 21-12-2026): a picture or a video's
 // first second, else a badge in the colour of its kind
 const SP_LIB_IMAGE = /^(jpe?g|png|gif|webp|bmp)$/;
 const SP_LIB_VIDEO = /^(mp4|webm|mov|m4v|ogv)$/;
+// the folders opened last on this device, kept to put their tables on top (21-12-2026)
+const SP_LIB_OPENED = "sp_library_opened";
+const SP_LIB_OPENED_KEPT = 50; // sp-allow-number: folders remembered
+// the files that open over the page, with arrows between them (21-12-2026)
+const SP_LIB_VIEW = /^(jpe?g|png|gif|webp|bmp|pdf|docx|mp4|webm|mov|m4v|ogv)$/;
+const SP_LIB_DOCUMENT = /^docx$/; // shown as a page the server makes of it: a browser cannot show one
 // a sheet, a document or a text: its first lines, written small (21-12-2026)
 const SP_LIB_PEEK = /^(xlsx|xlsm|docx|txt|csv)$/;
 const SP_LIB_BADGES = [
@@ -36,6 +43,19 @@ const SP_LIB_BADGES = [
 	[/^(docx?|rtf)$/, "#2b579a"],
 	[/^(pptx?)$/, "#c43e1c"],
 	[/^(mp3|amr|wav|m4a|ogg|opus)$/, "#7d3c98"],
+];
+// the file's type in words under its preview (Eng. Mohamed, 21-12-2026): a sign, the type, its extension
+const SP_LIB_TYPES = [
+	[/^(jpe?g|png|gif|webp|bmp|heic|svg)$/, "🖼", "Photo", "#1f4678"],
+	[/^(mp4|webm|mov|m4v|ogv|avi|mkv|3gp)$/, "🎬", "Video Clip", "#d35400"],
+	[/^(mp3|amr|wav|m4a|ogg|opus|aac)$/, "🎤", "Voice Clip", "#7d3c98"],
+	[/^pdf$/, "📕", "PDF File", "#c0392b"],
+	[/^(xlsx?|xlsm|csv)$/, "📊", "Excel Sheet", "#1d6f42"],
+	[/^(docx?|rtf)$/, "📘", "Word Document", "#2b579a"],
+	[/^(pptx?)$/, "📙", "PowerPoint Slides", "#c43e1c"],
+	[/^(zip|rar|7z)$/, "🗜", "Compressed Archive", "#7f8c8d"],
+	[/^(dwg|dxf)$/, "📐", "CAD Drawing", "#16a085"],
+	[/^(txt)$/, "📄", "Text File", "#7f8c8d"],
 ];
 
 frappe.pages["sp-library"].on_page_load = function (wrapper) {
@@ -72,10 +92,24 @@ class SPLibrary {
 			.sp-lib-folder:hover { border-color: #f2a23a; }
 			.sp-lib-folder.sp-lib-new { border-style: dashed; color: #1f4678; font-weight: bold; }
 			.sp-lib-folder .sp-lib-count { color: var(--text-muted); font-size: 11px; margin-inline-start: 6px; }
+			.sp-lib-folder .sp-lib-drop { margin-inline-start: 8px; color: var(--text-muted); border: 0; background: none; padding: 0 2px; }
+			.sp-lib-folder .sp-lib-drop:hover { color: var(--red-500, #e03131); }
 			.sp-lib-folders.sp-lib-found { flex-direction: column; }
 			.sp-lib-group td { background: var(--subtle-fg); font-weight: bold; color: #1f4678; }
 			.sp-lib-path-sep { color: #f2a23a; margin: 0 4px; }
 			.sp-lib-thumb { width: 84px; text-align: center; }
+			.sp-lib-viewer { position: fixed; inset: 0; z-index: 1060; background: rgba(15, 25, 40, 0.92); display: flex; flex-direction: column; } /* sp-allow-number: a layer and a colour */
+			.sp-lib-viewer-bar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; color: #fff; background: #1f4678; }
+			.sp-lib-viewer-title { font-weight: bold; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			.sp-lib-viewer-count { direction: ltr; color: #f2a23a; font-weight: bold; }
+			.sp-lib-viewer-body { flex: 1; display: flex; align-items: center; justify-content: center; padding: 12px 72px; min-height: 0; }
+			.sp-lib-viewer-body img, .sp-lib-viewer-body video { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff; }
+			.sp-lib-viewer-body iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+			.sp-lib-viewer-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 52px; height: 52px; border-radius: 50%; border: 0;
+				background: #f2a23a; color: #fff; font-size: 34px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); } /* sp-allow-number: a shadow */
+			.sp-lib-viewer-arrow:disabled { opacity: 0.3; cursor: default; } /* sp-allow-number: dimmed */
+			.sp-lib-viewer-prev { right: 10px; }
+			.sp-lib-viewer-next { left: 10px; }
 			.sp-lib-thumb a { position: relative; display: inline-block; }
 			.sp-lib-thumb img, .sp-lib-thumb video { width: 72px; height: 54px; object-fit: cover; border-radius: 4px;
 				border: 1px solid var(--border-color); background: var(--subtle-fg); display: block; }
@@ -87,6 +121,8 @@ class SPLibrary {
 			.sp-lib-peek table { border-collapse: collapse; width: 100%; table-layout: fixed; }
 			.sp-lib-peek td { border: 1px solid #ddd; padding: 0 1px; white-space: nowrap; overflow: hidden; }
 			.sp-lib-peek div { white-space: nowrap; overflow: hidden; }
+			.sp-lib-type { display: block; margin-top: 3px; font-size: 11px; font-weight: bold; line-height: 1.3; } /* sp-allow-number: the lines of a text */
+			.sp-lib-type small { display: block; font-weight: normal; color: var(--text-muted); direction: ltr; }
 			.sp-lib-badge { display: inline-flex; width: 72px; height: 54px; align-items: center; justify-content: center;
 				border-radius: 4px; color: #fff; font-weight: bold; font-size: 13px; }
 		</style>`).appendTo(page.main);
@@ -115,6 +151,7 @@ class SPLibrary {
 		});
 		this.page.set_primary_action(__("Upload Files"), () => this.upload(), "upload");
 		this.page.add_inner_button(__("Write a Note"), () => this.write_note());
+		this.page.add_inner_button(__("Add a Drive Link"), () => this.add_drive_link());
 	}
 
 	async load_tree() {
@@ -192,8 +229,31 @@ class SPLibrary {
 		if (this.by_name) this.load_tree();
 	}
 
+	// the folders opened on this device, newest first (Eng. Mohamed, 21-12-2026): under the folders, the
+	// table of the folder opened last comes on top
+	opened() {
+		try {
+			return JSON.parse(localStorage.getItem(SP_LIB_OPENED) || "{}");
+		} catch (e) {
+			return {};
+		}
+	}
+
+	remember(name) {
+		const opened = this.opened();
+		opened[name] = Date.now();
+		// the last ones only, so the device keeps little
+		const kept = Object.entries(opened).sort((a, b) => b[1] - a[1]).slice(0, SP_LIB_OPENED_KEPT);
+		try {
+			localStorage.setItem(SP_LIB_OPENED, JSON.stringify(Object.fromEntries(kept)));
+		} catch (e) {
+			// a browser that keeps nothing: the tree's order stays
+		}
+	}
+
 	// open a section: its main section on top, the path to it over its folders and files
 	open(name) {
+		if (name) this.remember(name);
 		this.top = name ? this.main_of(name) : null;
 		this.section = name;
 		this.draw_nav();
@@ -262,15 +322,25 @@ class SPLibrary {
 		if (!folders.length && !can_make) return;
 		$(`<div class="sp-lib-heading"></div>`).text(title).appendTo(this.$files);
 		const $folders = $(`<div class="sp-lib-folders"></div>`).toggleClass("sp-lib-found", !!found).appendTo(this.$files);
-		folders.forEach((s) =>
-			$(`<div class="sp-lib-folder">📁 ${found ? this.path_html(s.name) : frappe.utils.escape_html(s.section_name)}
+		folders.forEach((s) => {
+			const $folder = $(`<div class="sp-lib-folder">📁 ${found ? this.path_html(s.name) : frappe.utils.escape_html(s.section_name)}
 				<span class="sp-lib-count">${__("{0} files in it", [this.total(s)])}</span></div>`)
 				.on("click", () => {
 					if (found) this.search.set_value("");
 					this.open(s.name);
 				})
-				.appendTo($folders)
-		);
+				.appendTo($folders);
+			// any folder deleted by the database manager, as a file is (Eng. Mohamed, 21-12-2026)
+			if (this.data.is_manager) {
+				$(`<button class="sp-lib-drop">🗑</button>`)
+					.attr("title", __("Delete the folder"))
+					.on("click", (e) => {
+						e.stopPropagation();
+						this.remove_folder(s);
+					})
+					.appendTo($folder);
+			}
+		});
 		// a new folder in the one open, by who uploads to it (Eng. Mohamed, 21-12-2026)
 		if (can_make) {
 			$(`<div class="sp-lib-folder sp-lib-new"></div>`)
@@ -317,13 +387,19 @@ class SPLibrary {
 		const $body = $table.find("tbody");
 		// grouped by their folder, in the tree's order, the folder's path over each group
 		const place = (r) => (r.section in this.order ? this.order[r.section] : Object.keys(this.order).length);
+		// the folder opened last on top, then the others in the tree's order (21-12-2026); the one open now
+		// is not counted, so coming back up from a folder puts that folder's table first
+		const opened = this.opened();
+		const last = (r) => (r.section === this.section ? 0 : opened[r.section] || 0);
 		// in each folder the newest file on top, by the date of the file (Eng. Mohamed, 21-12-2026)
 		rows.sort(
 			(a, b) =>
+				last(b) - last(a) ||
 				place(a) - place(b) ||
 				(b.doc_date || "").localeCompare(a.doc_date || "") ||
 				a.title.localeCompare(b.title)
 		);
+		this.shown = rows; // the order the viewer's arrows follow
 		let group = null;
 		rows.forEach((row) => {
 			if (row.section !== group) {
@@ -336,7 +412,10 @@ class SPLibrary {
 			const $tr = $("<tr></tr>").appendTo($body);
 			const $title = $("<td></td>").appendTo($tr);
 			if (row.file) {
-				$(`<a target="_blank" rel="noopener"></a>`).attr("href", row.file).text(row.title).appendTo($title);
+				const $link = $(`<a target="_blank" rel="noopener"></a>`).attr("href", row.file).text(row.title).appendTo($title);
+				this.open_on_press($link, row);
+			} else if (row.drive_link) {
+				$(`<a target="_blank" rel="noopener"></a>`).attr("href", row.drive_link).text(row.title).appendTo($title);
 			} else {
 				$(`<a href="#"></a>`)
 					.text(row.title)
@@ -532,6 +611,15 @@ class SPLibrary {
 	// the power), the one the user picks
 	place_folder(files) {
 		const root = files[0].webkitRelativePath.split("/")[0];
+		// a folder open: the import goes into it, never asked (Eng. Mohamed, 21-12-2026). The folder
+		// picked is that one itself, a folder of that name already in it, or a new folder in it.
+		const open = this.section && this.by_name[this.section];
+		if (open && open.can_upload && open.local_folder && this.by_folder[open.local_folder] === open) {
+			const own = open.local_folder;
+			if (open.section_name === root || own.split("/").pop() === root) return this.import_files(files, own);
+			const child = (this.children[open.name] || []).find((s) => s.section_name === root && s.local_folder);
+			return this.import_files(files, child ? child.local_folder : `${own}/${root}`);
+		}
 		const folders = Object.keys(this.by_folder);
 		const anchors = folders.filter((f) => f === root || f.endsWith(`/${root}`));
 		if (anchors.length === 1) return this.import_files(files, anchors[0]);
@@ -567,6 +655,18 @@ class SPLibrary {
 			else if (max && file.size > max) report.large.push(file.webkitRelativePath);
 			else jobs.push({ file, name, folder: [base, ...parts.slice(1)].filter(Boolean).join("/") });
 		});
+		// two files of one name in a folder, a PDF and its sheet, are two records: each titled with its
+		// kind («… (PDF)», «… (XLSX)»), not taken for one already there (Eng. Mohamed, 21-12-2026)
+		const stem = (name) => name.replace(/\.[^.]+$/, "").trim();
+		const named = {};
+		jobs.forEach((j) => {
+			const key = `${j.folder}/${stem(j.name)}`;
+			named[key] = (named[key] || 0) + 1;
+		});
+		jobs.forEach((j) => {
+			const ext = (j.name.match(/\.([^.]+)$/) || [])[1];
+			j.title = named[`${j.folder}/${stem(j.name)}`] > 1 && ext ? `${stem(j.name)} (${ext.toUpperCase()})` : stem(j.name);
+		});
 		const there = new Set((await this.post("files", {})).map((r) => `${r.section}/${r.title}`));
 		const making = {};
 		const section_of = (folder) => {
@@ -578,7 +678,10 @@ class SPLibrary {
 					? section_of(parts.join("/")).then((parent) =>
 							frappe.db
 								.insert({ doctype: "SP Library Section", section_name: name, parent_section: parent, local_folder: folder })
-								.then((doc) => doc.name)
+								.then((doc) => {
+									if (!doc) throw new Error(__("The folder «{0}» could not be made in the database.", [name]));
+									return doc.name;
+								})
 					  )
 					: Promise.reject(new Error(__("No section of the database is the folder «{0}».", [name])));
 			}
@@ -593,39 +696,110 @@ class SPLibrary {
 				stopped = true;
 			},
 		});
-		const show = (current) => {
+		// the files on their way, each with how much of it is sent (Eng. Mohamed, 21-12-2026)
+		const sending = new Map();
+		const show = () => {
+			const esc = frappe.utils.escape_html;
 			const done = __("{0} of {1} files uploaded", [report.done, jobs.length]);
 			const passed = __("Already there: {0}. Could not upload: {1}.", [report.there, report.failed.length]);
-			const now = current ? `<p class="text-muted"><bdi>${frappe.utils.escape_html(current)}</bdi></p>` : "";
+			const now = [...sending.values()]
+				.map((s) => `<div class="text-muted small"><bdi>${esc(s.path)}</bdi> — ${s.percent}%</div>`)
+				.join("");
 			dialog.fields_dict.state.$wrapper.html(`<p><b>${done}</b></p><p>${passed}</p>${now}`);
 		};
 		// closed by the user, the import stops; closed when it is done, it was not stopped (21-12-2026)
 		let finished = false;
+		const stop_all = () => {
+			stopped = true;
+			sending.forEach((s) => s.xhr.abort());
+		};
+		dialog.set_primary_action(__("Stop"), stop_all);
 		dialog.onhide = () => {
-			if (!finished) stopped = true;
+			if (!finished) stop_all();
 		};
 		dialog.show();
 		show();
-		const one = async ({ file, name, folder }) => {
+		// one file sent, its progress shown; a file nothing more of is sent for a while is given up, so
+		// one stuck upload no longer holds the import (Eng. Mohamed, 21-12-2026: it stood at 194 of 426)
+		const send = (job) =>
+			new Promise((resolve, reject) => {
+				const xhr = new XMLHttpRequest();
+				const state = { path: job.file.webkitRelativePath, percent: 0, xhr };
+				let quiet;
+				const wait = () => {
+					clearTimeout(quiet);
+					quiet = setTimeout(() => {
+						// said before the abort, which says «Stopped» itself
+						reject(new Error(__("Nothing more of it was sent for {0} seconds.", [SP_LIB_UPLOAD_QUIET_S])));
+						xhr.abort();
+					}, SP_LIB_UPLOAD_QUIET_S * 1000); // sp-allow-number: milliseconds in a second
+				};
+				const end = () => {
+					clearTimeout(quiet);
+					sending.delete(xhr);
+					show();
+				};
+				sending.set(xhr, state);
+				xhr.open("POST", "/api/method/upload_file");
+				xhr.setRequestHeader("X-Frappe-CSRF-Token", frappe.csrf_token);
+				xhr.setRequestHeader("Accept", "application/json");
+				xhr.upload.onprogress = (e) => {
+					wait();
+					if (e.lengthComputable) state.percent = Math.floor((e.loaded / e.total) * 100); // sp-allow-number: percent
+					show();
+				};
+				xhr.upload.onload = wait; // all sent: the server's answer is waited for as long
+				xhr.onload = () => {
+					end();
+					let answer = {};
+					let said = "";
+					try {
+						answer = JSON.parse(xhr.responseText) || {};
+						said = JSON.parse(answer._server_messages || "[]")
+							.map((m) => JSON.parse(m).message)
+							.join(" ");
+					} catch {
+						// not JSON: the status says it
+					}
+					if (xhr.status === 200 && answer.message) return resolve(answer.message.file_url); // sp-allow-number: HTTP OK
+					if (xhr.status === 413) return reject(new Error(__("Too large for the server"))); // sp-allow-number: HTTP too large
+					// a deadlock has no message, only its exception: plain words, never read as JSON (that error
+					// was thrown here, the file was never answered for and the import stood still)
+					reject(new Error(String(said || answer.exception || answer.exc_type || xhr.statusText || xhr.status)));
+				};
+				xhr.onerror = () => {
+					end();
+					reject(new Error(__("The connection was cut")));
+				};
+				xhr.onabort = () => {
+					end();
+					reject(new Error(__("Stopped")));
+				};
+				const form = new FormData();
+				form.append("file", job.file, job.name);
+				form.append("is_private", 1);
+				wait();
+				xhr.send(form);
+			});
+		const one = async (job) => {
+			const { file, folder, title } = job;
 			const section = await section_of(folder);
-			const title = name.replace(/\.[^.]+$/, "").trim();
 			if (there.has(`${section}/${title}`)) {
 				report.there++;
 				return;
 			}
-			const form = new FormData();
-			form.append("file", file, name);
-			form.append("is_private", 1);
-			const sent = await fetch("/api/method/upload_file", {
-				method: "POST",
-				headers: { "X-Frappe-CSRF-Token": frappe.csrf_token, Accept: "application/json" },
-				body: form,
-			});
-			if (!sent.ok) throw new Error(sent.statusText);
-			const { file_url } = (await sent.json()).message;
+			// two uploads saving at once can meet in the database («Record has changed since last read»):
+			// the file is sent once more before it is counted as not uploaded
+			let file_url;
+			try {
+				file_url = await send(job);
+			} catch (e) {
+				if (stopped || !/changed since last read|deadlock|connection was cut/i.test(String(e.message))) throw e;
+				file_url = await send(job);
+			}
 			const guess = this.guess(folder);
 			const doc_date = frappe.datetime.obj_to_str(new Date(file.lastModified));
-			await this.post("add", { section, file_urls: JSON.stringify([file_url]), ...guess, doc_date });
+			await this.post("add", { section, file_urls: JSON.stringify([file_url]), ...guess, doc_date, title });
 			there.add(`${section}/${title}`);
 			report.done++;
 		};
@@ -633,13 +807,15 @@ class SPLibrary {
 		const worker = async () => {
 			while (!stopped && next < jobs.length) {
 				const job = jobs[next++];
-				show(job.file.webkitRelativePath);
 				try {
 					await one(job);
 				} catch (e) {
+					// a refusal with no words (a folder not made) is said too, and never ends the import: it once
+					// ended all three uploads at once (Eng. Mohamed, 21-12-2026)
+					const said = String((e && e.message) || e || __("The server refused it"));
 					// the same content already in the section is refused by the server: it is there
-					if (/already|موجود/i.test(String(e.message))) report.there++;
-					else report.failed.push(`${job.file.webkitRelativePath}: ${e.message}`);
+					if (/already|موجود/i.test(said)) report.there++;
+					else if (!stopped) report.failed.push(`${job.file.webkitRelativePath}: ${said}`);
 				}
 				show();
 			}
@@ -661,7 +837,8 @@ class SPLibrary {
 			message:
 				`<p>${__("{0} of {1} files uploaded", [report.done, total])}</p>` +
 				`<p>${__("Already there: {0}. Could not upload: {1}.", [report.there, report.failed.length])}</p>` +
-				list(__("Too large for the server ({0})", [report.large.length]), report.large) +
+				(total && report.there === total ? `<p><b>${__("Nothing new: every file of the folder is in the database already, by its name or by the same content.")}</b></p>` : "") +
+				list(__("Larger than 100 MB: put them on the Drive, then «Add a Drive Link» in their folder ({0})", [report.large.length]), report.large) +
 				list(__("Left out of the database ({0})", [report.left.length]), report.left) +
 				list(__("Could not upload ({0})", [report.failed.length]), report.failed),
 		});
@@ -706,6 +883,32 @@ class SPLibrary {
 						this.load_tree();
 					},
 				});
+			},
+		});
+		dialog.show();
+	}
+
+	// a file larger than the server takes (100 MB) stays on the Drive, its link here, in the folder open
+	// (Eng. Mohamed, 21-12-2026): its name with the extension, so its type is seen
+	add_drive_link() {
+		const open = this.section && this.by_name[this.section];
+		if (!open || !open.can_upload) {
+			frappe.msgprint(__("Open the folder the file goes in first."));
+			return;
+		}
+		const dialog = new frappe.ui.Dialog({
+			title: __("Add a Drive Link in {0}", [this.path(open.name).join(" › ")]),
+			fields: [
+				{ fieldname: "title", label: __("File Name"), fieldtype: "Data", reqd: 1, description: __("With its extension: «video.mp4», «offer.pdf»") },
+				{ fieldname: "drive_link", label: __("Link on the Drive"), fieldtype: "Data", options: "URL", reqd: 1 },
+				{ fieldname: "doc_date", label: __("Date of the File"), fieldtype: "Date" },
+				{ fieldname: "notes", label: __("Notes"), fieldtype: "Small Text" },
+			],
+			primary_action_label: __("Save"),
+			primary_action: async (values) => {
+				await frappe.call({ method: `${SP_LIB_API}.add_link`, type: "POST", args: { section: open.name, ...values } });
+				dialog.hide();
+				this.load_tree();
 			},
 		});
 		dialog.show();
@@ -766,14 +969,127 @@ class SPLibrary {
 		frappe.msgprint({ title: esc(row.title), message: html, wide: true });
 	}
 
+	// A picture, a PDF or a video opens over the page, with arrows to the file before and after it in
+	// the list as it is shown, so the next file is seen without closing this one (Eng. Mohamed,
+	// 21-12-2026). The keyboard's arrows move too (← the next, as the page reads right to left), Esc
+	// closes; a press with Ctrl, or the middle button, still opens the file in a new tab.
+	viewable(row) {
+		return !!row.file && SP_LIB_VIEW.test(row.file.split(".").pop().toLowerCase());
+	}
+
+	open_on_press($link, row) {
+		if (!this.viewable(row)) return;
+		$link.on("click", (e) => {
+			if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+			e.preventDefault();
+			this.view_file(row);
+		});
+	}
+
+	// a Word document as a page (smart_power.sp_core.library.as_html), in a frame that runs no script; its
+	// links open in a new tab (21-12-2026)
+	async show_document(row, $body) {
+		$body.html(`<p class="text-white">${__("Opening the document…")}</p>`);
+		const { message } = await frappe.call({ method: `${SP_LIB_API}.as_html`, args: { name: row.name } });
+		if ($body.data("showing") !== row.name || !$body.closest("body").length) return; // moved on, or closed
+		if (!message || !message.html) {
+			$body.html(`<p class="text-white">${__("This document cannot be shown here: open it in a new tab to download it.")}</p>`);
+			return;
+		}
+		const page = `<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><style>
+			body { font-family: Calibri, Arial, sans-serif; font-size: 15px; line-height: 1.5; margin: 24px auto; max-width: 820px; /* sp-allow-number: the lines of a text */
+				padding: 0 24px; color: #222; } p, li, td, th, h1, h2, h3, h4 { unicode-bidi: plaintext; text-align: start; }
+			h1, h2, h3, h4 { color: #1f4678; } table { border-collapse: collapse; margin: 8px 0; }
+			td, th { border: 1px solid #ccc; padding: 4px 8px; } img { max-width: 100%; height: auto; }
+		</style></head><body dir="auto">${message.html}</body></html>`;
+		$body.empty();
+		$('<iframe sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>')
+			.attr("title", row.title)
+			.attr("srcdoc", page)
+			.appendTo($body);
+	}
+
+	view_file(row) {
+		const list = this.shown.filter((r) => this.viewable(r));
+		let at = Math.max(0, list.findIndex((r) => r.name === row.name));
+		const esc = frappe.utils.escape_html;
+		this.$viewer && this.$viewer.remove();
+		const $viewer = (this.$viewer = $(`<div class="sp-lib-viewer" role="dialog" aria-modal="true">
+			<div class="sp-lib-viewer-bar">
+				<span class="sp-lib-viewer-title"></span>
+				<span class="sp-lib-viewer-count"></span>
+				<a class="btn btn-sm btn-default sp-lib-viewer-tab" target="_blank" rel="noopener">${esc(__("Open in a New Tab"))}</a>
+				<button class="btn btn-sm btn-default sp-lib-viewer-close" title="${esc(__("Close"))}">✕</button>
+			</div>
+			<div class="sp-lib-viewer-body"></div>
+			<button class="sp-lib-viewer-arrow sp-lib-viewer-prev" title="${esc(__("Previous File"))}">›</button>
+			<button class="sp-lib-viewer-arrow sp-lib-viewer-next" title="${esc(__("Next File"))}">‹</button>
+		</div>`).appendTo(document.body));
+		const show = () => {
+			const r = list[at];
+			const type = r.file.split(".").pop().toLowerCase();
+			$viewer.find(".sp-lib-viewer-title").text(r.title);
+			$viewer.find(".sp-lib-viewer-count").text(`${at + 1} / ${list.length}`);
+			$viewer.find(".sp-lib-viewer-tab").attr("href", r.file);
+			$viewer.find(".sp-lib-viewer-prev").prop("disabled", at === 0);
+			$viewer.find(".sp-lib-viewer-next").prop("disabled", at === list.length - 1);
+			const $body = $viewer.find(".sp-lib-viewer-body").empty();
+			$body.data("showing", r.name); // a document that comes late is not shown over the next file
+			if (SP_LIB_IMAGE.test(type)) $("<img alt=\"\">").attr("src", r.file).appendTo($body);
+			else if (SP_LIB_VIDEO.test(type)) $("<video controls playsinline></video>").attr("src", r.file).appendTo($body);
+			else if (SP_LIB_DOCUMENT.test(type)) this.show_document(r, $body);
+			else $("<iframe></iframe>").attr("src", r.file).attr("title", r.title).appendTo($body);
+		};
+		const step = (by) => {
+			if (at + by < 0 || at + by >= list.length) return;
+			at += by;
+			show();
+		};
+		const close = () => {
+			$(document).off("keydown.sp_lib_viewer");
+			$viewer.remove();
+			if (this.$viewer === $viewer) this.$viewer = null;
+		};
+		$viewer.find(".sp-lib-viewer-prev").on("click", () => step(-1));
+		$viewer.find(".sp-lib-viewer-next").on("click", () => step(1));
+		$viewer.find(".sp-lib-viewer-close").on("click", close);
+		$(document).on("keydown.sp_lib_viewer", (e) => {
+			if (e.key === "Escape") close();
+			else if (e.key === "ArrowLeft") step(1);
+			else if (e.key === "ArrowRight") step(-1);
+			else return;
+			e.preventDefault();
+		});
+		frappe.router.once("change", close); // leaving the page closes it
+		show();
+	}
+
 	// what is in the file, small, in place of the kind's word (Eng. Mohamed, 21-12-2026): a picture's
 	// small copy, a video's first second (fetched when its row comes into view), else a badge with its
 	// type; the kind stays in the hover text. A press opens the file.
 	preview(row) {
 		const $td = $('<td class="sp-lib-thumb"></td>').attr("title", __(row.kind));
-		if (!row.file) return $td.append('<span class="sp-lib-badge" style="background: #1f4678;">📝</span>');
+		// a file larger than the server takes, kept on the Drive: a press opens its link (21-12-2026)
+		if (!row.file && row.drive_link) {
+			const ext = (row.title.match(/\.([^.]+)$/) || [])[1] || "";
+			$('<a target="_blank" rel="noopener"></a>')
+				.attr("href", row.drive_link)
+				.append($('<span class="sp-lib-badge" style="background: #f2a23a;">☁️</span>'))
+				.appendTo($td);
+			const $type = $('<span class="sp-lib-type" style="color: #f2a23a;"></span>').text(`☁️ ${__("On the Drive")}`);
+			if (ext) $("<small></small>").text(ext.toUpperCase()).appendTo($type);
+			return $td.append($type);
+		}
+		if (!row.file) {
+			$td.append('<span class="sp-lib-badge" style="background: #1f4678;">📝</span>');
+			return $td.append($('<span class="sp-lib-type" style="color: #1f4678;"></span>').text(`📝 ${__("Note")}`));
+		}
 		const type = row.file.split(".").pop().toLowerCase();
+		const [, sign, word, tint] = SP_LIB_TYPES.find(([test]) => test.test(type)) || [null, "📎", "Other File", "#7f8c8d"];
+		const $type = $('<span class="sp-lib-type"></span>').css("color", tint).text(`${sign} ${__(word)}`);
+		if (__(word).toUpperCase() !== type.toUpperCase()) $("<small></small>").text(type.toUpperCase()).appendTo($type);
 		const $open = $('<a target="_blank" rel="noopener"></a>').attr("href", row.file).appendTo($td);
+		this.open_on_press($open, row);
 		if (row.thumb || SP_LIB_IMAGE.test(type)) {
 			$('<img loading="lazy" decoding="async" alt="">').attr("src", row.thumb || row.file).appendTo($open);
 		} else if (SP_LIB_VIDEO.test(type)) {
@@ -793,7 +1109,7 @@ class SPLibrary {
 			const colour = (SP_LIB_BADGES.find(([test]) => test.test(type)) || [null, "#7f8c8d"])[1];
 			$('<span class="sp-lib-badge"></span>').css("background", colour).text(type.toUpperCase()).appendTo($open);
 		}
-		return $td;
+		return $td.append($type); // under the preview, whichever it is
 	}
 
 	// the work done once the row comes into view, so a long folder does not fetch every file at once
@@ -849,6 +1165,23 @@ class SPLibrary {
 			__("New Folder in {0}", [where]),
 			__("Make")
 		);
+	}
+
+	// the folder, the folders in it and their files, after it says what goes
+	remove_folder(s) {
+		const esc = frappe.utils.escape_html;
+		const where = esc(this.path(s.name).join(" › "));
+		const folders = this.inside(s.name).length;
+		const files = this.total(s);
+		const what = folders || files
+			? __("With it go {0} folders and {1} files in it.", [folders, files])
+			: __("It is empty.");
+		const message = `${__("Delete the folder «{0}»?", [where])}<br>${what}<br><b>${__("A deleted file does not come back.")}</b>`;
+		frappe.confirm(message, async () => {
+			await frappe.call({ method: `${SP_LIB_API}.delete_folder`, type: "POST", args: { name: s.name } });
+			frappe.show_alert({ message: __("Folder deleted: {0}", [s.section_name]), indicator: "green" });
+			this.load_tree();
+		});
 	}
 
 	kind_options() {

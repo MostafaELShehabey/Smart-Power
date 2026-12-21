@@ -11,6 +11,8 @@ dependencies = [
     # "frappe~=16.0.0" # Installed and managed by bench.
     # a PDF's first page, shown small in the Smart Power Database (21-12-2026)
     "pypdfium2>=4.30",
+    # a Word document shown as a page in the Smart Power Database (21-12-2026)
+    "mammoth>=1.8",
 ]
 
 [build-system]

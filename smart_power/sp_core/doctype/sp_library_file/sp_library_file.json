@@ -19,6 +19,7 @@
   "uploaded_by",
   "content_section",
   "file",
+  "drive_link",
   "body",
   "notes",
   "source_section",
@@ -30,6 +31,7 @@
   {
    "fieldname": "title",
    "fieldtype": "Data",
+   "length": 500,
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Title",
@@ -113,6 +115,14 @@
    "label": "File"
   },
   {
+   "description": "A file larger than the server takes (100 MB) stays on the Drive: the record keeps its link.",
+   "fieldname": "drive_link",
+   "fieldtype": "Data",
+   "length": 500,
+   "label": "Link on the Drive",
+   "options": "URL"
+  },
+  {
    "description": "A written note: the library keeps notes without a file too.",
    "fieldname": "body",
    "fieldtype": "Text Editor",
@@ -132,6 +142,7 @@
   {
    "fieldname": "local_path",
    "fieldtype": "Data",
+   "length": 1000,
    "label": "Path on the Office Computer",
    "read_only": 1
   },
@@ -151,7 +162,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-20 12:00:00.000000",
+ "modified": "2026-12-21 18:30:00.000000",
  "modified_by": "Administrator",
  "module": "SP Core",
  "name": "SP Library File",

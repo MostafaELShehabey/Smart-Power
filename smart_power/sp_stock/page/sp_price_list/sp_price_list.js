@@ -363,8 +363,11 @@ class SPPriceList {
 			<thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody></tbody></table>`);
 		// the flow table's other title lines (m3/h, L/S), under the first
 		t.spec_head.slice(1).forEach((line) => {
-			const cells = lay(lead_blank, line, blank(columns.length), blank(details.length), blank(1));
-			$table.find("thead").append(`<tr>${cells.map((v) => `<th class="sp-pb-spec">${esc(v)}</th>`).join("")}</tr>`);
+			// only the flow table's own cells read left to right (m3/h, 0, 12 …)
+			const spec = line.map((v) => `<th class="sp-pb-spec">${esc(v)}</th>`);
+			const empty = (count) => blank(count).map(() => "<th></th>");
+			const cells = lay(empty(3), spec, empty(columns.length), empty(details.length), empty(1)); // sp-allow-number: item, model, unit
+			$table.find("thead").append(`<tr>${cells.join("")}</tr>`);
 		});
 		// the discounts under the column titles, as the sheet writes them (0.25 → 25%); a click changes them
 		if (columns.some((c) => t[c.rule])) {
@@ -467,10 +470,17 @@ class SPPriceList {
 				},
 			],
 			primary_action_label: __("Delete"),
-			primary_action: async ({ column }) => {
-				await frappe.call({ method: `${SP_BOOK_API}.delete_column`, type: "POST", args: { table: t.name, column } });
-				dialog.hide();
-				this.refresh_tab();
+			// asked again before it goes (Eng. Mohamed, 21-12-2026)
+			primary_action: ({ column }) => {
+				const question = __("Delete the column {0} from {1} and from every row?", [
+					frappe.utils.escape_html(column).bold(),
+					frappe.utils.escape_html(t.title).bold(),
+				]);
+				frappe.confirm(question, async () => {
+					await frappe.call({ method: `${SP_BOOK_API}.delete_column`, type: "POST", args: { table: t.name, column } });
+					dialog.hide();
+					this.refresh_tab();
+				});
 			},
 		});
 		dialog.show();

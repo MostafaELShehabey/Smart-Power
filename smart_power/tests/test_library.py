@@ -128,6 +128,37 @@ class TestLibrary(IntegrationTestCase):
 		name = lib.add(self.panels, json.dumps([uploaded(document.getvalue(), "offer.docx").file_url]))[0]
 		self.assertEqual(lib.peek(name), {"lines": ["عرض سعر", "INVT & ABB"]})
 
+	def test_a_word_document_is_shown_as_a_page(self):
+		import io
+		import zipfile
+
+		w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+		rels = "http://schemas.openxmlformats.org/package/2006/relationships"
+		office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"
+		document = io.BytesIO()
+		with zipfile.ZipFile(document, "w") as docx:
+			docx.writestr(
+				"[Content_Types].xml",
+				'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+				'<Default Extension="rels"'
+				' ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+				'<Default Extension="xml" ContentType="application/xml"/></Types>',
+			)
+			docx.writestr(
+				"_rels/.rels",
+				f'<Relationships xmlns="{rels}">'
+				f'<Relationship Id="r1" Type="{office}" Target="word/document.xml"/></Relationships>',
+			)
+			body = "<w:p><w:r><w:t>عرض سعر</w:t></w:r></w:p><w:p><w:r><w:t>INVT &amp; ABB</w:t></w:r></w:p>"
+			xml = f'<w:document xmlns:w="{w}"><w:body>{body}</w:body></w:document>'
+			docx.writestr("word/document.xml", xml)
+		name = lib.add(self.panels, json.dumps([uploaded(document.getvalue(), "offer.docx").file_url]))[0]
+		page = lib.as_html(name)["html"]
+		self.assertIn("<p>عرض سعر</p>", page)
+		self.assertIn("INVT &amp; ABB", page)
+		other = lib.add(self.panels, urls(b"not a document"))[0]
+		self.assertEqual(lib.as_html(other), {})  # only a Word document is made a page
+
 	def test_a_folder_is_made_where_its_maker_uploads(self):
 		frappe.db.set_value(lib.SECTION, self.catalogues, "local_folder", "solar/Catalogues")
 		frappe.set_user(self.designer)  # uploads to the catalogues
@@ -144,6 +175,39 @@ class TestLibrary(IntegrationTestCase):
 		self.assertRaises(frappe.PermissionError, lib.new_folder, "x", self.accounts)  # not his
 		frappe.set_user(self.camelia)
 		self.assertRaises(frappe.PermissionError, lib.new_folder, "y", self.panels)  # reads, not uploads
+
+	def test_a_folder_is_deleted_with_what_is_in_it_by_the_manager(self):
+		folder = lib.new_folder("Old offers", self.catalogues)
+		inner = lib.new_folder("2025", folder)
+		lib.add(folder, urls(b"one"))
+		lib.add(inner, urls(b"two"))
+		lib.add(inner, urls(b"two again"))  # its next version
+		frappe.set_user(self.designer)  # uploads there, deletes nothing
+		self.assertRaises(frappe.PermissionError, lib.delete_folder, folder)
+		frappe.set_user("Administrator")
+		self.assertEqual(lib.delete_folder(folder), {"folders": 2, "files": 3})
+		for name in (folder, inner):
+			self.assertFalse(frappe.db.exists(lib.SECTION, name))
+		self.assertFalse(frappe.db.exists(lib.FILE, {"section": ("in", [folder, inner])}))
+		self.assertTrue(frappe.db.exists(lib.SECTION, self.catalogues))  # the one it was in stays
+
+	def test_a_file_too_large_is_kept_by_its_link_on_the_drive(self):
+		link = "https://drive.google.com/file/d/" + frappe.generate_hash(length=20) + "/view"
+		size = 212515368  # sp-allow-number: bytes, a file larger than the server takes
+		name = lib.add_link(self.panels, "station video.mp4", link, file_size=size)
+		doc = frappe.get_doc(lib.FILE, name)
+		self.assertEqual((doc.drive_link, doc.file, doc.file_size), (link, None, size))
+		self.assertEqual(doc.kind, lib.KINDS[0])  # a file, not a note
+		self.assertRaises(frappe.ValidationError, lib.add_link, self.panels, "again.mp4", link)  # there
+		self.assertRaises(frappe.ValidationError, lib.add_link, self.panels, "x.mp4", "drive.google.com/x")
+		frappe.set_user(self.camelia)  # reads the panels, uploads nothing
+		self.assertRaises(frappe.PermissionError, lib.add_link, self.panels, "y.mp4", link + "y")
+
+	def test_a_deep_folder_of_the_device_has_its_whole_path(self):
+		deep = "solar/" + "/".join(["a folder with a long name"] * 8)  # sp-allow-number: past 140
+		section = {"doctype": lib.SECTION, "section_name": "Deep", "parent_section": self.panels}
+		name = frappe.get_doc({**section, "local_folder": deep}).insert(ignore_permissions=True).name
+		self.assertEqual(frappe.db.get_value(lib.SECTION, name, "local_folder"), deep)
 
 	def test_an_upload_leaves_no_public_copy(self):
 		public = uploaded(b"bank account " + frappe.generate_hash().encode(), "account.txt")
@@ -234,7 +298,8 @@ class TestLibrary(IntegrationTestCase):
 		walk(seed["sections"])
 		for left in seed["left_out"]:
 			self.assertFalse([f for f in folders if f.split("/")[0] == left], left)
-		self.assertEqual(len(seed["sections"]), 10)  # sp-allow-number: the main sections (20-12-2026)
+		self.assertEqual(len(seed["sections"]), 9)  # sp-allow-number: the main sections (21-12-2026)
+		self.assertNotIn("لستة اسعار موردين", folders)  # put there by mistake, gone since 21-12-2026
 		for folder in ("أرقام حساب موردين", "اوراق العاملين سمارت باور", "أوراق المكتب والمحل"):
 			self.assertTrue(self.node(seed["sections"], folder)["restricted"], folder)
 

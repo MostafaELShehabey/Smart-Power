@@ -5012,3 +5012,50 @@ Delete the tab {0}?,تحذف تاب {0}؟
 Write the tab's name.,اكتب اسم التاب.
 There is a tab named {0} already.,فيه تاب اسمه {0} قبل كده.
 "Delete the tab {0} with its {1} tables? The items and their prices stay in the system.","تحذف تاب {0} بجداوله الـ {1}؟ الأصناف وأسعارها بيفضلوا في السيستم."
+Open in a New Tab,افتحه في تاب جديد
+Close,اقفل
+Previous File,الملف اللي قبله
+Next File,الملف اللي بعده
+Opening the document…,بفتح الملف…
+"This document cannot be shown here: open it in a new tab to download it.","الملف ده مايتعرضش هنا: افتحه في تاب جديد علشان يتنزل."
+Delete the folder,امسح الفولدر
+"With it go {0} folders and {1} files in it.","هيتمسح معاه {0} فولدر و{1} ملف جواه."
+It is empty.,الفولدر فاضي.
+Delete the folder «{0}»?,تمسح الفولدر «{0}»؟
+A deleted file does not come back.,الملف اللي يتمسح مش بيرجع.
+Folder deleted: {0},اتمسح الفولدر: {0}
+Only the database manager deletes a folder.,مسح الفولدرات لمدير قاعدة البيانات بس.
+The folder is not there any more.,الفولدر ده مابقاش موجود.
+Delete the {0} rows ticked?,تمسح الـ {0} صفوف اللي متعلّم عليهم؟
+Delete this row?,تمسح الصف ده؟
+Delete the column {0} from {1} and from every row?,تمسح العمود {0} من {1} ومن كل الصفوف؟
+"Nothing new: every file of the folder is in the database already, by its name or by the same content.","مافيش جديد: كل ملفات الفولدر موجودة في قاعدة البيانات قبل كده، بنفس الاسم أو بنفس المحتوى."
+Video Clip,فيديو
+PDF File,PDF
+Excel Sheet,إكسل
+Word Document,وورد
+PowerPoint Slides,باوربوينت
+Compressed Archive,ملف مضغوط
+CAD Drawing,رسمة أوتوكاد
+Text File,ملف نصي
+Other File,ملف
+Voice Clip,صوت
+Nothing more of it was sent for {0} seconds.,وقف يترفع {0} ثانية فاتساب.
+Too large for the server,أكبر من اللي السيرفر بيقبله
+The connection was cut,النت فصل
+Stopped,اتوقف
+On the Drive,على الدرايف
+Add a Drive Link,إضافة لينك من الدرايف
+Add a Drive Link in {0},إضافة لينك من الدرايف في {0}
+Open the folder the file goes in first.,افتح الفولدر اللي الملف هيتحط فيه الأول.
+File Name,اسم الملف
+"With its extension: «video.mp4», «offer.pdf»","بالامتداد: «video.mp4»، «offer.pdf»"
+Link on the Drive,اللينك على الدرايف
+"Larger than 100 MB: put them on the Drive, then «Add a Drive Link» in their folder ({0})","أكبر من 100 ميجا: حطهم على الدرايف، وبعدين «إضافة لينك من الدرايف» في الفولدر بتاعهم ({0})"
+The link on the Drive starts with https://.,اللينك بتاع الدرايف بيبدأ بـ https://.
+"Upload a file, give its link on the Drive or write the note.","ارفع ملف، أو حط لينكه على الدرايف، أو اكتب الملاحظة."
+This link is already in the section: {0}.,اللينك ده موجود في القسم قبل كده: {0}.
+You cannot upload to this section.,مش مسموح لك ترفع في القسم ده.
+The server refused it,السيرفر رفضه
+The folder «{0}» could not be made in the database.,الفولدر «{0}» مااتعملش في قاعدة البيانات.
+"A file larger than the server takes (100 MB) stays on the Drive: the record keeps its link.","الملف الأكبر من اللي السيرفر بيقبله (100 ميجا) بيفضل على الدرايف، والسجل بيحتفظ بلينكه."

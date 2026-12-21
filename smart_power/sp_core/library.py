@@ -62,6 +62,7 @@ FILE_FIELDS = [
 	"version",
 	"is_latest",
 	"file",
+	"drive_link",
 	"file_size",
 	"notes",
 	"uploaded_by",
@@ -224,6 +225,25 @@ def new_folder(name: str, parent: str | None = None) -> str:
 	return doc.name
 
 
+@frappe.whitelist(methods=["POST"])
+def delete_folder(name: str) -> dict:
+	"""A folder deleted from the page, with the folders and files in it (Eng. Mohamed, 21-12-2026):
+	by the database manager only, as a file is. The files go first, then the folders from the deepest
+	up, each by its own delete, so every one is in the Deleted Documents list."""
+	if not is_manager():
+		frappe.throw(_("Only the database manager deletes a folder."), frappe.PermissionError)
+	if not frappe.db.exists(SECTION, name):
+		frappe.throw(_("The folder is not there any more."))
+	all_sections = {s.name: s for s in frappe.get_all(SECTION, fields=["name", "parent_section"])}
+	folders = descendants(name, all_sections)
+	files = frappe.get_all(FILE, {"section": ("in", folders)}, pluck="name", order_by="version asc")
+	for file in files:
+		frappe.delete_doc(FILE, file, ignore_permissions=True)
+	for folder in reversed(folders):  # a folder after the ones in it
+		frappe.delete_doc(SECTION, folder, ignore_permissions=True)
+	return {"folders": len(folders), "files": len(files)}
+
+
 def section_on_trash(doc) -> None:
 	if frappe.db.exists(SECTION, {"parent_section": doc.name}) or frappe.db.exists(
 		FILE, {"section": doc.name}
@@ -248,9 +268,12 @@ def before_insert(doc) -> None:
 
 def validate_file(doc) -> None:
 	doc.title = cstr(doc.title).strip()
-	if not doc.file and not strip_html(cstr(doc.body)).strip():
-		frappe.throw(_("Upload a file or write the note."))
-	if not doc.file and doc.kind == KINDS[0]:
+	doc.drive_link = cstr(doc.drive_link).strip() or None
+	if doc.drive_link and not doc.drive_link.startswith("https://"):
+		frappe.throw(_("The link on the Drive starts with https://."))
+	if not doc.file and not doc.drive_link and not strip_html(cstr(doc.body)).strip():
+		frappe.throw(_("Upload a file, give its link on the Drive or write the note."))
+	if not doc.file and not doc.drive_link and doc.kind == KINDS[0]:
 		doc.kind = NOTE
 	_keep_file(doc)
 
@@ -259,7 +282,9 @@ def _keep_file(doc) -> None:
 	"""The file made private and attached to its record; its size and content kept, and a file
 	already in the section refused."""
 	if not doc.file:
-		doc.content_hash, doc.file_size = None, 0
+		doc.content_hash = None
+		if not doc.drive_link:  # a file on the Drive keeps the size it was given
+			doc.file_size = 0
 		return
 	ours = {"file_url": doc.file, "attached_to_doctype": FILE}
 	mine = {"file_url": doc.file, "owner": frappe.session.user}
@@ -556,22 +581,58 @@ def _sheet_rows(content: bytes) -> list[list[str]]:
 		book.close()
 
 
-def _document_lines(content: bytes) -> list[str]:
-	"""A Word document's first paragraphs, read from its XML: no library needed."""
+def _paragraphs(content: bytes):
+	"""A Word document's paragraphs, in order, read from its XML: no library needed."""
 	import html
 	import re
 	import zipfile
 
 	with zipfile.ZipFile(BytesIO(content)) as docx:
 		xml = docx.read("word/document.xml").decode("utf-8", errors="replace")
-	out = []
 	for paragraph in re.findall(r"<w:p[ >].*?</w:p>", xml, flags=re.S):
 		text = "".join(re.findall(r"<w:t(?: [^>]*)?>([^<]*)</w:t>", paragraph))
 		if text.strip():
-			out.append(_cut(html.unescape(text)))
+			yield html.unescape(text)
+
+
+def _document_lines(content: bytes) -> list[str]:
+	"""A Word document's first paragraphs, cut short."""
+	out = []
+	for text in _paragraphs(content):
+		out.append(_cut(text))
 		if len(out) >= PEEK_LINES:
 			break
 	return out
+
+
+# a Word document shown in the database's viewer (Eng. Mohamed, 21-12-2026): the browser cannot show
+# a .docx, so a press only downloaded it
+SHOWN_DOCUMENTS = ("docx",)
+
+
+@frappe.whitelist()
+def as_html(name: str) -> dict:
+	"""A Word document of the database as a page: {"html": …}, with its headings, tables, lists and
+	pictures by mammoth (pyproject.toml), else its paragraphs; {} for another file or one too large.
+	The page is shown in a frame that runs no script."""
+	import html
+
+	doc = frappe.get_doc(FILE, name)
+	doc.check_permission("read")
+	if cstr(doc.file).rsplit(".", 1)[-1].lower() not in SHOWN_DOCUMENTS:
+		return {}
+	if cint(doc.file_size) > PEEK_MAX_MB * 1024 * 1024:  # sp-allow-number: bytes in a megabyte
+		return {}
+	content = _bytes(frappe.get_doc("File", {"file_url": doc.file}))
+	try:
+		import mammoth
+
+		page = mammoth.convert_to_html(BytesIO(content)).value
+	except Exception:
+		page = ""
+	if not page.strip():
+		page = "".join(f"<p>{html.escape(text)}</p>" for text in _paragraphs(content))
+	return {"html": page}
 
 
 @frappe.whitelist()
@@ -665,6 +726,42 @@ def add_note(section: str, title: str, body: str, kind: str | None = None) -> st
 	doc = frappe.get_doc(
 		{"doctype": FILE, "section": section, "title": title, "body": body, "kind": kind or NOTE}
 	).insert()
+	return doc.name
+
+
+@frappe.whitelist(methods=["POST"])
+def add_link(
+	section: str,
+	title: str,
+	drive_link: str,
+	kind: str | None = None,
+	doc_date: str | None = None,
+	notes: str | None = None,
+	local_path: str | None = None,
+	file_size: int | None = None,
+) -> str:
+	"""A file larger than the server takes (100 MB), kept on the Drive: its record holds the link
+	(Eng. Mohamed, 21-12-2026). Its title is its name with the extension, so its type is seen. The
+	same link already in the section is not added again."""
+	if not can_upload(section):
+		frappe.throw(_("You cannot upload to this section."), frappe.PermissionError)
+	link = cstr(drive_link).strip()
+	there = frappe.db.get_value(FILE, {"section": section, "drive_link": link}, "title")
+	if there:
+		frappe.throw(_("This link is already in the section: {0}.").format(frappe.bold(there)))
+	doc = frappe.get_doc(
+		{
+			"doctype": FILE,
+			"section": section,
+			"title": cstr(title).strip(),
+			"drive_link": link,
+			"kind": kind or KINDS[0],
+			"doc_date": doc_date or None,
+			"notes": notes,
+			"local_path": local_path,
+			"file_size": cint(file_size),
+		}
+	).insert(ignore_permissions=True)
 	return doc.name
 
 

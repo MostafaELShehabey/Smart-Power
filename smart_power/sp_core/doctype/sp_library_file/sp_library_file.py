@@ -19,6 +19,7 @@ class SPLibraryFile(Document):
 		brand: DF.Data | None
 		content_hash: DF.Data | None
 		doc_date: DF.Date | None
+		drive_link: DF.Data | None
 		file: DF.Attach | None
 		file_size: DF.Int
 		is_latest: DF.Check
