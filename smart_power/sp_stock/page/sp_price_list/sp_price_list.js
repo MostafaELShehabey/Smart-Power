@@ -270,11 +270,12 @@ class SPPriceList {
 			const widths = Array.from(table.rows[0].cells).map((cell) => cell.getBoundingClientRect().width);
 			const count = widths.length;
 			const sum = (list) => list.reduce((a, b) => a + b, 0);
-			// the prices are the columns before the buttons' one; the item first, then its model, while the
-			// pinned columns leave room to scroll the rest (a narrow screen pins fewer)
-			const first_price = count - 1 - pins.prices;
+			// the item, its model and unit pinned on the right while the pinned columns leave room to scroll
+			// the rest (a narrow screen pins fewer, the unit first); the prices held in sight from both sides
+			const first_price = pins.first_price;
+			const last_price = first_price + pins.prices;
 			const room = table.parentElement.clientWidth * 0.75; // sp-allow-number: share of the screen pinned
-			const prices = sum(widths.slice(first_price, count - 1));
+			const prices = sum(widths.slice(first_price, last_price));
 			let start = pins.start;
 			while (start > 0 && prices + sum(widths.slice(0, start)) > room) start -= 1;
 			const pin_prices = prices <= room;
@@ -282,9 +283,13 @@ class SPPriceList {
 				if (index < start) {
 					const at = sum(widths.slice(0, index));
 					$(cell).addClass("sp-pb-pin").toggleClass("sp-pb-pin-start", index === start - 1).css("inset-inline-start", at);
-				} else if (pin_prices && index >= first_price && index < count - 1) {
-					const at = sum(widths.slice(index + 1, count - 1));
-					$(cell).addClass("sp-pb-pin").toggleClass("sp-pb-pin-end", index === first_price).css("inset-inline-end", at);
+				} else if (pin_prices && index >= first_price && index < last_price) {
+					const before = sum(widths.slice(0, start)) + sum(widths.slice(first_price, index));
+					const after = sum(widths.slice(index + 1, last_price));
+					$(cell)
+						.addClass("sp-pb-pin")
+						.toggleClass("sp-pb-pin-end", index === last_price - 1)
+						.css({ "inset-inline-start": before, "inset-inline-end": after });
 				}
 			};
 			Array.from(table.rows).forEach((tr) => {
@@ -338,29 +343,31 @@ class SPPriceList {
 		}
 		if (t.notes) $wrap.append(`<div class="sp-pb-notes text-muted">${esc(t.notes)}</div>`);
 
-		// the unit before the prices, and the prices the last columns on the left: date, supplier and
-		// notes come before them (Eng. Mohamed, 20-12-2026); the buttons' column only after them
-		const before_prices = [__("Date")].concat(sees_cost ? [__("Supplier")] : [], [__("Notes")]);
-		const head = [__("Item"), __("Model"), __("Unit")]
-			.concat(t.spec_head[0] || [])
-			.concat(before_prices)
-			.concat(columns.map((c) => c.label))
-			.concat([""]);
-		const after_specs = before_prices.length + columns.length + 1;
+		// on the screen what matters comes first: the item, its model, its unit and the prices; the rest
+		// (the specs, date, supplier and notes) after them on the left. In the pumps' tabs the flow table
+		// stays between the unit and the prices, as the pump is picked by it (Eng. Mohamed, 21-12-2026).
+		// The print keeps its own order (the unit before the prices, the prices last: 20-12-2026).
 		const blank = (count) => Array(count).fill("");
+		const details = [__("Date")].concat(sees_cost ? [__("Supplier")] : [], [__("Notes")]);
+		const flow_first = SP_PRINT_PUMPS.test(this.view || "");
+		const lay = (lead, specs, prices, rest, buttons) =>
+			flow_first ? lead.concat(specs, prices, rest, buttons) : lead.concat(prices, specs, rest, buttons);
+		t.lay = lay;
+		const lead_blank = blank(3); // sp-allow-number: item, model, unit
+		const labels = columns.map((c) => c.label);
+		const head = lay([__("Item"), __("Model"), __("Unit")], t.spec_head[0] || blank(n_specs), labels, details, [""]);
 		const $table = $(`<table class="table table-bordered table-hover sp-price-table">
 			<thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody></tbody></table>`);
 		// the flow table's other title lines (m3/h, L/S), under the first
 		t.spec_head.slice(1).forEach((line) => {
-			const cells = blank(3).concat(line).concat(blank(after_specs)); // sp-allow-number: item, model, unit
+			const cells = lay(lead_blank, line, blank(columns.length), blank(details.length), blank(1));
 			$table.find("thead").append(`<tr>${cells.map((v) => `<th class="sp-pb-spec">${esc(v)}</th>`).join("")}</tr>`);
 		});
 		// the discounts under the column titles, as the sheet writes them (0.25 → 25%); a click changes them
 		if (columns.some((c) => t[c.rule])) {
 			const pct = (v) => (v ? `${Math.round(v * 100 * 100) / 100}%` : "");
-			const cells = blank(3 + n_specs + before_prices.length) // sp-allow-number: item, model, unit
-				.concat(columns.map((c) => pct(t[c.rule])))
-				.concat(blank(1));
+			const discounts = columns.map((c) => pct(t[c.rule]));
+			const cells = lay(lead_blank, blank(n_specs), discounts, blank(details.length), blank(1));
 			const $rule = $(`<tr class="sp-pb-rule">${cells.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`);
 			if (this.book.can_edit && sees_cost) {
 				$rule.addClass("sp-editable").attr("title", __("Click to change the discounts")).on("click", () => this.edit_discounts(t));
@@ -373,8 +380,9 @@ class SPPriceList {
 			$tbody.append(`<tr><td colspan="${head.length}" class="text-muted">${esc(__("No items in this table yet."))}</td></tr>`);
 		}
 		$table.find("tbody tr.sp-pb-row").each((_i, tr) => $(tr).children().first().addClass("sp-pb-item"));
-		// the item and its model pinned on the right, the prices and the buttons on the left (21-12-2026)
-		$table.data("pins", { start: 2, prices: columns.length }); // sp-allow-number: item and model
+		// the item, its model and unit pinned on the right, and the prices kept in sight (21-12-2026)
+		const first_price = 3 + (flow_first ? n_specs : 0); // sp-allow-number: item, model, unit
+		$table.data("pins", { start: 3, first_price, prices: columns.length }); // sp-allow-number: item, model, unit
 		return $wrap.append($('<div class="sp-pb-scroll"></div>').append($table));
 	}
 
@@ -383,17 +391,22 @@ class SPPriceList {
 		const $tr = $('<tr class="sp-pb-row"></tr>').attr("data-item", row.item_code);
 		// the item as the price list words it, else its name
 		const name = row.description || row.sp_name_ar || row.item_name || row.item_code;
-		$tr.append(`<td><a href="/desk/item/${encodeURIComponent(row.item_code)}">${esc(name)}</a></td>`);
-		$tr.append(`<td><bdi>${esc(row.model || "")}</bdi></td>`);
-		// the unit in words: «عدد», never «Nos» (Eng. Mohamed, 20-12-2026)
-		$tr.append(`<td>${esc(row.uom ? __(row.uom) : "")}</td>`);
-		t.fit_specs(row.specs).forEach((cell) => $tr.append(`<td class="sp-pb-spec"><bdi>${esc(cell)}</bdi></td>`));
+		// the cells by kind, laid in the table's order (t.lay: Eng. Mohamed, 21-12-2026)
+		const lead = [
+			$(`<td><a href="/desk/item/${encodeURIComponent(row.item_code)}">${esc(name)}</a></td>`),
+			$(`<td><bdi>${esc(row.model || "")}</bdi></td>`),
+			// the unit in words: «عدد», never «Nos» (Eng. Mohamed, 20-12-2026)
+			$(`<td>${esc(row.uom ? __(row.uom) : "")}</td>`),
+		];
+		const specs = t.fit_specs(row.specs).map((cell) => $(`<td class="sp-pb-spec"><bdi>${esc(cell)}</bdi></td>`));
 		// the price's date (the discount date in the price list, rules v6: the P1 date, else the sale
-		// price's), the supplier and the note, before the prices
+		// price's), the supplier and the note
 		const date = (sees_cost && row.cost_date) || row.btc_date || row.btb_date;
-		$tr.append(`<td style="white-space: nowrap;"><bdi>${date ? frappe.datetime.str_to_user(date) : ""}</bdi></td>`);
-		if (sees_cost) $tr.append(`<td><bdi>${esc(row.cost_supplier || row.list_supplier || "")}</bdi></td>`);
-		const $note = $(`<td class="sp-pb-note">${esc(row.note || "")}</td>`).appendTo($tr);
+		const $note = $(`<td class="sp-pb-note">${esc(row.note || "")}</td>`);
+		const $date = $(`<td style="white-space: nowrap;"><bdi>${date ? frappe.datetime.str_to_user(date) : ""}</bdi></td>`);
+		const $supplier = sees_cost ? [$(`<td><bdi>${esc(row.cost_supplier || row.list_supplier || "")}</bdi></td>`)] : [];
+		const rest = [$date].concat($supplier, [$note]);
+		const prices = [];
 		// the note is written here, by a click, by those who edit the list (Eng. Mohamed, 12-12-2026)
 		if (this.book.can_edit && row.row_name) {
 			$note
@@ -411,7 +424,7 @@ class SPPriceList {
 						this.edit_price(row, c.key, { supplier: row.cost_supplier || t.supplier, on_saved: () => this.refresh_tab() })
 					);
 			}
-			$tr.append($td);
+			prices.push($td);
 		});
 		const $actions = $('<td style="white-space: nowrap;"></td>');
 		$(`<button class="btn btn-xs btn-default">${__("History")}</button>`)
@@ -423,7 +436,7 @@ class SPPriceList {
 				.on("click", () => this.delete_row(row))
 				.appendTo($actions);
 		}
-		$tr.append($actions);
+		$tr.append(t.lay(lead, specs, prices, rest, [$actions]));
 		return $tr;
 	}
 
