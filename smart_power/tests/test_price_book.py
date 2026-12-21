@@ -314,6 +314,36 @@ class TestPriceBook(IntegrationTestCase):
 		book.delete_table(table.name)
 		self.assertFalse(frappe.db.exists(book.TABLE, table.name))
 
+	def test_a_printed_quote_is_saved_in_the_customers_file_or_a_folder(self):
+		from unittest.mock import patch
+
+		from smart_power.sp_core import library as lib
+		from smart_power.sp_sales import case_archive
+		from smart_power.tests.test_case_archive import stand_in_pdf
+		from smart_power.tests.utils import make_quotation
+
+		tab = make_tab("_SP PB save").name
+		code = make_item("SP-PB-" + frappe.generate_hash(length=6)).name
+		prices.set_price(code, BTC, 650)
+		table = make_table(tab, "مواسير IDOL")
+		table.append("items", {"item_code": code, "description": "ماسورة 3 بوصة 17 بار"})
+		table.save()
+		if not frappe.db.exists(lib.SECTION, {"local_folder": case_archive.ROOT_FOLDER}):
+			root = {"section_name": "عروض الأسعار", "local_folder": case_archive.ROOT_FOLDER}
+			frappe.get_doc({"doctype": lib.SECTION, **root}).insert(ignore_permissions=True)
+		folder = frappe.get_doc({"doctype": lib.SECTION, "section_name": f"_Lists {tab}"}).insert().name
+		case = frappe.get_doc("SP Case", make_quotation().sp_case)
+		with patch("frappe.utils.pdf.get_chrome_pdf", side_effect=stand_in_pdf):
+			saved = book.save_print(tab, BTC, quote=1, case=case.name)
+			self.assertEqual(saved["section"], case_archive.folder_of(case))  # the customer's folder
+			quote = frappe._("Supply Quotation Only")
+			self.assertTrue(saved["title"].startswith(f"{quote} - مواسير IDOL - "))
+			self.assertEqual(frappe.db.get_value(lib.FILE, saved["name"], "kind"), case_archive.QUOTE_KIND)
+			again = book.save_print(tab, BTC, section=folder)
+			self.assertEqual((again["section"], again["file_name"]), (folder, f"{again['title']}.pdf"))
+			frappe.set_user(self.camelia)  # reads the list, uploads to no folder
+			self.assertRaises(frappe.PermissionError, book.save_print, tab, BTC, section=folder)
+
 	def test_a_note_is_written_on_the_list(self):
 		tab = make_tab("_SP PB notes").name
 		code = make_item("SP-PB-" + frappe.generate_hash(length=6)).name

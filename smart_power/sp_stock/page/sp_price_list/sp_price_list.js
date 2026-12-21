@@ -508,40 +508,11 @@ class SPPriceList {
 			fields: [{ fieldtype: "HTML", fieldname: "choices" }],
 			primary_action_label: __("Print"),
 			primary_action: async () => {
-				const $box = dialog.fields_dict.choices.$wrapper;
-				const values = (cls) => $box.find(`.${cls}:checked`).map((_i, el) => el.value).get();
-				const tables = values("sp-print-table");
-				if (!tables.length) {
-					frappe.msgprint(__("Choose at least one table."));
-					return;
-				}
-				const picked_prices = values("sp-print-price");
-				if (!picked_prices.length) {
-					frappe.msgprint(__("Choose the price to print."));
-					return;
-				}
-				const extra = values("sp-print-extra");
-				const hide = $box.find(".sp-print-column:not(:checked)").map((_i, el) => el.value).get();
-				const rows = {};
-				tables.forEach((name) => {
-					rows[name] = $box.find(`.sp-print-row[data-table="${name}"]:checked`).map((_i, el) => el.value).get();
-				});
-				localStorage.setItem(memory, JSON.stringify({ hide, prices: picked_prices, extras: extra }));
+				const args = choices();
+				if (!args) return;
 				// the window opens before the call, so the browser does not take it for a pop-up
 				const win = window.open("", "_blank");
-				const { message } = await frappe.call({
-					method: `${SP_BOOK_API}.print_tables`,
-					args: {
-						tab: this.view,
-						price: JSON.stringify(picked_prices),
-						tables: JSON.stringify(tables),
-						rows: JSON.stringify(rows),
-						hide: JSON.stringify(hide),
-						extra: JSON.stringify(extra),
-						quote: $box.find(".sp-print-kind:checked").val() === "quote" ? 1 : 0,
-					},
-					freeze: true,
-				});
+				const { message } = await frappe.call({ method: `${SP_BOOK_API}.print_tables`, args, freeze: true });
 				win.document.open();
 				win.document.write(message);
 				win.document.close();
@@ -617,8 +588,149 @@ class SPPriceList {
 			$box.find(".sp-print-price").on("change", keep(shown_prices));
 			$box.find(".sp-print-extra").on("change", keep(shown_extras));
 		};
+		// what was ticked, as the server takes it; null, and said, when no table or no price is ticked
+		const choices = () => {
+			const $box = dialog.fields_dict.choices.$wrapper;
+			const values = (cls) => $box.find(`.${cls}:checked`).map((_i, el) => el.value).get();
+			const tables = values("sp-print-table");
+			if (!tables.length) {
+				frappe.msgprint(__("Choose at least one table."));
+				return null;
+			}
+			const picked_prices = values("sp-print-price");
+			if (!picked_prices.length) {
+				frappe.msgprint(__("Choose the price to print."));
+				return null;
+			}
+			const extra = values("sp-print-extra");
+			const hide = $box.find(".sp-print-column:not(:checked)").map((_i, el) => el.value).get();
+			const rows = {};
+			tables.forEach((name) => {
+				rows[name] = $box.find(`.sp-print-row[data-table="${name}"]:checked`).map((_i, el) => el.value).get();
+			});
+			localStorage.setItem(memory, JSON.stringify({ hide, prices: picked_prices, extras: extra }));
+			return {
+				tab: this.view,
+				price: JSON.stringify(picked_prices),
+				tables: JSON.stringify(tables),
+				rows: JSON.stringify(rows),
+				hide: JSON.stringify(hide),
+				extra: JSON.stringify(extra),
+				quote: $box.find(".sp-print-kind:checked").val() === "quote" ? 1 : 0,
+			};
+		};
+		// kept in the system, in the customer's folder or a folder of the database, and sent from
+		// there to WhatsApp, the device not used (Eng. Mohamed, 21-12-2026)
+		dialog.add_custom_action(__("Save in the System"), () => this.save_print(dialog, choices, false));
+		dialog.add_custom_action(`📤 ${__("Send")}`, () => this.save_print(dialog, choices, true));
 		draw();
 		dialog.show();
+	}
+
+	// where the printed PDF is kept: the customer's folder (by the case) or a folder the user uploads
+	// to, the last one picked offered first; then it is saved, and sent if asked
+	async save_print(print_dialog, choices, send) {
+		const args = choices();
+		if (!args) return;
+		const { message: tree } = await frappe.call({ method: "smart_power.sp_core.library.tree" });
+		const by_name = Object.fromEntries(tree.sections.map((s) => [s.name, s]));
+		const path = (s) => (s ? [...path(by_name[s.parent_section]), s.section_name] : []);
+		const folders = tree.sections
+			.filter((s) => s.can_upload)
+			.map((s) => ({ value: s.name, label: path(s).join(" › ") }))
+			.sort((a, b) => a.label.localeCompare(b.label));
+		const last = localStorage.getItem("sp_price_print_folder");
+		const where = new frappe.ui.Dialog({
+			title: send ? __("Save and Send") : __("Save in the System"),
+			fields: [
+				{
+					fieldname: "where",
+					label: __("Save In"),
+					fieldtype: "Select",
+					reqd: 1,
+					options: [
+						{ value: "case", label: __("The Customer's File") },
+						...(folders.length ? [{ value: "folder", label: __("A Folder of the Database") }] : []),
+					],
+					default: "case",
+				},
+				{
+					fieldname: "case",
+					label: __("Case"),
+					fieldtype: "Link",
+					options: "SP Case",
+					depends_on: "eval:doc.where === 'case'",
+					mandatory_depends_on: "eval:doc.where === 'case'",
+					description: __("The file goes to the case's folder in «عروض الأسعار»."),
+				},
+				{
+					fieldname: "section",
+					label: __("Folder"),
+					fieldtype: "Select",
+					options: folders,
+					default: folders.some((f) => f.value === last) ? last : undefined,
+					depends_on: "eval:doc.where === 'folder'",
+					mandatory_depends_on: "eval:doc.where === 'folder'",
+				},
+			],
+			primary_action_label: send ? __("Save and Send") : __("Save"),
+			primary_action: async (values) => {
+				const target = values.where === "case" ? { case: values.case } : { section: values.section };
+				if (target.section) localStorage.setItem("sp_price_print_folder", target.section);
+				const { message: saved } = await frappe.call({
+					method: `${SP_BOOK_API}.save_print`,
+					type: "POST",
+					args: { ...args, ...target },
+					freeze: true,
+					freeze_message: __("Making the PDF…"),
+				});
+				where.hide();
+				print_dialog.hide();
+				this.saved_print(saved, send);
+			},
+		});
+		where.show();
+	}
+
+	// the PDF saved: said, with a press to open it; to send it, a press on «Send» opens the device's
+	// share sheet (WhatsApp, Drive, mail …) with the file, which a browser allows only on a press
+	async saved_print(saved, send) {
+		const esc = frappe.utils.escape_html;
+		const bytes = saved.content
+			? Uint8Array.from(atob(saved.content), (c) => c.charCodeAt(0))
+			: await (await fetch(saved.file)).blob();
+		const file = new File([bytes], saved.file_name, { type: "application/pdf" });
+		const opened = saved.content ? URL.createObjectURL(file) : saved.file;
+		const dialog = new frappe.ui.Dialog({
+			title: __("Saved in the System"),
+			fields: [
+				{
+					fieldtype: "HTML",
+					fieldname: "saved",
+					options: `<p><b><bdi>${esc(saved.file_name)}</bdi></b></p>
+						<p><a target="_blank" rel="noopener" href="${esc(opened)}">${esc(__("Open the File"))}</a></p>`,
+				},
+			],
+			primary_action_label: `📤 ${__("Send")}`,
+			primary_action: async () => {
+				const data = { files: [file], title: saved.file_name };
+				if (navigator.canShare && navigator.canShare(data)) {
+					try {
+						await navigator.share(data);
+						dialog.hide();
+					} catch (e) {
+						if (e.name !== "AbortError") frappe.msgprint(esc(e.message));
+					}
+					return;
+				}
+				// no share sheet on this device: the file is downloaded, to attach it in WhatsApp
+				const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: saved.file_name });
+				link.click();
+				frappe.msgprint(__("This device cannot send the file from the browser: it was downloaded, attach it in WhatsApp."));
+			},
+		});
+		dialog.show();
+		if (!send) dialog.get_primary_btn().removeClass("btn-primary").addClass("btn-default");
 	}
 
 	// --- All Items ----------------------------------------------------------------------------

@@ -15,6 +15,7 @@ The first tabs and tables come from the Drive sheet (price_book_seed.json, once)
 """
 
 import base64
+import hashlib
 import os
 import re
 
@@ -374,6 +375,19 @@ def print_tables(
 	extra: str | None = None,
 	quote: str | int | None = None,
 ) -> str:
+	"""The printable page (see _printed)."""
+	return _printed(tab, price, tables, rows, hide, extra, quote)[1]
+
+
+def _printed(
+	tab: str,
+	price: str,
+	tables: str | None = None,
+	rows: str | None = None,
+	hide: str | None = None,
+	extra: str | None = None,
+	quote: str | int | None = None,
+) -> tuple[str, str]:
 	"""A printable page of a tab's tables with the price columns picked, the items worded as the
 	price list words them, and the tables' spec columns (the pumps' flow table).
 
@@ -441,10 +455,13 @@ def print_tables(
 	only = out[0]["title"] if len(out) == 1 else tab
 	# the title is the list's name only: no price, no date (Eng. Mohamed, 12-12-2026)
 	title = only if LIST_WORDS.match(only) else _("Price list of {0}").format(only)
+	# the file's name when it is saved: the list, or the quote with what it holds (21-12-2026)
+	name = title
 	if cint(quote):  # a few items for a customer: a supply-only quote, of any tables (12-12-2026)
 		title = _("Supply Quotation Only")
+		name = "{0} - {1}".format(title, only)
 	extra_labels = {"unit": _("Unit"), "date": _("Date"), "supplier": _("Supplier"), "notes": _("Notes")}
-	return frappe.get_template(PRINT_TEMPLATE).render(
+	page = frappe.get_template(PRINT_TEMPLATE).render(
 		{
 			"title": title,
 			# the one date: the day it is printed, top right under the header
@@ -465,6 +482,58 @@ def print_tables(
 			"footer": footer_picture(embed_image(PAPER_FOOTER)),
 		},
 	)
+	return name, page
+
+
+# --- the printed list saved in the system (Eng. Mohamed, 21-12-2026) --------------------------------
+
+
+@frappe.whitelist(methods=["POST"])
+def save_print(
+	tab: str,
+	price: str,
+	tables: str | None = None,
+	rows: str | None = None,
+	hide: str | None = None,
+	extra: str | None = None,
+	quote: str | int | None = None,
+	case: str | None = None,
+	section: str | None = None,
+) -> dict:
+	"""The printed list or supply quote as a PDF in the Smart Power Database, so it is kept, and sent
+	from there to WhatsApp, without saving it on the device first: in the customer's folder (case:
+	the case's folder of «عروض الأسعار», for who opens the case) or in a folder of the database
+	(section: for who uploads to it). The same prices and columns as the print, by Chromium as every
+	print of the system. Returns the file's record, its url and its name."""
+	from smart_power.sp_core import library as lib
+	from smart_power.sp_sales import case_archive
+
+	if case:
+		doc = frappe.get_doc(case_archive.CASE, case)
+		doc.check_permission("read")
+		folder = case_archive.folder_of(doc)
+		if not folder:
+			frappe.throw(_("The database has no «عروض الأسعار» section."))
+	elif section and lib.can_upload(section):
+		folder = section
+	else:
+		frappe.throw(_("Choose the customer or a folder you upload to."), frappe.PermissionError)
+	name, page = _printed(tab, price, tables, rows, hide, extra, quote)
+	now = frappe.utils.now_datetime()
+	title = "{0} - {1}".format(name, case_archive._stamp(now)).replace("/", "-")
+	kind = case_archive.QUOTE_KIND if cint(quote) else case_archive.PLAIN_KIND
+	pdf = case_archive._pdf(page)
+	record = case_archive._put(folder, f"{title}.pdf", pdf, kind, title, now.date())
+	if not record:  # the same PDF is in the folder already
+		digest = hashlib.md5(pdf, usedforsecurity=False).hexdigest()
+		record = frappe.db.get_value(lib.FILE, {"section": folder, "content_hash": digest})
+	saved = frappe.db.get_value(lib.FILE, record, ["name", "file", "title", "section"], as_dict=True)
+	out = {**saved, "file_name": f"{saved.title}.pdf"}
+	# the customer's folder is closed to the roles that see cost: who saved it there without seeing
+	# that folder still gets the PDF, to send it
+	if not lib.rights().get(folder, (False, False))[0]:
+		out["content"] = base64.b64encode(pdf).decode()
+	return out
 
 
 def _extra(row: dict, column: str, sees_cost: bool, table: dict) -> str:
