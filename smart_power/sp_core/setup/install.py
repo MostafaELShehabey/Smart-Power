@@ -1,6 +1,7 @@
 """Install and migrate hooks."""
 
 import frappe
+from frappe.utils import cint
 
 from smart_power.constants import ADMIN_MODULE
 
@@ -25,7 +26,8 @@ def ensure_upload_limit() -> None:
 	from frappe.installer import update_site_config
 
 	limit = UPLOAD_LIMIT_MB * 1024 * 1024  # sp-allow-number: bytes in a megabyte
-	if (frappe.conf.get("max_file_size") or 0) < limit:
+	# a site_config written by hand or by `bench set-config` keeps the number as a text
+	if cint(frappe.conf.get("max_file_size")) < limit:
 		update_site_config("max_file_size", limit)
 		frappe.conf.max_file_size = limit
 

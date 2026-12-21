@@ -22,6 +22,9 @@ class TestUploadLimit(IntegrationTestCase):
 			install.ensure_upload_limit()
 			self.assertEqual(frappe.get_site_config().get("max_file_size"), limit)
 			self.assertEqual(frappe.conf.max_file_size, limit)
+			set_limit("26214400")  # a text, as `bench set-config` writes it
+			install.ensure_upload_limit()
+			self.assertEqual(frappe.get_site_config().get("max_file_size"), limit)
 			set_limit(larger)  # the server's admin gave more: it stays
 			install.ensure_upload_limit()
 			self.assertEqual(frappe.get_site_config().get("max_file_size"), larger)
