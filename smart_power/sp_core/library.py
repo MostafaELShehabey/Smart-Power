@@ -18,6 +18,7 @@
 
 import json
 import os
+from io import BytesIO
 
 import frappe
 from frappe import _
@@ -42,6 +43,12 @@ KINDS = (
 	"Price Quote",
 	"Case File",
 )
+# the pictures a row shows small, and the size they are made at (Eng. Mohamed, 21-12-2026)
+IMAGE_EXTENSIONS = ("jpg", "jpeg", "png", "gif", "webp", "bmp")
+# a PDF is shown by its first page (21-12-2026)
+PDF_EXTENSION = "pdf"
+THUMBNAIL_PX = 160  # sp-allow-number: the small picture's side, not a business value
+THUMBNAIL_QUALITY = 80  # sp-allow-number: JPEG quality of the small picture
 READ_PTYPES = (None, "read", "select", "print", "email", "report", "export", "share")
 FILE_FIELDS = [
 	"name",
@@ -191,6 +198,32 @@ def validate_section(doc) -> None:
 		doc.sort_order = cint(last[0] if last else 0) + 1
 
 
+@frappe.whitelist(methods=["POST"])
+def new_folder(name: str, parent: str | None = None) -> str:
+	"""A new folder made on the page, inside the folder open (Eng. Mohamed, 21-12-2026): by who
+	uploads to that folder, or a main one by the database manager. It is seen and uploaded to as the
+	folder it is in, and its folder on the device is under that one's, so a folder import finds it."""
+	name = cstr(name).strip()
+	if not name or "/" in name or "\\" in name:
+		frappe.throw(_("Write the folder's name, without a slash."))
+	if not (is_manager() if not parent else can_upload(parent)):
+		frappe.throw(_("You cannot make a folder here."), frappe.PermissionError)
+	same = {"parent_section": parent or ("is", "not set"), "section_name": name}
+	if frappe.db.exists(SECTION, same):
+		frappe.throw(_("There is a folder named {0} here already.").format(frappe.bold(name)))
+	above = frappe.db.get_value(SECTION, parent, "local_folder") if parent else None
+	device = f"{above}/{name}" if above else (None if parent else name)
+	doc = frappe.get_doc(
+		{
+			"doctype": SECTION,
+			"section_name": name,
+			"parent_section": parent or None,
+			"local_folder": device,
+		}
+	).insert(ignore_permissions=True)
+	return doc.name
+
+
 def section_on_trash(doc) -> None:
 	if frappe.db.exists(SECTION, {"parent_section": doc.name}) or frappe.db.exists(
 		FILE, {"section": doc.name}
@@ -262,6 +295,78 @@ def _keep_file(doc) -> None:
 		file_doc.attached_to_field = "file"
 		file_doc.save(ignore_permissions=True)
 		doc.file = file_doc.file_url
+	make_thumbnail(file_doc)
+
+
+def is_image(file_url: str | None) -> bool:
+	return bool(file_url) and file_url.rsplit(".", 1)[-1].lower() in IMAGE_EXTENSIONS
+
+
+def has_preview(file_url: str | None) -> bool:
+	"""A picture, or a PDF shown by its first page."""
+	return is_image(file_url) or (bool(file_url) and file_url.rsplit(".", 1)[-1].lower() == PDF_EXTENSION)
+
+
+def _bytes(file_doc) -> bytes:
+	"""A file's own bytes. Frappe's get_content alone reads a small PDF or picture as a windows-1250
+	text when it can: a PDF reader refuses that, and a copy saved from it is another file."""
+	content = file_doc.get_content(encodings=())
+	return content.encode() if isinstance(content, str) else content
+
+
+def _first_page(content: bytes):
+	"""A PDF's first page as a picture, by pypdfium2 (pyproject.toml); None without it."""
+	try:
+		import pypdfium2 as pdfium
+	except ImportError:
+		return None
+	pdf = pdfium.PdfDocument(content)
+	try:
+		page = pdf[0]
+		width, height = page.get_size()
+		# drawn at twice the small picture's side, then made small, so the text stays sharp
+		scale = 2 * THUMBNAIL_PX / max(width, height, 1)  # sp-allow-number: twice the side
+		return page.render(scale=scale).to_pil()
+	finally:
+		pdf.close()
+
+
+def make_thumbnail(file_doc) -> None:
+	"""A picture's small copy, or a PDF's first page, shown beside it in the list (Eng. Mohamed,
+	21-12-2026): a private file attached to the same record, so it is seen by those who see the file
+	and goes with it. Made here, as Frappe's own File.make_thumbnail writes under public/ only. A
+	picture or a PDF that cannot be read (a PDF with a password) keeps none."""
+	if file_doc.thumbnail_url or not has_preview(file_doc.file_url):
+		return
+	from PIL import Image, ImageOps
+
+	try:
+		if is_image(file_doc.file_url):
+			with Image.open(BytesIO(_bytes(file_doc))) as picture:
+				small = ImageOps.exif_transpose(picture).convert("RGB")
+		else:
+			page = _first_page(_bytes(file_doc))
+			if page is None:
+				return
+			small = page.convert("RGB")
+		small.thumbnail((THUMBNAIL_PX, THUMBNAIL_PX))
+		out = BytesIO()
+		small.save(out, "JPEG", quality=THUMBNAIL_QUALITY)
+	except Exception:
+		frappe.log_error(title=f"SP Library: no small picture of {file_doc.file_url}")
+		return
+	stem = os.path.splitext(file_doc.file_name or "picture")[0]
+	thumb = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": f"{stem}_small.jpg",
+			"content": out.getvalue(),
+			"is_private": 1,
+			"attached_to_doctype": file_doc.attached_to_doctype,
+			"attached_to_name": file_doc.attached_to_name,
+		}
+	).insert(ignore_permissions=True)
+	file_doc.db_set("thumbnail_url", thumb.file_url, update_modified=False)
 
 
 def _private_copy(file_doc):
@@ -276,7 +381,7 @@ def _private_copy(file_doc):
 		{
 			"doctype": "File",
 			"file_name": file_doc.file_name,
-			"content": file_doc.get_content(),
+			"content": _bytes(file_doc),
 			"is_private": 1,
 		}
 	).insert(ignore_permissions=True)
@@ -371,8 +476,102 @@ def files(section: str | None = None, search: str | None = None, kind: str | Non
 	same = {"section": ("in", seen or [""]), "title": ("in", titles or [""])}
 	for r in frappe.get_all(FILE, same, ["section", "title"]):
 		versions[(r.section, r.title)] = versions.get((r.section, r.title), 0) + 1
+	pictures = [r.file for r in rows if has_preview(r.file)] or [""]
+	thumbs = dict(
+		frappe.get_all(
+			"File",
+			{"file_url": ("in", pictures), "thumbnail_url": ("is", "set")},
+			["file_url", "thumbnail_url"],
+			as_list=True,
+		)
+	)
 	names = {n: s.section_name for n, s in all_sections.items()}
-	return [_row(r, names, versions) for r in rows]
+	return [{**_row(r, names, versions), "thumb": thumbs.get(r.file)} for r in rows]
+
+
+# a sheet's or a document's first lines, shown small beside it as a picture of what is in it
+# (Eng. Mohamed, 21-12-2026); the browser writes them, so the Arabic joins as it should
+PEEK_SHEETS = ("xlsx", "xlsm")
+PEEK_DOCUMENTS = ("docx",)
+PEEK_TEXTS = ("txt", "csv")
+PEEK_LINES = 8  # sp-allow-number: lines shown small
+PEEK_COLUMNS = 6  # sp-allow-number: a sheet's columns shown small
+PEEK_SCAN = 60  # sp-allow-number: rows read to find the lines that are not empty
+PEEK_CHARS = 60  # sp-allow-number: the letters kept of a line
+PEEK_MAX_MB = 25  # sp-allow-number: a larger file is not read for it
+PEEK_CACHE = "sp_library_peek"
+
+
+@frappe.whitelist()
+def peek(name: str) -> dict:
+	"""The first lines of a file of the database: {"rows": [[cell, …], …]} of a sheet's first page,
+	{"lines": […]} of a document or a text; {} for any other file or one that cannot be read. Kept by
+	the file's content, so a file is read once."""
+	doc = frappe.get_doc(FILE, name)
+	doc.check_permission("read")
+	type_ = cstr(doc.file).rsplit(".", 1)[-1].lower()
+	if type_ not in (*PEEK_SHEETS, *PEEK_DOCUMENTS, *PEEK_TEXTS) or not doc.file:
+		return {}
+	if cint(doc.file_size) > PEEK_MAX_MB * 1024 * 1024:  # sp-allow-number: bytes in a megabyte
+		return {}
+	key = doc.content_hash or doc.name
+	kept = frappe.cache.hget(PEEK_CACHE, key)
+	if kept is not None:
+		return kept
+	try:
+		content = _bytes(frappe.get_doc("File", {"file_url": doc.file}))
+		if type_ in PEEK_SHEETS:
+			found = {"rows": _sheet_rows(content)}
+		elif type_ in PEEK_DOCUMENTS:
+			found = {"lines": _document_lines(content)}
+		else:
+			text = content.decode("utf-8-sig", errors="replace")
+			found = {"lines": [_cut(line) for line in text.splitlines() if line.strip()][:PEEK_LINES]}
+	except Exception:
+		found = {}
+	frappe.cache.hset(PEEK_CACHE, key, found)
+	return found
+
+
+def _cut(value) -> str:
+	return cstr(value).strip()[:PEEK_CHARS]
+
+
+def _sheet_rows(content: bytes) -> list[list[str]]:
+	from openpyxl import load_workbook
+
+	book = load_workbook(BytesIO(content), read_only=True, data_only=True)
+	try:
+		out = []
+		for row in book.active.iter_rows(max_row=PEEK_SCAN, max_col=PEEK_COLUMNS, values_only=True):
+			cells = ["" if v is None else _cut(v) for v in row]
+			while cells and not cells[-1]:  # the empty cells after the row's last one
+				cells.pop()
+			if cells:
+				out.append(cells)
+			if len(out) >= PEEK_LINES:
+				break
+		return out
+	finally:
+		book.close()
+
+
+def _document_lines(content: bytes) -> list[str]:
+	"""A Word document's first paragraphs, read from its XML: no library needed."""
+	import html
+	import re
+	import zipfile
+
+	with zipfile.ZipFile(BytesIO(content)) as docx:
+		xml = docx.read("word/document.xml").decode("utf-8", errors="replace")
+	out = []
+	for paragraph in re.findall(r"<w:p[ >].*?</w:p>", xml, flags=re.S):
+		text = "".join(re.findall(r"<w:t(?: [^>]*)?>([^<]*)</w:t>", paragraph))
+		if text.strip():
+			out.append(_cut(html.unescape(text)))
+		if len(out) >= PEEK_LINES:
+			break
+	return out
 
 
 @frappe.whitelist()

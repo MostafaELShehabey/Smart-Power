@@ -3,6 +3,15 @@
 // many tasks wait now and follows every change at once (realtime sp_tasks, from the task inbox).
 frappe.provide("smart_power.shell");
 
+// every opening of the program starts with the menu on the right open (Eng. Mohamed, 21-12-2026): Frappe keeps
+// a menu closed by hand closed on the device for good; now it stays closed only until the program is opened
+// again. Read before the desk draws its sidebar, as this file loads first.
+try {
+	localStorage.removeItem("desk-sidebar-collapsed");
+} catch (e) {
+	// the browser keeps nothing (private window): the menu opens anyway
+}
+
 smart_power.shell = {
 	API: "smart_power.shell",
 	INBOX: "/desk/smart-power/sp-task-inbox",

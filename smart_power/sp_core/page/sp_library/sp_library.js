@@ -24,6 +24,19 @@ const SP_LIB_FOLDER_KINDS = {
 };
 const SP_LIB_UPLOADS_AT_ONCE = 3; // sp-allow-number: files a folder import sends at the same time
 const SP_LIB_SKIPPED = /^(desktop\.ini|thumbs\.db)$|^~\$/i; // the system's own files, never uploaded
+// a file shown small beside its title, by what it is (Eng. Mohamed, 21-12-2026): a picture or a video's
+// first second, else a badge in the colour of its kind
+const SP_LIB_IMAGE = /^(jpe?g|png|gif|webp|bmp)$/;
+const SP_LIB_VIDEO = /^(mp4|webm|mov|m4v|ogv)$/;
+// a sheet, a document or a text: its first lines, written small (21-12-2026)
+const SP_LIB_PEEK = /^(xlsx|xlsm|docx|txt|csv)$/;
+const SP_LIB_BADGES = [
+	[/^pdf$/, "#c0392b"],
+	[/^(xlsx?|xlsm|csv)$/, "#1d6f42"],
+	[/^(docx?|rtf)$/, "#2b579a"],
+	[/^(pptx?)$/, "#c43e1c"],
+	[/^(mp3|amr|wav|m4a|ogg|opus)$/, "#7d3c98"],
+];
 
 frappe.pages["sp-library"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({ parent: wrapper, title: __("Smart Power Database"), single_column: true });
@@ -57,10 +70,25 @@ class SPLibrary {
 			.sp-lib-folders { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 			.sp-lib-folder { border: 1px solid var(--border-color); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
 			.sp-lib-folder:hover { border-color: #f2a23a; }
+			.sp-lib-folder.sp-lib-new { border-style: dashed; color: #1f4678; font-weight: bold; }
 			.sp-lib-folder .sp-lib-count { color: var(--text-muted); font-size: 11px; margin-inline-start: 6px; }
 			.sp-lib-folders.sp-lib-found { flex-direction: column; }
 			.sp-lib-group td { background: var(--subtle-fg); font-weight: bold; color: #1f4678; }
 			.sp-lib-path-sep { color: #f2a23a; margin: 0 4px; }
+			.sp-lib-thumb { width: 84px; text-align: center; }
+			.sp-lib-thumb a { position: relative; display: inline-block; }
+			.sp-lib-thumb img, .sp-lib-thumb video { width: 72px; height: 54px; object-fit: cover; border-radius: 4px;
+				border: 1px solid var(--border-color); background: var(--subtle-fg); display: block; }
+			.sp-lib-play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+				color: #fff; font-size: 20px; text-shadow: 0 0 4px #000; pointer-events: none; }
+			.sp-lib-peek { display: block; width: 72px; height: 54px; overflow: hidden; background: #fff; border-radius: 4px;
+				border: 1px solid var(--border-color); border-top: 4px solid var(--sp-peek); font-size: 5px; line-height: 6px;
+				color: #333; text-align: start; padding: 1px 2px; }
+			.sp-lib-peek table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+			.sp-lib-peek td { border: 1px solid #ddd; padding: 0 1px; white-space: nowrap; overflow: hidden; }
+			.sp-lib-peek div { white-space: nowrap; overflow: hidden; }
+			.sp-lib-badge { display: inline-flex; width: 72px; height: 54px; align-items: center; justify-content: center;
+				border-radius: 4px; color: #fff; font-weight: bold; font-size: 13px; }
 		</style>`).appendTo(page.main);
 		this.$nav = $('<ul class="nav nav-tabs sp-lib-nav"></ul>').appendTo(page.main);
 		// no tree on the side (Eng. Mohamed, 20-12-2026: it confused): the tabs on top, then where you are
@@ -230,8 +258,8 @@ class SPLibrary {
 		return found;
 	}
 
-	draw_folders(folders, title, found) {
-		if (!folders.length) return;
+	draw_folders(folders, title, found, can_make) {
+		if (!folders.length && !can_make) return;
 		$(`<div class="sp-lib-heading"></div>`).text(title).appendTo(this.$files);
 		const $folders = $(`<div class="sp-lib-folders"></div>`).toggleClass("sp-lib-found", !!found).appendTo(this.$files);
 		folders.forEach((s) =>
@@ -243,6 +271,14 @@ class SPLibrary {
 				})
 				.appendTo($folders)
 		);
+		// a new folder in the one open, by who uploads to it (Eng. Mohamed, 21-12-2026)
+		if (can_make) {
+			$(`<div class="sp-lib-folder sp-lib-new"></div>`)
+				.text(`📁+ ${__("New Folder")}`)
+				.attr("title", __("Make a folder here, then upload files to it"))
+				.on("click", () => this.new_folder())
+				.appendTo($folders);
+		}
 	}
 
 	draw_files(rows) {
@@ -265,7 +301,9 @@ class SPLibrary {
 		} else {
 			// with no side tree, the folders are the way in: the main sections when none is picked
 			const folders = this.section ? this.children[this.section] || [] : this.roots();
-			this.draw_folders(folders, __("Folders in It"), false);
+			const open = this.section && this.by_name[this.section];
+			const can_make = open ? !!open.can_upload : !!this.data.is_manager;
+			this.draw_folders(folders, __("Folders in It"), false, can_make);
 			if (!rows.length) {
 				$(`<p class="text-muted">${__("No files here yet.")}</p>`).appendTo(this.$files);
 				return;
@@ -273,18 +311,24 @@ class SPLibrary {
 		}
 		const $table = $(`<table class="table table-bordered table-hover">
 			<thead><tr>
-				<th>${__("Title")}</th><th>${__("Kind")}</th><th>${__("Brand")}</th><th>${__("Model or Series")}</th>
+				<th>${__("Title")}</th><th>${__("Preview")}</th>
 				<th>${__("Date of the File")}</th><th>${__("Registered On")}</th><th>${__("Version")}</th><th></th>
 			</tr></thead><tbody></tbody></table>`).appendTo(this.$files);
 		const $body = $table.find("tbody");
 		// grouped by their folder, in the tree's order, the folder's path over each group
 		const place = (r) => (r.section in this.order ? this.order[r.section] : Object.keys(this.order).length);
-		rows.sort((a, b) => place(a) - place(b) || a.title.localeCompare(b.title));
+		// in each folder the newest file on top, by the date of the file (Eng. Mohamed, 21-12-2026)
+		rows.sort(
+			(a, b) =>
+				place(a) - place(b) ||
+				(b.doc_date || "").localeCompare(a.doc_date || "") ||
+				a.title.localeCompare(b.title)
+		);
 		let group = null;
 		rows.forEach((row) => {
 			if (row.section !== group) {
 				group = row.section;
-				$(`<tr class="sp-lib-group"><td colspan="8">📁 ${this.path_html(row.section) || esc(row.section_name)}</td></tr>`)
+				$(`<tr class="sp-lib-group"><td colspan="6">📁 ${this.path_html(row.section) || esc(row.section_name)}</td></tr>`)
 					.css("cursor", "pointer")
 					.on("click", () => this.open(row.section))
 					.appendTo($body);
@@ -302,8 +346,11 @@ class SPLibrary {
 					})
 					.appendTo($title);
 			}
+			// the brand and model under the title when there are any: the columns were empty for most files
+			const made = [row.brand, row.model].filter(Boolean).join(" · ");
+			if (made) $('<div class="sp-lib-where"></div>').append($("<bdi></bdi>").text(made)).appendTo($title);
 			if (row.notes) $(`<div class="sp-lib-where">${esc(row.notes)}</div>`).appendTo($title);
-			$tr.append(`<td>${esc(__(row.kind))}</td><td>${esc(row.brand || "")}</td><td><bdi>${esc(row.model || "")}</bdi></td>`);
+			$tr.append(this.preview(row));
 			$tr.append(`<td><bdi>${row.doc_date ? frappe.datetime.str_to_user(row.doc_date) : ""}</bdi></td>`);
 			// the day it was put on the system, the date and not how long ago
 			$tr.append(`<td><bdi>${row.creation ? frappe.datetime.str_to_user(row.creation) : ""}</bdi></td>`);
@@ -552,8 +599,10 @@ class SPLibrary {
 			const now = current ? `<p class="text-muted"><bdi>${frappe.utils.escape_html(current)}</bdi></p>` : "";
 			dialog.fields_dict.state.$wrapper.html(`<p><b>${done}</b></p><p>${passed}</p>${now}`);
 		};
+		// closed by the user, the import stops; closed when it is done, it was not stopped (21-12-2026)
+		let finished = false;
 		dialog.onhide = () => {
-			stopped = true;
+			if (!finished) stopped = true;
 		};
 		dialog.show();
 		show();
@@ -596,6 +645,7 @@ class SPLibrary {
 			}
 		};
 		await Promise.all(Array.from({ length: SP_LIB_UPLOADS_AT_ONCE }, worker));
+		finished = true;
 		dialog.hide();
 		this.import_report(report, jobs.length, stopped);
 		this.load_tree();
@@ -714,6 +764,91 @@ class SPLibrary {
 			})
 			.join("");
 		frappe.msgprint({ title: esc(row.title), message: html, wide: true });
+	}
+
+	// what is in the file, small, in place of the kind's word (Eng. Mohamed, 21-12-2026): a picture's
+	// small copy, a video's first second (fetched when its row comes into view), else a badge with its
+	// type; the kind stays in the hover text. A press opens the file.
+	preview(row) {
+		const $td = $('<td class="sp-lib-thumb"></td>').attr("title", __(row.kind));
+		if (!row.file) return $td.append('<span class="sp-lib-badge" style="background: #1f4678;">📝</span>');
+		const type = row.file.split(".").pop().toLowerCase();
+		const $open = $('<a target="_blank" rel="noopener"></a>').attr("href", row.file).appendTo($td);
+		if (row.thumb || SP_LIB_IMAGE.test(type)) {
+			$('<img loading="lazy" decoding="async" alt="">').attr("src", row.thumb || row.file).appendTo($open);
+		} else if (SP_LIB_VIDEO.test(type)) {
+			const $video = $('<video muted playsinline preload="none"></video>').attr("data-src", `${row.file}#t=1`);
+			$video.appendTo($open);
+			$open.append('<span class="sp-lib-play">▶</span>');
+			this.when_seen($video[0], () => {
+				$video[0].preload = "metadata";
+				$video[0].src = $video[0].dataset.src;
+			});
+		} else if (SP_LIB_PEEK.test(type)) {
+			const colour = (SP_LIB_BADGES.find(([test]) => test.test(type)) || [null, "#7f8c8d"])[1];
+			const $badge = $('<span class="sp-lib-badge"></span>').css("background", colour).text(type.toUpperCase());
+			$badge.appendTo($open);
+			this.when_seen($badge[0], () => this.peek(row, $badge, colour));
+		} else {
+			const colour = (SP_LIB_BADGES.find(([test]) => test.test(type)) || [null, "#7f8c8d"])[1];
+			$('<span class="sp-lib-badge"></span>').css("background", colour).text(type.toUpperCase()).appendTo($open);
+		}
+		return $td;
+	}
+
+	// the work done once the row comes into view, so a long folder does not fetch every file at once
+	when_seen(el, work) {
+		this.seen ||= new IntersectionObserver((entries) => {
+			entries
+				.filter((e) => e.isIntersecting)
+				.forEach(({ target }) => {
+					this.seen.unobserve(target);
+					target.sp_seen();
+				});
+		});
+		el.sp_seen = work;
+		this.seen.observe(el);
+	}
+
+	// a sheet's first rows or a document's first lines, written small in place of its badge; the hover
+	// text has them in full size. A file that cannot be read keeps its badge.
+	async peek(row, $badge, colour) {
+		const { message } = await frappe.call({ method: `${SP_LIB_API}.peek`, args: { name: row.name } });
+		const lines = (message && (message.rows || message.lines)) || [];
+		if (!lines.length) return;
+		const $peek = $('<span class="sp-lib-peek" dir="auto"></span>').css("--sp-peek", colour);
+		if (message.rows) {
+			const $table = $("<table></table>").appendTo($peek);
+			message.rows.forEach((cells) => {
+				const $tr = $("<tr></tr>").appendTo($table);
+				cells.forEach((c) => $("<td></td>").text(c).appendTo($tr));
+			});
+		} else {
+			message.lines.forEach((line) => $("<div></div>").text(line).appendTo($peek));
+		}
+		const words = lines.map((l) => (Array.isArray(l) ? l.filter(Boolean).join(" · ") : l)).join("\n");
+		$badge.closest("td").attr("title", `${__(row.kind)}\n${words}`);
+		$badge.replaceWith($peek);
+	}
+
+	new_folder() {
+		const parent = this.section || null;
+		const where = parent ? this.path(parent).join(" › ") : __("the main sections");
+		frappe.prompt(
+			{ fieldname: "name", label: __("Folder Name"), fieldtype: "Data", reqd: 1 },
+			async ({ name }) => {
+				const { message } = await frappe.call({
+					method: `${SP_LIB_API}.new_folder`,
+					type: "POST",
+					args: { name, parent },
+				});
+				frappe.show_alert({ message: __("Folder made: {0}", [name]), indicator: "green" });
+				this.wanted = message; // opened, ready for its files
+				this.load_tree();
+			},
+			__("New Folder in {0}", [where]),
+			__("Make")
+		);
 	}
 
 	kind_options() {

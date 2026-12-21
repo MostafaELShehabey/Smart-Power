@@ -4986,3 +4986,29 @@ Delete a Column: {0},حذف عمود: {0}
 The column goes from the table's titles and from every row.,العمود هيتشال من عناوين الجدول ومن كل الصفوف.
 "Delete the table {0} with its {1} rows? The items and their prices stay in the system.","تحذف جدول {0} بصفوفه الـ {1}؟ الأصناف وأسعارها بيفضلوا في السيستم."
 The table has no column {0}.,الجدول مافيهوش عمود {0}.
+New Folder,فولدر جديد
+"Make a folder here, then upload files to it","اعمل فولدر هنا، وبعدين ارفع عليه ملفات"
+Folder Name,اسم الفولدر
+Folder made: {0},اتعمل فولدر: {0}
+New Folder in {0},فولدر جديد في {0}
+the main sections,الأقسام الرئيسية
+Make,اعمل
+You cannot make a folder here.,مش مسموح لك تعمل فولدر هنا.
+There is a folder named {0} here already.,فيه فولدر اسمه {0} هنا قبل كده.
+"Write the folder's name, without a slash.","اكتب اسم الفولدر من غير شَرطة مائلة (/)."
+Save in the System,حفظ في السيستم
+Save and Send,حفظ وإرسال
+Save In,الحفظ في
+The Customer's File,ملف العميل
+A Folder of the Database,فولدر في قاعدة البيانات
+The file goes to the case's folder in «عروض الأسعار».,الملف بيتحفظ في فولدر الحالة في «عروض الأسعار».
+Folder,الفولدر
+Saved in the System,اتحفظ في السيستم
+"This device cannot send the file from the browser: it was downloaded, attach it in WhatsApp.","الجهاز ده مايقدرش يبعت الملف من المتصفح: الملف اتحمّل، ارفعه في الواتساب."
+Choose the customer or a folder you upload to.,اختار العميل أو فولدر بترفع عليه.
+Delete This Tab,حذف التاب ده
+New Tab,تاب جديد
+Delete the tab {0}?,تحذف تاب {0}؟
+Write the tab's name.,اكتب اسم التاب.
+There is a tab named {0} already.,فيه تاب اسمه {0} قبل كده.
+"Delete the tab {0} with its {1} tables? The items and their prices stay in the system.","تحذف تاب {0} بجداوله الـ {1}؟ الأصناف وأسعارها بيفضلوا في السيستم."

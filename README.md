@@ -23,7 +23,12 @@ The design is in the technical implementation plan (Claude doc, 6-11-2026), the 
    (`_()`/`__()` of the UOM, with its key in `ar.csv`) (20-12-2026).
 3. **The unit before the price, the price last.** In every list, table and print that has prices,
    the unit comes before the prices and the prices are the last columns on the left (RTL): the
-   date, supplier and notes come before them; only a row's buttons may follow them (20-12-2026).
+   date, supplier and notes come before them; only a row's buttons may follow them (20-12-2026). On
+   the price list's screen, what must always be seen comes first on the right: the item, its model,
+   its unit and the prices; every other detail (specs, date, supplier, notes) after them on the
+   left. A pumps' tab keeps its flow table between the unit and the prices, as the pump is picked
+   by it. A wide table scrolls with its own bar, the item and the prices held in sight; the print
+   keeps the order above (21-12-2026, «مهمة جدًا»).
 4. **The test site is built as the real one.** Every change is made so the site moves to the
    server, or keeps going, with no change left to make there: in code, patches and fixtures, and
    data fixes the way the site's own screens make them (20-12-2026).

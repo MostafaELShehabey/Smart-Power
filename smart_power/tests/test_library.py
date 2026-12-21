@@ -70,6 +70,81 @@ class TestLibrary(IntegrationTestCase):
 		frappe.delete_doc(lib.FILE, second)  # deleting the latest: the one before is the latest again
 		self.assertTrue(frappe.db.get_value(lib.FILE, first, "is_latest"))
 
+	def test_a_picture_is_shown_by_its_small_copy(self):
+		from io import BytesIO
+
+		from PIL import Image
+
+		out = BytesIO()
+		Image.new("RGB", (800, 600), "#1f4678").save(out, "PNG")  # sp-allow-number: a picture's size
+		name = lib.add(self.panels, json.dumps([uploaded(out.getvalue(), "panel label.png").file_url]))[0]
+		record = frappe.get_doc(lib.FILE, name)
+		row = next(r for r in lib.files(self.panels) if r["name"] == name)
+		self.assertTrue(row["thumb"])
+		small = frappe.get_doc("File", {"file_url": row["thumb"]})
+		# private and with the picture's record, so only those who see the picture see it
+		self.assertEqual((small.is_private, small.attached_to_name), (1, record.name))
+		with Image.open(small.get_full_path()) as picture:
+			self.assertLessEqual(max(picture.size), lib.THUMBNAIL_PX)
+		other = lib.add(self.panels, urls(b"t"))[0]
+		text = next(r for r in lib.files(self.panels) if r["name"] == other)
+		self.assertIsNone(text["thumb"])  # a file that is not a picture has none
+
+	def test_a_pdf_is_shown_by_its_first_page(self):
+		from PIL import Image
+
+		from smart_power.tests.test_quote_send import blank_pdf
+
+		pdf = blank_pdf() + b"%" + frappe.generate_hash().encode()  # a comment after the end: still read
+		name = lib.add(self.panels, json.dumps([uploaded(pdf, "datasheet.pdf").file_url]))[0]
+		row = next(r for r in lib.files(self.panels) if r["name"] == name)
+		self.assertTrue(row["thumb"])
+		# the private copy is the file uploaded, byte for byte
+		with open(frappe.get_doc("File", {"file_url": row["file"]}).get_full_path(), "rb") as kept:
+			self.assertEqual(kept.read(), pdf)
+		with Image.open(frappe.get_doc("File", {"file_url": row["thumb"]}).get_full_path()) as page:
+			self.assertEqual(page.format, "JPEG")
+
+	def test_a_sheet_and_a_document_are_shown_by_their_first_lines(self):
+		import io
+		import zipfile
+
+		from openpyxl import Workbook
+
+		book = Workbook()
+		book.active.append(["SETTING ABB ONGRID", None, "P1"])
+		book.active.append([])  # an empty row is left out
+		book.active.append(["الجهد", 380])
+		sheet = io.BytesIO()
+		book.save(sheet)
+		name = lib.add(self.panels, json.dumps([uploaded(sheet.getvalue(), "setting.xlsx").file_url]))[0]
+		self.assertEqual(lib.peek(name)["rows"][:2], [["SETTING ABB ONGRID", "", "P1"], ["الجهد", "380"]])
+		document = io.BytesIO()
+		with zipfile.ZipFile(document, "w") as docx:
+			first, empty = "<w:p><w:r><w:t>عرض سعر</w:t></w:r></w:p>", "<w:p></w:p>"
+			body = first + empty + "<w:p><w:r><w:t>INVT &amp; ABB</w:t></w:r></w:p>"
+			xml = f'<w:document xmlns:w="w"><w:body>{body}</w:body></w:document>'
+			docx.writestr("word/document.xml", xml)
+		name = lib.add(self.panels, json.dumps([uploaded(document.getvalue(), "offer.docx").file_url]))[0]
+		self.assertEqual(lib.peek(name), {"lines": ["عرض سعر", "INVT & ABB"]})
+
+	def test_a_folder_is_made_where_its_maker_uploads(self):
+		frappe.db.set_value(lib.SECTION, self.catalogues, "local_folder", "solar/Catalogues")
+		frappe.set_user(self.designer)  # uploads to the catalogues
+		name = lib.new_folder("  INVT  ", self.panels)
+		folder = frappe.get_doc(lib.SECTION, name)
+		self.assertEqual((folder.section_name, folder.parent_section), ("INVT", self.panels))
+		self.assertTrue(lib.can_upload(name))  # files go into it as into the folder it is in
+		self.assertTrue(lib.add(name, urls(b"invt")))
+		self.assertRaises(frappe.ValidationError, lib.new_folder, "INVT", self.panels)  # there already
+		self.assertRaises(frappe.ValidationError, lib.new_folder, "a/b", self.panels)
+		under = lib.new_folder("GD170", self.catalogues)
+		self.assertEqual(frappe.db.get_value(lib.SECTION, under, "local_folder"), "solar/Catalogues/GD170")
+		self.assertRaises(frappe.PermissionError, lib.new_folder, "Main", None)  # a main one: the manager's
+		self.assertRaises(frappe.PermissionError, lib.new_folder, "x", self.accounts)  # not his
+		frappe.set_user(self.camelia)
+		self.assertRaises(frappe.PermissionError, lib.new_folder, "y", self.panels)  # reads, not uploads
+
 	def test_an_upload_leaves_no_public_copy(self):
 		public = uploaded(b"bank account " + frappe.generate_hash().encode(), "account.txt")
 		path = public.get_full_path()

@@ -14,6 +14,22 @@ def ensure_admin_module() -> None:
 	).insert(ignore_permissions=True)
 
 
+# the largest file one upload takes, in MB: the database's videos and catalogues (Eng. Mohamed, 21-12-2026).
+# Frappe's own is 25 MB. Nginx's client_max_body_size and the proxy in front of the site must take
+# as much (docs/server-runbook.md).
+UPLOAD_LIMIT_MB = 100  # sp-allow-number: a server limit, not a business value
+
+
+def ensure_upload_limit() -> None:
+	"""The site takes files up to UPLOAD_LIMIT_MB; a larger limit the site already has stays."""
+	from frappe.installer import update_site_config
+
+	limit = UPLOAD_LIMIT_MB * 1024 * 1024  # sp-allow-number: bytes in a megabyte
+	if (frappe.conf.get("max_file_size") or 0) < limit:
+		update_site_config("max_file_size", limit)
+		frappe.conf.max_file_size = limit
+
+
 def after_install() -> None:
 	from smart_power.rules import sync_rule_settings
 	from smart_power.sp_core.documents import (
@@ -36,6 +52,7 @@ def after_install() -> None:
 	from smart_power.sp_stock.warehouses import seed_warehouse_types
 
 	ensure_admin_module()
+	ensure_upload_limit()
 	# before fixtures sync: the SP Case workflow fixture needs its states and actions (SP-46)
 	ensure_workflow_masters()
 	station_masters()  # and the SP Station workflow's (SP-73)
@@ -144,6 +161,7 @@ def after_migrate() -> None:
 	from smart_power.rules import sync_rule_settings
 
 	ensure_admin_module()
+	ensure_upload_limit()
 	sync_role_profiles()
 	sync_rule_settings()
 	sync_cost_permissions()
