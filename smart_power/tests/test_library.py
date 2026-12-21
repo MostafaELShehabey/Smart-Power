@@ -101,6 +101,23 @@ class TestLibrary(IntegrationTestCase):
 		with Image.open(frappe.get_doc("File", {"file_url": row["thumb"]}).get_full_path()) as page:
 			self.assertEqual(page.format, "JPEG")
 
+	def test_a_folder_is_made_where_its_maker_uploads(self):
+		frappe.db.set_value(lib.SECTION, self.catalogues, "local_folder", "solar/Catalogues")
+		frappe.set_user(self.designer)  # uploads to the catalogues
+		name = lib.new_folder("  INVT  ", self.panels)
+		folder = frappe.get_doc(lib.SECTION, name)
+		self.assertEqual((folder.section_name, folder.parent_section), ("INVT", self.panels))
+		self.assertTrue(lib.can_upload(name))  # files go into it as into the folder it is in
+		self.assertTrue(lib.add(name, urls(b"invt")))
+		self.assertRaises(frappe.ValidationError, lib.new_folder, "INVT", self.panels)  # there already
+		self.assertRaises(frappe.ValidationError, lib.new_folder, "a/b", self.panels)
+		under = lib.new_folder("GD170", self.catalogues)
+		self.assertEqual(frappe.db.get_value(lib.SECTION, under, "local_folder"), "solar/Catalogues/GD170")
+		self.assertRaises(frappe.PermissionError, lib.new_folder, "Main", None)  # a main one: the manager's
+		self.assertRaises(frappe.PermissionError, lib.new_folder, "x", self.accounts)  # not his
+		frappe.set_user(self.camelia)
+		self.assertRaises(frappe.PermissionError, lib.new_folder, "y", self.panels)  # reads, not uploads
+
 	def test_an_upload_leaves_no_public_copy(self):
 		public = uploaded(b"bank account " + frappe.generate_hash().encode(), "account.txt")
 		path = public.get_full_path()

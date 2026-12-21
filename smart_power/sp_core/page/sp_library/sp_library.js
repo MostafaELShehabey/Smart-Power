@@ -68,6 +68,7 @@ class SPLibrary {
 			.sp-lib-folders { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 			.sp-lib-folder { border: 1px solid var(--border-color); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
 			.sp-lib-folder:hover { border-color: #f2a23a; }
+			.sp-lib-folder.sp-lib-new { border-style: dashed; color: #1f4678; font-weight: bold; }
 			.sp-lib-folder .sp-lib-count { color: var(--text-muted); font-size: 11px; margin-inline-start: 6px; }
 			.sp-lib-folders.sp-lib-found { flex-direction: column; }
 			.sp-lib-group td { background: var(--subtle-fg); font-weight: bold; color: #1f4678; }
@@ -249,8 +250,8 @@ class SPLibrary {
 		return found;
 	}
 
-	draw_folders(folders, title, found) {
-		if (!folders.length) return;
+	draw_folders(folders, title, found, can_make) {
+		if (!folders.length && !can_make) return;
 		$(`<div class="sp-lib-heading"></div>`).text(title).appendTo(this.$files);
 		const $folders = $(`<div class="sp-lib-folders"></div>`).toggleClass("sp-lib-found", !!found).appendTo(this.$files);
 		folders.forEach((s) =>
@@ -262,6 +263,14 @@ class SPLibrary {
 				})
 				.appendTo($folders)
 		);
+		// a new folder in the one open, by who uploads to it (Eng. Mohamed, 21-12-2026)
+		if (can_make) {
+			$(`<div class="sp-lib-folder sp-lib-new"></div>`)
+				.text(`📁+ ${__("New Folder")}`)
+				.attr("title", __("Make a folder here, then upload files to it"))
+				.on("click", () => this.new_folder())
+				.appendTo($folders);
+		}
 	}
 
 	draw_files(rows) {
@@ -284,7 +293,9 @@ class SPLibrary {
 		} else {
 			// with no side tree, the folders are the way in: the main sections when none is picked
 			const folders = this.section ? this.children[this.section] || [] : this.roots();
-			this.draw_folders(folders, __("Folders in It"), false);
+			const open = this.section && this.by_name[this.section];
+			const can_make = open ? !!open.can_upload : !!this.data.is_manager;
+			this.draw_folders(folders, __("Folders in It"), false, can_make);
 			if (!rows.length) {
 				$(`<p class="text-muted">${__("No files here yet.")}</p>`).appendTo(this.$files);
 				return;
@@ -780,6 +791,26 @@ class SPLibrary {
 				});
 		});
 		this.seen.observe(video);
+	}
+
+	new_folder() {
+		const parent = this.section || null;
+		const where = parent ? this.path(parent).join(" › ") : __("the main sections");
+		frappe.prompt(
+			{ fieldname: "name", label: __("Folder Name"), fieldtype: "Data", reqd: 1 },
+			async ({ name }) => {
+				const { message } = await frappe.call({
+					method: `${SP_LIB_API}.new_folder`,
+					type: "POST",
+					args: { name, parent },
+				});
+				frappe.show_alert({ message: __("Folder made: {0}", [name]), indicator: "green" });
+				this.wanted = message; // opened, ready for its files
+				this.load_tree();
+			},
+			__("New Folder in {0}", [where]),
+			__("Make")
+		);
 	}
 
 	kind_options() {

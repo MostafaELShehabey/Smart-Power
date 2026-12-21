@@ -4986,3 +4986,13 @@ Delete a Column: {0},حذف عمود: {0}
 The column goes from the table's titles and from every row.,العمود هيتشال من عناوين الجدول ومن كل الصفوف.
 "Delete the table {0} with its {1} rows? The items and their prices stay in the system.","تحذف جدول {0} بصفوفه الـ {1}؟ الأصناف وأسعارها بيفضلوا في السيستم."
 The table has no column {0}.,الجدول مافيهوش عمود {0}.
+New Folder,فولدر جديد
+"Make a folder here, then upload files to it","اعمل فولدر هنا، وبعدين ارفع عليه ملفات"
+Folder Name,اسم الفولدر
+Folder made: {0},اتعمل فولدر: {0}
+New Folder in {0},فولدر جديد في {0}
+the main sections,الأقسام الرئيسية
+Make,اعمل
+You cannot make a folder here.,مش مسموح لك تعمل فولدر هنا.
+There is a folder named {0} here already.,فيه فولدر اسمه {0} هنا قبل كده.
+"Write the folder's name, without a slash.","اكتب اسم الفولدر من غير شَرطة مائلة (/)."

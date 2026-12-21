@@ -198,6 +198,32 @@ def validate_section(doc) -> None:
 		doc.sort_order = cint(last[0] if last else 0) + 1
 
 
+@frappe.whitelist(methods=["POST"])
+def new_folder(name: str, parent: str | None = None) -> str:
+	"""A new folder made on the page, inside the folder open (Eng. Mohamed, 21-12-2026): by who
+	uploads to that folder, or a main one by the database manager. It is seen and uploaded to as the
+	folder it is in, and its folder on the device is under that one's, so a folder import finds it."""
+	name = cstr(name).strip()
+	if not name or "/" in name or "\\" in name:
+		frappe.throw(_("Write the folder's name, without a slash."))
+	if not (is_manager() if not parent else can_upload(parent)):
+		frappe.throw(_("You cannot make a folder here."), frappe.PermissionError)
+	same = {"parent_section": parent or ("is", "not set"), "section_name": name}
+	if frappe.db.exists(SECTION, same):
+		frappe.throw(_("There is a folder named {0} here already.").format(frappe.bold(name)))
+	above = frappe.db.get_value(SECTION, parent, "local_folder") if parent else None
+	device = f"{above}/{name}" if above else (None if parent else name)
+	doc = frappe.get_doc(
+		{
+			"doctype": SECTION,
+			"section_name": name,
+			"parent_section": parent or None,
+			"local_folder": device,
+		}
+	).insert(ignore_permissions=True)
+	return doc.name
+
+
 def section_on_trash(doc) -> None:
 	if frappe.db.exists(SECTION, {"parent_section": doc.name}) or frappe.db.exists(
 		FILE, {"section": doc.name}
