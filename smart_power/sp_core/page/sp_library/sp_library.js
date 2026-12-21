@@ -23,6 +23,7 @@ const SP_LIB_FOLDER_KINDS = {
 	نماذج: "Template",
 };
 const SP_LIB_UPLOADS_AT_ONCE = 3; // sp-allow-number: files a folder import sends at the same time
+const SP_LIB_UPLOAD_QUIET_S = 120; // sp-allow-number: seconds a file may send nothing more before it is given up
 const SP_LIB_SKIPPED = /^(desktop\.ini|thumbs\.db)$|^~\$/i; // the system's own files, never uploaded
 // a file shown small beside its title, by what it is (Eng. Mohamed, 21-12-2026): a picture or a video's
 // first second, else a badge in the colour of its kind
@@ -689,35 +690,101 @@ class SPLibrary {
 				stopped = true;
 			},
 		});
-		const show = (current) => {
+		// the files on their way, each with how much of it is sent (Eng. Mohamed, 21-12-2026)
+		const sending = new Map();
+		const show = () => {
+			const esc = frappe.utils.escape_html;
 			const done = __("{0} of {1} files uploaded", [report.done, jobs.length]);
 			const passed = __("Already there: {0}. Could not upload: {1}.", [report.there, report.failed.length]);
-			const now = current ? `<p class="text-muted"><bdi>${frappe.utils.escape_html(current)}</bdi></p>` : "";
+			const now = [...sending.values()]
+				.map((s) => `<div class="text-muted small"><bdi>${esc(s.path)}</bdi> — ${s.percent}%</div>`)
+				.join("");
 			dialog.fields_dict.state.$wrapper.html(`<p><b>${done}</b></p><p>${passed}</p>${now}`);
 		};
 		// closed by the user, the import stops; closed when it is done, it was not stopped (21-12-2026)
 		let finished = false;
+		const stop_all = () => {
+			stopped = true;
+			sending.forEach((s) => s.xhr.abort());
+		};
+		dialog.set_primary_action(__("Stop"), stop_all);
 		dialog.onhide = () => {
-			if (!finished) stopped = true;
+			if (!finished) stop_all();
 		};
 		dialog.show();
 		show();
-		const one = async ({ file, name, folder, title }) => {
+		// one file sent, its progress shown; a file nothing more of is sent for a while is given up, so
+		// one stuck upload no longer holds the import (Eng. Mohamed, 21-12-2026: it stood at 194 of 426)
+		const send = (job) =>
+			new Promise((resolve, reject) => {
+				const xhr = new XMLHttpRequest();
+				const state = { path: job.file.webkitRelativePath, percent: 0, xhr };
+				let quiet;
+				const wait = () => {
+					clearTimeout(quiet);
+					quiet = setTimeout(() => {
+						xhr.abort();
+						reject(new Error(__("Nothing more of it was sent for {0} seconds.", [SP_LIB_UPLOAD_QUIET_S])));
+					}, SP_LIB_UPLOAD_QUIET_S * 1000); // sp-allow-number: milliseconds in a second
+				};
+				const end = () => {
+					clearTimeout(quiet);
+					sending.delete(xhr);
+					show();
+				};
+				sending.set(xhr, state);
+				xhr.open("POST", "/api/method/upload_file");
+				xhr.setRequestHeader("X-Frappe-CSRF-Token", frappe.csrf_token);
+				xhr.setRequestHeader("Accept", "application/json");
+				xhr.upload.onprogress = (e) => {
+					wait();
+					if (e.lengthComputable) state.percent = Math.floor((e.loaded / e.total) * 100); // sp-allow-number: percent
+					show();
+				};
+				xhr.upload.onload = wait; // all sent: the server's answer is waited for as long
+				xhr.onload = () => {
+					end();
+					let answer = {};
+					try {
+						answer = JSON.parse(xhr.responseText);
+					} catch {
+						// not JSON: the status says it
+					}
+					if (xhr.status === 200 && answer.message) return resolve(answer.message.file_url); // sp-allow-number: HTTP OK
+					if (xhr.status === 413) return reject(new Error(__("Too large for the server"))); // sp-allow-number: HTTP too large
+					const said = (answer._server_messages && JSON.parse(answer._server_messages)[0]) || answer.exception;
+					reject(new Error(String((said && (JSON.parse(said).message || said)) || xhr.statusText || xhr.status)));
+				};
+				xhr.onerror = () => {
+					end();
+					reject(new Error(__("The connection was cut")));
+				};
+				xhr.onabort = () => {
+					end();
+					reject(new Error(__("Stopped")));
+				};
+				const form = new FormData();
+				form.append("file", job.file, job.name);
+				form.append("is_private", 1);
+				wait();
+				xhr.send(form);
+			});
+		const one = async (job) => {
+			const { file, folder, title } = job;
 			const section = await section_of(folder);
 			if (there.has(`${section}/${title}`)) {
 				report.there++;
 				return;
 			}
-			const form = new FormData();
-			form.append("file", file, name);
-			form.append("is_private", 1);
-			const sent = await fetch("/api/method/upload_file", {
-				method: "POST",
-				headers: { "X-Frappe-CSRF-Token": frappe.csrf_token, Accept: "application/json" },
-				body: form,
-			});
-			if (!sent.ok) throw new Error(sent.statusText);
-			const { file_url } = (await sent.json()).message;
+			// two uploads saving at once can meet in the database («Record has changed since last read»):
+			// the file is sent once more before it is counted as not uploaded
+			let file_url;
+			try {
+				file_url = await send(job);
+			} catch (e) {
+				if (stopped || !/changed since last read|deadlock|connection was cut/i.test(String(e.message))) throw e;
+				file_url = await send(job);
+			}
 			const guess = this.guess(folder);
 			const doc_date = frappe.datetime.obj_to_str(new Date(file.lastModified));
 			await this.post("add", { section, file_urls: JSON.stringify([file_url]), ...guess, doc_date, title });
@@ -728,13 +795,12 @@ class SPLibrary {
 		const worker = async () => {
 			while (!stopped && next < jobs.length) {
 				const job = jobs[next++];
-				show(job.file.webkitRelativePath);
 				try {
 					await one(job);
 				} catch (e) {
 					// the same content already in the section is refused by the server: it is there
 					if (/already|موجود/i.test(String(e.message))) report.there++;
-					else report.failed.push(`${job.file.webkitRelativePath}: ${e.message}`);
+					else if (!stopped) report.failed.push(`${job.file.webkitRelativePath}: ${e.message}`);
 				}
 				show();
 			}
