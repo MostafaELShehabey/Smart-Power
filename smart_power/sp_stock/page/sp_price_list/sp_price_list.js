@@ -82,6 +82,18 @@ class SPPriceList {
 			.sp-pb-note.sp-editable { cursor: pointer; }
 			.sp-pb-tab-delete { margin-inline-start: 8px; color: #c0392b; font-weight: bold; cursor: pointer; }
 			.sp-pb-tab-new { color: #1f4678; font-weight: bold; cursor: pointer; }
+			/* a wide table scrolls right and left with its own bar at the bottom of the screen, and the item, its
+			   model and the prices stay in sight (Eng. Mohamed, 21-12-2026) */
+			.sp-pb-scroll { overflow: auto; max-height: calc(100vh - 160px); border: 1px solid var(--border-color); }
+			.sp-pb-scroll .sp-price-table { margin-bottom: 0; }
+			.sp-pb-scroll thead { position: sticky; top: 0; z-index: 2; }
+			.sp-pb-scroll thead th, .sp-pb-scroll thead td { background: var(--subtle-fg, #f4f5f6); }
+			.sp-pb-scroll .sp-pb-pin { position: sticky; z-index: 1; background: var(--card-bg, #fff); }
+			.sp-pb-scroll thead .sp-pb-pin { z-index: 3; background: var(--subtle-fg, #f4f5f6); }
+			.sp-pb-scroll .sp-pb-pin-start { box-shadow: inset -1px 0 0 var(--border-color); }
+			.sp-pb-scroll .sp-pb-pin-end { box-shadow: inset 1px 0 0 var(--border-color); }
+			.sp-pb-scroll .sp-pb-item { min-width: 220px; max-width: 340px; }
+			.sp-price-cell { white-space: nowrap; }
 		</style>`).appendTo(this.page.main);
 		this.$nav = $('<ul class="nav nav-tabs sp-pb-nav"></ul>').appendTo(this.page.main);
 		this.$body = $('<div class="sp-price-list"></div>').appendTo(this.page.main);
@@ -241,6 +253,44 @@ class SPPriceList {
 			});
 			$(el).toggle(!text || shown > 0);
 		});
+		this.pin_columns();
+	}
+
+	// a column stays in sight by sitting at the sum of the widths of the pinned columns before it; worked out
+	// once the tables are shown, and again when the screen changes size
+	pin_columns() {
+		if (!this.pin_on_resize) {
+			this.pin_on_resize = true;
+			$(window).on("resize", frappe.utils.debounce(() => this.pin_columns(), 200)); // sp-allow-number: ms
+		}
+		this.$body.find(".sp-price-table:visible").each((_i, table) => {
+			const pins = $(table).data("pins");
+			if (!pins) return;
+			$(table).find(".sp-pb-pin").removeClass("sp-pb-pin sp-pb-pin-start sp-pb-pin-end").css({ "inset-inline-start": "", "inset-inline-end": "" });
+			const widths = Array.from(table.rows[0].cells).map((cell) => cell.getBoundingClientRect().width);
+			const count = widths.length;
+			const sum = (list) => list.reduce((a, b) => a + b, 0);
+			// the prices are the columns before the buttons' one; the item first, then its model, while the
+			// pinned columns leave room to scroll the rest (a narrow screen pins fewer)
+			const first_price = count - 1 - pins.prices;
+			const room = table.parentElement.clientWidth * 0.75; // sp-allow-number: share of the screen pinned
+			const prices = sum(widths.slice(first_price, count - 1));
+			let start = pins.start;
+			while (start > 0 && prices + sum(widths.slice(0, start)) > room) start -= 1;
+			const pin_prices = prices <= room;
+			const place = (cell, index) => {
+				if (index < start) {
+					const at = sum(widths.slice(0, index));
+					$(cell).addClass("sp-pb-pin").toggleClass("sp-pb-pin-start", index === start - 1).css("inset-inline-start", at);
+				} else if (pin_prices && index >= first_price && index < count - 1) {
+					const at = sum(widths.slice(index + 1, count - 1));
+					$(cell).addClass("sp-pb-pin").toggleClass("sp-pb-pin-end", index === first_price).css("inset-inline-end", at);
+				}
+			};
+			Array.from(table.rows).forEach((tr) => {
+				if (tr.cells.length === count) Array.from(tr.cells).forEach(place);
+			});
+		});
 	}
 
 	book_columns(sees_cost) {
@@ -322,7 +372,10 @@ class SPPriceList {
 		if (!t.rows.length) {
 			$tbody.append(`<tr><td colspan="${head.length}" class="text-muted">${esc(__("No items in this table yet."))}</td></tr>`);
 		}
-		return $wrap.append($table);
+		$table.find("tbody tr.sp-pb-row").each((_i, tr) => $(tr).children().first().addClass("sp-pb-item"));
+		// the item and its model pinned on the right, the prices and the buttons on the left (21-12-2026)
+		$table.data("pins", { start: 2, prices: columns.length }); // sp-allow-number: item and model
+		return $wrap.append($('<div class="sp-pb-scroll"></div>').append($table));
 	}
 
 	render_book_row(row, t, columns, sees_cost) {
@@ -338,7 +391,7 @@ class SPPriceList {
 		// the price's date (the discount date in the price list, rules v6: the P1 date, else the sale
 		// price's), the supplier and the note, before the prices
 		const date = (sees_cost && row.cost_date) || row.btc_date || row.btb_date;
-		$tr.append(`<td><bdi>${date ? frappe.datetime.str_to_user(date) : ""}</bdi></td>`);
+		$tr.append(`<td style="white-space: nowrap;"><bdi>${date ? frappe.datetime.str_to_user(date) : ""}</bdi></td>`);
 		if (sees_cost) $tr.append(`<td><bdi>${esc(row.cost_supplier || row.list_supplier || "")}</bdi></td>`);
 		const $note = $(`<td class="sp-pb-note">${esc(row.note || "")}</td>`).appendTo($tr);
 		// the note is written here, by a click, by those who edit the list (Eng. Mohamed, 12-12-2026)
