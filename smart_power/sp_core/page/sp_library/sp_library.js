@@ -627,6 +627,18 @@ class SPLibrary {
 			else if (max && file.size > max) report.large.push(file.webkitRelativePath);
 			else jobs.push({ file, name, folder: [base, ...parts.slice(1)].filter(Boolean).join("/") });
 		});
+		// two files of one name in a folder, a PDF and its sheet, are two records: each titled with its
+		// kind («… (PDF)», «… (XLSX)»), not taken for one already there (Eng. Mohamed, 21-12-2026)
+		const stem = (name) => name.replace(/\.[^.]+$/, "").trim();
+		const named = {};
+		jobs.forEach((j) => {
+			const key = `${j.folder}/${stem(j.name)}`;
+			named[key] = (named[key] || 0) + 1;
+		});
+		jobs.forEach((j) => {
+			const ext = (j.name.match(/\.([^.]+)$/) || [])[1];
+			j.title = named[`${j.folder}/${stem(j.name)}`] > 1 && ext ? `${stem(j.name)} (${ext.toUpperCase()})` : stem(j.name);
+		});
 		const there = new Set((await this.post("files", {})).map((r) => `${r.section}/${r.title}`));
 		const making = {};
 		const section_of = (folder) => {
@@ -666,9 +678,8 @@ class SPLibrary {
 		};
 		dialog.show();
 		show();
-		const one = async ({ file, name, folder }) => {
+		const one = async ({ file, name, folder, title }) => {
 			const section = await section_of(folder);
-			const title = name.replace(/\.[^.]+$/, "").trim();
 			if (there.has(`${section}/${title}`)) {
 				report.there++;
 				return;
@@ -685,7 +696,7 @@ class SPLibrary {
 			const { file_url } = (await sent.json()).message;
 			const guess = this.guess(folder);
 			const doc_date = frappe.datetime.obj_to_str(new Date(file.lastModified));
-			await this.post("add", { section, file_urls: JSON.stringify([file_url]), ...guess, doc_date });
+			await this.post("add", { section, file_urls: JSON.stringify([file_url]), ...guess, doc_date, title });
 			there.add(`${section}/${title}`);
 			report.done++;
 		};
@@ -721,6 +732,7 @@ class SPLibrary {
 			message:
 				`<p>${__("{0} of {1} files uploaded", [report.done, total])}</p>` +
 				`<p>${__("Already there: {0}. Could not upload: {1}.", [report.there, report.failed.length])}</p>` +
+				(total && report.there === total ? `<p><b>${__("Nothing new: every file of the folder is in the database already, by its name or by the same content.")}</b></p>` : "") +
 				list(__("Too large for the server ({0})", [report.large.length]), report.large) +
 				list(__("Left out of the database ({0})", [report.left.length]), report.left) +
 				list(__("Could not upload ({0})", [report.failed.length]), report.failed),

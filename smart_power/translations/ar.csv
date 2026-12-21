@@ -5029,3 +5029,4 @@ The folder is not there any more.,الفولدر ده مابقاش موجود.
 Delete the {0} rows ticked?,تمسح الـ {0} صفوف اللي متعلّم عليهم؟
 Delete this row?,تمسح الصف ده؟
 Delete the column {0} from {1} and from every row?,تمسح العمود {0} من {1} ومن كل الصفوف؟
+"Nothing new: every file of the folder is in the database already, by its name or by the same content.","مافيش جديد: كل ملفات الفولدر موجودة في قاعدة البيانات قبل كده، بنفس الاسم أو بنفس المحتوى."
