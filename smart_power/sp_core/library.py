@@ -556,22 +556,58 @@ def _sheet_rows(content: bytes) -> list[list[str]]:
 		book.close()
 
 
-def _document_lines(content: bytes) -> list[str]:
-	"""A Word document's first paragraphs, read from its XML: no library needed."""
+def _paragraphs(content: bytes):
+	"""A Word document's paragraphs, in order, read from its XML: no library needed."""
 	import html
 	import re
 	import zipfile
 
 	with zipfile.ZipFile(BytesIO(content)) as docx:
 		xml = docx.read("word/document.xml").decode("utf-8", errors="replace")
-	out = []
 	for paragraph in re.findall(r"<w:p[ >].*?</w:p>", xml, flags=re.S):
 		text = "".join(re.findall(r"<w:t(?: [^>]*)?>([^<]*)</w:t>", paragraph))
 		if text.strip():
-			out.append(_cut(html.unescape(text)))
+			yield html.unescape(text)
+
+
+def _document_lines(content: bytes) -> list[str]:
+	"""A Word document's first paragraphs, cut short."""
+	out = []
+	for text in _paragraphs(content):
+		out.append(_cut(text))
 		if len(out) >= PEEK_LINES:
 			break
 	return out
+
+
+# a Word document shown in the database's viewer (Eng. Mohamed, 21-12-2026): the browser cannot show
+# a .docx, so a press only downloaded it
+SHOWN_DOCUMENTS = ("docx",)
+
+
+@frappe.whitelist()
+def as_html(name: str) -> dict:
+	"""A Word document of the database as a page: {"html": …}, with its headings, tables, lists and
+	pictures by mammoth (pyproject.toml), else its paragraphs; {} for another file or one too large.
+	The page is shown in a frame that runs no script."""
+	import html
+
+	doc = frappe.get_doc(FILE, name)
+	doc.check_permission("read")
+	if cstr(doc.file).rsplit(".", 1)[-1].lower() not in SHOWN_DOCUMENTS:
+		return {}
+	if cint(doc.file_size) > PEEK_MAX_MB * 1024 * 1024:  # sp-allow-number: bytes in a megabyte
+		return {}
+	content = _bytes(frappe.get_doc("File", {"file_url": doc.file}))
+	try:
+		import mammoth
+
+		page = mammoth.convert_to_html(BytesIO(content)).value
+	except Exception:
+		page = ""
+	if not page.strip():
+		page = "".join(f"<p>{html.escape(text)}</p>" for text in _paragraphs(content))
+	return {"html": page}
 
 
 @frappe.whitelist()

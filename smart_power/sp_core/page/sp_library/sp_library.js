@@ -28,8 +28,12 @@ const SP_LIB_SKIPPED = /^(desktop\.ini|thumbs\.db)$|^~\$/i; // the system's own 
 // first second, else a badge in the colour of its kind
 const SP_LIB_IMAGE = /^(jpe?g|png|gif|webp|bmp)$/;
 const SP_LIB_VIDEO = /^(mp4|webm|mov|m4v|ogv)$/;
+// the folders opened last on this device, kept to put their tables on top (21-12-2026)
+const SP_LIB_OPENED = "sp_library_opened";
+const SP_LIB_OPENED_KEPT = 50; // sp-allow-number: folders remembered
 // the files that open over the page, with arrows between them (21-12-2026)
-const SP_LIB_VIEW = /^(jpe?g|png|gif|webp|bmp|pdf|mp4|webm|mov|m4v|ogv)$/;
+const SP_LIB_VIEW = /^(jpe?g|png|gif|webp|bmp|pdf|docx|mp4|webm|mov|m4v|ogv)$/;
+const SP_LIB_DOCUMENT = /^docx$/; // shown as a page the server makes of it: a browser cannot show one
 // a sheet, a document or a text: its first lines, written small (21-12-2026)
 const SP_LIB_PEEK = /^(xlsx|xlsm|docx|txt|csv)$/;
 const SP_LIB_BADGES = [
@@ -206,8 +210,31 @@ class SPLibrary {
 		if (this.by_name) this.load_tree();
 	}
 
+	// the folders opened on this device, newest first (Eng. Mohamed, 21-12-2026): under the folders, the
+	// table of the folder opened last comes on top
+	opened() {
+		try {
+			return JSON.parse(localStorage.getItem(SP_LIB_OPENED) || "{}");
+		} catch (e) {
+			return {};
+		}
+	}
+
+	remember(name) {
+		const opened = this.opened();
+		opened[name] = Date.now();
+		// the last ones only, so the device keeps little
+		const kept = Object.entries(opened).sort((a, b) => b[1] - a[1]).slice(0, SP_LIB_OPENED_KEPT);
+		try {
+			localStorage.setItem(SP_LIB_OPENED, JSON.stringify(Object.fromEntries(kept)));
+		} catch (e) {
+			// a browser that keeps nothing: the tree's order stays
+		}
+	}
+
 	// open a section: its main section on top, the path to it over its folders and files
 	open(name) {
+		if (name) this.remember(name);
 		this.top = name ? this.main_of(name) : null;
 		this.section = name;
 		this.draw_nav();
@@ -331,9 +358,14 @@ class SPLibrary {
 		const $body = $table.find("tbody");
 		// grouped by their folder, in the tree's order, the folder's path over each group
 		const place = (r) => (r.section in this.order ? this.order[r.section] : Object.keys(this.order).length);
+		// the folder opened last on top, then the others in the tree's order (21-12-2026); the one open now
+		// is not counted, so coming back up from a folder puts that folder's table first
+		const opened = this.opened();
+		const last = (r) => (r.section === this.section ? 0 : opened[r.section] || 0);
 		// in each folder the newest file on top, by the date of the file (Eng. Mohamed, 21-12-2026)
 		rows.sort(
 			(a, b) =>
+				last(b) - last(a) ||
 				place(a) - place(b) ||
 				(b.doc_date || "").localeCompare(a.doc_date || "") ||
 				a.title.localeCompare(b.title)
@@ -799,6 +831,29 @@ class SPLibrary {
 		});
 	}
 
+	// a Word document as a page (smart_power.sp_core.library.as_html), in a frame that runs no script; its
+	// links open in a new tab (21-12-2026)
+	async show_document(row, $body) {
+		$body.html(`<p class="text-white">${__("Opening the document…")}</p>`);
+		const { message } = await frappe.call({ method: `${SP_LIB_API}.as_html`, args: { name: row.name } });
+		if ($body.data("showing") !== row.name || !$body.closest("body").length) return; // moved on, or closed
+		if (!message || !message.html) {
+			$body.html(`<p class="text-white">${__("This document cannot be shown here: open it in a new tab to download it.")}</p>`);
+			return;
+		}
+		const page = `<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><style>
+			body { font-family: Calibri, Arial, sans-serif; font-size: 15px; line-height: 1.5; margin: 24px auto; max-width: 820px;
+				padding: 0 24px; color: #222; } p, li, td, th, h1, h2, h3, h4 { unicode-bidi: plaintext; text-align: start; }
+			h1, h2, h3, h4 { color: #1f4678; } table { border-collapse: collapse; margin: 8px 0; }
+			td, th { border: 1px solid #ccc; padding: 4px 8px; } img { max-width: 100%; height: auto; }
+		</style></head><body dir="auto">${message.html}</body></html>`;
+		$body.empty();
+		$('<iframe sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>')
+			.attr("title", row.title)
+			.attr("srcdoc", page)
+			.appendTo($body);
+	}
+
 	view_file(row) {
 		const list = this.shown.filter((r) => this.viewable(r));
 		let at = Math.max(0, list.findIndex((r) => r.name === row.name));
@@ -824,8 +879,10 @@ class SPLibrary {
 			$viewer.find(".sp-lib-viewer-prev").prop("disabled", at === 0);
 			$viewer.find(".sp-lib-viewer-next").prop("disabled", at === list.length - 1);
 			const $body = $viewer.find(".sp-lib-viewer-body").empty();
+			$body.data("showing", r.name); // a document that comes late is not shown over the next file
 			if (SP_LIB_IMAGE.test(type)) $("<img alt=\"\">").attr("src", r.file).appendTo($body);
 			else if (SP_LIB_VIDEO.test(type)) $("<video controls playsinline></video>").attr("src", r.file).appendTo($body);
+			else if (SP_LIB_DOCUMENT.test(type)) this.show_document(r, $body);
 			else $("<iframe></iframe>").attr("src", r.file).attr("title", r.title).appendTo($body);
 		};
 		const step = (by) => {

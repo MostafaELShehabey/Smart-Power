@@ -128,6 +128,37 @@ class TestLibrary(IntegrationTestCase):
 		name = lib.add(self.panels, json.dumps([uploaded(document.getvalue(), "offer.docx").file_url]))[0]
 		self.assertEqual(lib.peek(name), {"lines": ["عرض سعر", "INVT & ABB"]})
 
+	def test_a_word_document_is_shown_as_a_page(self):
+		import io
+		import zipfile
+
+		w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+		rels = "http://schemas.openxmlformats.org/package/2006/relationships"
+		office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"
+		document = io.BytesIO()
+		with zipfile.ZipFile(document, "w") as docx:
+			docx.writestr(
+				"[Content_Types].xml",
+				'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+				'<Default Extension="rels"'
+				' ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+				'<Default Extension="xml" ContentType="application/xml"/></Types>',
+			)
+			docx.writestr(
+				"_rels/.rels",
+				f'<Relationships xmlns="{rels}">'
+				f'<Relationship Id="r1" Type="{office}" Target="word/document.xml"/></Relationships>',
+			)
+			body = "<w:p><w:r><w:t>عرض سعر</w:t></w:r></w:p><w:p><w:r><w:t>INVT &amp; ABB</w:t></w:r></w:p>"
+			xml = f'<w:document xmlns:w="{w}"><w:body>{body}</w:body></w:document>'
+			docx.writestr("word/document.xml", xml)
+		name = lib.add(self.panels, json.dumps([uploaded(document.getvalue(), "offer.docx").file_url]))[0]
+		page = lib.as_html(name)["html"]
+		self.assertIn("<p>عرض سعر</p>", page)
+		self.assertIn("INVT &amp; ABB", page)
+		other = lib.add(self.panels, urls(b"not a document"))[0]
+		self.assertEqual(lib.as_html(other), {})  # only a Word document is made a page
+
 	def test_a_folder_is_made_where_its_maker_uploads(self):
 		frappe.db.set_value(lib.SECTION, self.catalogues, "local_folder", "solar/Catalogues")
 		frappe.set_user(self.designer)  # uploads to the catalogues
