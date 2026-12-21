@@ -101,6 +101,29 @@ class TestLibrary(IntegrationTestCase):
 		with Image.open(frappe.get_doc("File", {"file_url": row["thumb"]}).get_full_path()) as page:
 			self.assertEqual(page.format, "JPEG")
 
+	def test_a_sheet_and_a_document_are_shown_by_their_first_lines(self):
+		import io
+		import zipfile
+
+		from openpyxl import Workbook
+
+		book = Workbook()
+		book.active.append(["SETTING ABB ONGRID", None, "P1"])
+		book.active.append([])  # an empty row is left out
+		book.active.append(["الجهد", 380])
+		sheet = io.BytesIO()
+		book.save(sheet)
+		name = lib.add(self.panels, json.dumps([uploaded(sheet.getvalue(), "setting.xlsx").file_url]))[0]
+		self.assertEqual(lib.peek(name)["rows"][:2], [["SETTING ABB ONGRID", "", "P1"], ["الجهد", "380"]])
+		document = io.BytesIO()
+		with zipfile.ZipFile(document, "w") as docx:
+			first, empty = "<w:p><w:r><w:t>عرض سعر</w:t></w:r></w:p>", "<w:p></w:p>"
+			body = first + empty + "<w:p><w:r><w:t>INVT &amp; ABB</w:t></w:r></w:p>"
+			xml = f'<w:document xmlns:w="w"><w:body>{body}</w:body></w:document>'
+			docx.writestr("word/document.xml", xml)
+		name = lib.add(self.panels, json.dumps([uploaded(document.getvalue(), "offer.docx").file_url]))[0]
+		self.assertEqual(lib.peek(name), {"lines": ["عرض سعر", "INVT & ABB"]})
+
 	def test_a_folder_is_made_where_its_maker_uploads(self):
 		frappe.db.set_value(lib.SECTION, self.catalogues, "local_folder", "solar/Catalogues")
 		frappe.set_user(self.designer)  # uploads to the catalogues

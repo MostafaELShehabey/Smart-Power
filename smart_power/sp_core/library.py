@@ -482,6 +482,90 @@ def files(section: str | None = None, search: str | None = None, kind: str | Non
 	return [{**_row(r, names, versions), "thumb": thumbs.get(r.file)} for r in rows]
 
 
+# a sheet's or a document's first lines, shown small beside it as a picture of what is in it
+# (Eng. Mohamed, 21-12-2026); the browser writes them, so the Arabic joins as it should
+PEEK_SHEETS = ("xlsx", "xlsm")
+PEEK_DOCUMENTS = ("docx",)
+PEEK_TEXTS = ("txt", "csv")
+PEEK_LINES = 8  # sp-allow-number: lines shown small
+PEEK_COLUMNS = 6  # sp-allow-number: a sheet's columns shown small
+PEEK_SCAN = 60  # sp-allow-number: rows read to find the lines that are not empty
+PEEK_CHARS = 60  # sp-allow-number: the letters kept of a line
+PEEK_MAX_MB = 25  # sp-allow-number: a larger file is not read for it
+PEEK_CACHE = "sp_library_peek"
+
+
+@frappe.whitelist()
+def peek(name: str) -> dict:
+	"""The first lines of a file of the database: {"rows": [[cell, …], …]} of a sheet's first page,
+	{"lines": […]} of a document or a text; {} for any other file or one that cannot be read. Kept by
+	the file's content, so a file is read once."""
+	doc = frappe.get_doc(FILE, name)
+	doc.check_permission("read")
+	type_ = cstr(doc.file).rsplit(".", 1)[-1].lower()
+	if type_ not in (*PEEK_SHEETS, *PEEK_DOCUMENTS, *PEEK_TEXTS) or not doc.file:
+		return {}
+	if cint(doc.file_size) > PEEK_MAX_MB * 1024 * 1024:  # sp-allow-number: bytes in a megabyte
+		return {}
+	key = doc.content_hash or doc.name
+	kept = frappe.cache.hget(PEEK_CACHE, key)
+	if kept is not None:
+		return kept
+	try:
+		content = frappe.get_doc("File", {"file_url": doc.file}).get_content()
+		if isinstance(content, str):
+			content = content.encode()
+		if type_ in PEEK_SHEETS:
+			found = {"rows": _sheet_rows(content)}
+		elif type_ in PEEK_DOCUMENTS:
+			found = {"lines": _document_lines(content)}
+		else:
+			text = content.decode("utf-8", errors="replace")
+			found = {"lines": [_cut(line) for line in text.splitlines() if line.strip()][:PEEK_LINES]}
+	except Exception:
+		found = {}
+	frappe.cache.hset(PEEK_CACHE, key, found)
+	return found
+
+
+def _cut(value) -> str:
+	return cstr(value).strip()[:PEEK_CHARS]
+
+
+def _sheet_rows(content: bytes) -> list[list[str]]:
+	from openpyxl import load_workbook
+
+	book = load_workbook(BytesIO(content), read_only=True, data_only=True)
+	try:
+		out = []
+		for row in book.active.iter_rows(max_row=PEEK_SCAN, max_col=PEEK_COLUMNS, values_only=True):
+			cells = ["" if v is None else _cut(v) for v in row]
+			if any(cells):
+				out.append(cells)
+			if len(out) >= PEEK_LINES:
+				break
+		return out
+	finally:
+		book.close()
+
+
+def _document_lines(content: bytes) -> list[str]:
+	"""A Word document's first paragraphs, read from its XML: no library needed."""
+	import html
+	import re
+	import zipfile
+
+	with zipfile.ZipFile(BytesIO(content)) as docx:
+		xml = docx.read("word/document.xml").decode("utf-8", errors="replace")
+	out = []
+	for paragraph in re.findall(r"<w:p[ >].*?</w:p>", xml, flags=re.S):
+		text = "".join(re.findall(r"<w:t(?: [^>]*)?>([^<]*)</w:t>", paragraph))
+		if text.strip():
+			out.append(_cut(html.unescape(text)))
+		if len(out) >= PEEK_LINES:
+			break
+	return out
+
 @frappe.whitelist()
 def versions(name: str) -> list[dict]:
 	"""Every version of a file, the newest first."""

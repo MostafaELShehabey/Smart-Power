@@ -28,6 +28,8 @@ const SP_LIB_SKIPPED = /^(desktop\.ini|thumbs\.db)$|^~\$/i; // the system's own 
 // first second, else a badge in the colour of its kind
 const SP_LIB_IMAGE = /^(jpe?g|png|gif|webp|bmp)$/;
 const SP_LIB_VIDEO = /^(mp4|webm|mov|m4v|ogv)$/;
+// a sheet, a document or a text: its first lines, written small (21-12-2026)
+const SP_LIB_PEEK = /^(xlsx|xlsm|docx|txt|csv)$/;
 const SP_LIB_BADGES = [
 	[/^pdf$/, "#c0392b"],
 	[/^(xlsx?|xlsm|csv)$/, "#1d6f42"],
@@ -79,6 +81,12 @@ class SPLibrary {
 				border: 1px solid var(--border-color); background: var(--subtle-fg); display: block; }
 			.sp-lib-play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
 				color: #fff; font-size: 20px; text-shadow: 0 0 4px #000; pointer-events: none; }
+			.sp-lib-peek { display: block; width: 72px; height: 54px; overflow: hidden; background: #fff; border-radius: 4px;
+				border: 1px solid var(--border-color); border-top: 4px solid var(--sp-peek); font-size: 5px; line-height: 6px;
+				color: #333; text-align: start; padding: 1px 2px; }
+			.sp-lib-peek table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+			.sp-lib-peek td { border: 1px solid #ddd; padding: 0 1px; white-space: nowrap; overflow: hidden; }
+			.sp-lib-peek div { white-space: nowrap; overflow: hidden; }
 			.sp-lib-badge { display: inline-flex; width: 72px; height: 54px; align-items: center; justify-content: center;
 				border-radius: 4px; color: #fff; font-weight: bold; font-size: 13px; }
 		</style>`).appendTo(page.main);
@@ -772,7 +780,15 @@ class SPLibrary {
 			const $video = $('<video muted playsinline preload="none"></video>').attr("data-src", `${row.file}#t=1`);
 			$video.appendTo($open);
 			$open.append('<span class="sp-lib-play">▶</span>');
-			this.when_seen($video[0]);
+			this.when_seen($video[0], () => {
+				$video[0].preload = "metadata";
+				$video[0].src = $video[0].dataset.src;
+			});
+		} else if (SP_LIB_PEEK.test(type)) {
+			const colour = (SP_LIB_BADGES.find(([test]) => test.test(type)) || [null, "#7f8c8d"])[1];
+			const $badge = $('<span class="sp-lib-badge"></span>').css("background", colour).text(type.toUpperCase());
+			$badge.appendTo($open);
+			this.when_seen($badge[0], () => this.peek(row, $badge, colour));
 		} else {
 			const colour = (SP_LIB_BADGES.find(([test]) => test.test(type)) || [null, "#7f8c8d"])[1];
 			$('<span class="sp-lib-badge"></span>').css("background", colour).text(type.toUpperCase()).appendTo($open);
@@ -780,17 +796,39 @@ class SPLibrary {
 		return $td;
 	}
 
-	when_seen(video) {
+	// the work done once the row comes into view, so a long folder does not fetch every file at once
+	when_seen(el, work) {
 		this.seen ||= new IntersectionObserver((entries) => {
 			entries
 				.filter((e) => e.isIntersecting)
 				.forEach(({ target }) => {
 					this.seen.unobserve(target);
-					target.preload = "metadata";
-					target.src = target.dataset.src;
+					target.sp_seen();
 				});
 		});
-		this.seen.observe(video);
+		el.sp_seen = work;
+		this.seen.observe(el);
+	}
+
+	// a sheet's first rows or a document's first lines, written small in place of its badge; the hover
+	// text has them in full size. A file that cannot be read keeps its badge.
+	async peek(row, $badge, colour) {
+		const { message } = await frappe.call({ method: `${SP_LIB_API}.peek`, args: { name: row.name } });
+		const lines = (message && (message.rows || message.lines)) || [];
+		if (!lines.length) return;
+		const $peek = $('<span class="sp-lib-peek" dir="auto"></span>').css("--sp-peek", colour);
+		if (message.rows) {
+			const $table = $("<table></table>").appendTo($peek);
+			message.rows.forEach((cells) => {
+				const $tr = $("<tr></tr>").appendTo($table);
+				cells.forEach((c) => $("<td></td>").text(c).appendTo($tr));
+			});
+		} else {
+			message.lines.forEach((line) => $("<div></div>").text(line).appendTo($peek));
+		}
+		const words = lines.map((l) => (Array.isArray(l) ? l.filter(Boolean).join(" · ") : l)).join("\n");
+		$badge.closest("td").attr("title", `${__(row.kind)}\n${words}`);
+		$badge.replaceWith($peek);
 	}
 
 	new_folder() {
