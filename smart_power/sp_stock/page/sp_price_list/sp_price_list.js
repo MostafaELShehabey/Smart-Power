@@ -64,6 +64,8 @@ class SPPriceList {
 		this.rows = [];
 		this.start = 0;
 		this.make_filters();
+		// .sp-pb-scroll: a wide table scrolls right and left with its own bar at the bottom of the screen,
+		// and the item, its model and the prices stay in sight (Eng. Mohamed, 21-12-2026)
 		$(`<style>
 			.sp-pb-nav { margin-bottom: 12px; flex-wrap: wrap; }
 			.sp-pb-nav .nav-link { cursor: pointer; }
@@ -82,14 +84,12 @@ class SPPriceList {
 			.sp-pb-note.sp-editable { cursor: pointer; }
 			.sp-pb-tab-delete { margin-inline-start: 8px; color: #c0392b; font-weight: bold; cursor: pointer; }
 			.sp-pb-tab-new { color: #1f4678; font-weight: bold; cursor: pointer; }
-			/* a wide table scrolls right and left with its own bar at the bottom of the screen, and the item, its
-			   model and the prices stay in sight (Eng. Mohamed, 21-12-2026) */
 			.sp-pb-scroll { overflow: auto; max-height: calc(100vh - 160px); border: 1px solid var(--border-color); }
 			.sp-pb-scroll .sp-price-table { margin-bottom: 0; }
-			.sp-pb-scroll thead { position: sticky; top: 0; z-index: 2; }
+			.sp-pb-scroll thead { position: sticky; top: 0; z-index: 2; } /* sp-allow-number: over the pinned cells */
 			.sp-pb-scroll thead th, .sp-pb-scroll thead td { background: var(--subtle-fg, #f4f5f6); }
 			.sp-pb-scroll .sp-pb-pin { position: sticky; z-index: 1; background: var(--card-bg, #fff); }
-			.sp-pb-scroll thead .sp-pb-pin { z-index: 3; background: var(--subtle-fg, #f4f5f6); }
+			.sp-pb-scroll thead .sp-pb-pin { z-index: 3; background: var(--subtle-fg, #f4f5f6); } /* sp-allow-number: over both */
 			.sp-pb-scroll .sp-pb-pin-start { box-shadow: inset -1px 0 0 var(--border-color); }
 			.sp-pb-scroll .sp-pb-pin-end { box-shadow: inset 1px 0 0 var(--border-color); }
 			.sp-pb-scroll .sp-pb-item { min-width: 220px; max-width: 340px; }

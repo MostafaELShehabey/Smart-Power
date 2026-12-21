@@ -566,6 +566,7 @@ def _document_lines(content: bytes) -> list[str]:
 			break
 	return out
 
+
 @frappe.whitelist()
 def versions(name: str) -> list[dict]:
 	"""Every version of a file, the newest first."""

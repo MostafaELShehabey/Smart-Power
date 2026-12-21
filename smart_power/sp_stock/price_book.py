@@ -204,6 +204,7 @@ def delete_tab(tab: str) -> int:
 	frappe.delete_doc(TAB, tab)
 	return len(tables)
 
+
 @frappe.whitelist()
 def set_note(row: str, note: str | None = None) -> str:
 	"""One item's note in its table, written on the price list itself (Eng. Mohamed, 12-12-2026).
