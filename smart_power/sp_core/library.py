@@ -62,6 +62,7 @@ FILE_FIELDS = [
 	"version",
 	"is_latest",
 	"file",
+	"drive_link",
 	"file_size",
 	"notes",
 	"uploaded_by",
@@ -267,9 +268,12 @@ def before_insert(doc) -> None:
 
 def validate_file(doc) -> None:
 	doc.title = cstr(doc.title).strip()
-	if not doc.file and not strip_html(cstr(doc.body)).strip():
-		frappe.throw(_("Upload a file or write the note."))
-	if not doc.file and doc.kind == KINDS[0]:
+	doc.drive_link = cstr(doc.drive_link).strip() or None
+	if doc.drive_link and not doc.drive_link.startswith("https://"):
+		frappe.throw(_("The link on the Drive starts with https://."))
+	if not doc.file and not doc.drive_link and not strip_html(cstr(doc.body)).strip():
+		frappe.throw(_("Upload a file, give its link on the Drive or write the note."))
+	if not doc.file and not doc.drive_link and doc.kind == KINDS[0]:
 		doc.kind = NOTE
 	_keep_file(doc)
 
@@ -278,7 +282,9 @@ def _keep_file(doc) -> None:
 	"""The file made private and attached to its record; its size and content kept, and a file
 	already in the section refused."""
 	if not doc.file:
-		doc.content_hash, doc.file_size = None, 0
+		doc.content_hash = None
+		if not doc.drive_link:  # a file on the Drive keeps the size it was given
+			doc.file_size = 0
 		return
 	ours = {"file_url": doc.file, "attached_to_doctype": FILE}
 	mine = {"file_url": doc.file, "owner": frappe.session.user}
@@ -720,6 +726,42 @@ def add_note(section: str, title: str, body: str, kind: str | None = None) -> st
 	doc = frappe.get_doc(
 		{"doctype": FILE, "section": section, "title": title, "body": body, "kind": kind or NOTE}
 	).insert()
+	return doc.name
+
+
+@frappe.whitelist(methods=["POST"])
+def add_link(
+	section: str,
+	title: str,
+	drive_link: str,
+	kind: str | None = None,
+	doc_date: str | None = None,
+	notes: str | None = None,
+	local_path: str | None = None,
+	file_size: int | None = None,
+) -> str:
+	"""A file larger than the server takes (100 MB), kept on the Drive: its record holds the link
+	(Eng. Mohamed, 21-12-2026). Its title is its name with the extension, so its type is seen. The
+	same link already in the section is not added again."""
+	if not can_upload(section):
+		frappe.throw(_("You cannot upload to this section."), frappe.PermissionError)
+	link = cstr(drive_link).strip()
+	there = frappe.db.get_value(FILE, {"section": section, "drive_link": link}, "title")
+	if there:
+		frappe.throw(_("This link is already in the section: {0}.").format(frappe.bold(there)))
+	doc = frappe.get_doc(
+		{
+			"doctype": FILE,
+			"section": section,
+			"title": cstr(title).strip(),
+			"drive_link": link,
+			"kind": kind or KINDS[0],
+			"doc_date": doc_date or None,
+			"notes": notes,
+			"local_path": local_path,
+			"file_size": cint(file_size),
+		}
+	).insert(ignore_permissions=True)
 	return doc.name
 
 

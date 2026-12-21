@@ -191,6 +191,24 @@ class TestLibrary(IntegrationTestCase):
 		self.assertFalse(frappe.db.exists(lib.FILE, {"section": ("in", [folder, inner])}))
 		self.assertTrue(frappe.db.exists(lib.SECTION, self.catalogues))  # the one it was in stays
 
+	def test_a_file_too_large_is_kept_by_its_link_on_the_drive(self):
+		link = "https://drive.google.com/file/d/" + frappe.generate_hash(length=20) + "/view"
+		size = 212515368  # sp-allow-number: bytes, a file larger than the server takes
+		name = lib.add_link(self.panels, "station video.mp4", link, file_size=size)
+		doc = frappe.get_doc(lib.FILE, name)
+		self.assertEqual((doc.drive_link, doc.file, doc.file_size), (link, None, size))
+		self.assertEqual(doc.kind, lib.KINDS[0])  # a file, not a note
+		self.assertRaises(frappe.ValidationError, lib.add_link, self.panels, "again.mp4", link)  # there
+		self.assertRaises(frappe.ValidationError, lib.add_link, self.panels, "x.mp4", "drive.google.com/x")
+		frappe.set_user(self.camelia)  # reads the panels, uploads nothing
+		self.assertRaises(frappe.PermissionError, lib.add_link, self.panels, "y.mp4", link + "y")
+
+	def test_a_deep_folder_of_the_device_has_its_whole_path(self):
+		deep = "solar/" + "/".join(["a folder with a long name"] * 8)  # sp-allow-number: past 140
+		section = {"doctype": lib.SECTION, "section_name": "Deep", "parent_section": self.panels}
+		name = frappe.get_doc({**section, "local_folder": deep}).insert(ignore_permissions=True).name
+		self.assertEqual(frappe.db.get_value(lib.SECTION, name, "local_folder"), deep)
+
 	def test_an_upload_leaves_no_public_copy(self):
 		public = uploaded(b"bank account " + frappe.generate_hash().encode(), "account.txt")
 		path = public.get_full_path()

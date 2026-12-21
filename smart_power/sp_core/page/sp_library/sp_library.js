@@ -151,6 +151,7 @@ class SPLibrary {
 		});
 		this.page.set_primary_action(__("Upload Files"), () => this.upload(), "upload");
 		this.page.add_inner_button(__("Write a Note"), () => this.write_note());
+		this.page.add_inner_button(__("Add a Drive Link"), () => this.add_drive_link());
 	}
 
 	async load_tree() {
@@ -413,6 +414,8 @@ class SPLibrary {
 			if (row.file) {
 				const $link = $(`<a target="_blank" rel="noopener"></a>`).attr("href", row.file).text(row.title).appendTo($title);
 				this.open_on_press($link, row);
+			} else if (row.drive_link) {
+				$(`<a target="_blank" rel="noopener"></a>`).attr("href", row.drive_link).text(row.title).appendTo($title);
 			} else {
 				$(`<a href="#"></a>`)
 					.text(row.title)
@@ -675,7 +678,10 @@ class SPLibrary {
 					? section_of(parts.join("/")).then((parent) =>
 							frappe.db
 								.insert({ doctype: "SP Library Section", section_name: name, parent_section: parent, local_folder: folder })
-								.then((doc) => doc.name)
+								.then((doc) => {
+									if (!doc) throw new Error(__("The folder «{0}» could not be made in the database.", [name]));
+									return doc.name;
+								})
 					  )
 					: Promise.reject(new Error(__("No section of the database is the folder «{0}».", [name])));
 			}
@@ -798,9 +804,12 @@ class SPLibrary {
 				try {
 					await one(job);
 				} catch (e) {
+					// a refusal with no words (a folder not made) is said too, and never ends the import: it once
+					// ended all three uploads at once (Eng. Mohamed, 21-12-2026)
+					const said = String((e && e.message) || e || __("The server refused it"));
 					// the same content already in the section is refused by the server: it is there
-					if (/already|موجود/i.test(String(e.message))) report.there++;
-					else if (!stopped) report.failed.push(`${job.file.webkitRelativePath}: ${e.message}`);
+					if (/already|موجود/i.test(said)) report.there++;
+					else if (!stopped) report.failed.push(`${job.file.webkitRelativePath}: ${said}`);
 				}
 				show();
 			}
@@ -823,7 +832,7 @@ class SPLibrary {
 				`<p>${__("{0} of {1} files uploaded", [report.done, total])}</p>` +
 				`<p>${__("Already there: {0}. Could not upload: {1}.", [report.there, report.failed.length])}</p>` +
 				(total && report.there === total ? `<p><b>${__("Nothing new: every file of the folder is in the database already, by its name or by the same content.")}</b></p>` : "") +
-				list(__("Too large for the server ({0})", [report.large.length]), report.large) +
+				list(__("Larger than 100 MB: put them on the Drive, then «Add a Drive Link» in their folder ({0})", [report.large.length]), report.large) +
 				list(__("Left out of the database ({0})", [report.left.length]), report.left) +
 				list(__("Could not upload ({0})", [report.failed.length]), report.failed),
 		});
@@ -868,6 +877,32 @@ class SPLibrary {
 						this.load_tree();
 					},
 				});
+			},
+		});
+		dialog.show();
+	}
+
+	// a file larger than the server takes (100 MB) stays on the Drive, its link here, in the folder open
+	// (Eng. Mohamed, 21-12-2026): its name with the extension, so its type is seen
+	add_drive_link() {
+		const open = this.section && this.by_name[this.section];
+		if (!open || !open.can_upload) {
+			frappe.msgprint(__("Open the folder the file goes in first."));
+			return;
+		}
+		const dialog = new frappe.ui.Dialog({
+			title: __("Add a Drive Link in {0}", [this.path(open.name).join(" › ")]),
+			fields: [
+				{ fieldname: "title", label: __("File Name"), fieldtype: "Data", reqd: 1, description: __("With its extension: «video.mp4», «offer.pdf»") },
+				{ fieldname: "drive_link", label: __("Link on the Drive"), fieldtype: "Data", options: "URL", reqd: 1 },
+				{ fieldname: "doc_date", label: __("Date of the File"), fieldtype: "Date" },
+				{ fieldname: "notes", label: __("Notes"), fieldtype: "Small Text" },
+			],
+			primary_action_label: __("Save"),
+			primary_action: async (values) => {
+				await frappe.call({ method: `${SP_LIB_API}.add_link`, type: "POST", args: { section: open.name, ...values } });
+				dialog.hide();
+				this.load_tree();
 			},
 		});
 		dialog.show();
@@ -1028,6 +1063,17 @@ class SPLibrary {
 	// type; the kind stays in the hover text. A press opens the file.
 	preview(row) {
 		const $td = $('<td class="sp-lib-thumb"></td>').attr("title", __(row.kind));
+		// a file larger than the server takes, kept on the Drive: a press opens its link (21-12-2026)
+		if (!row.file && row.drive_link) {
+			const ext = (row.title.match(/\.([^.]+)$/) || [])[1] || "";
+			$('<a target="_blank" rel="noopener"></a>')
+				.attr("href", row.drive_link)
+				.append($('<span class="sp-lib-badge" style="background: #f2a23a;">☁️</span>'))
+				.appendTo($td);
+			const $type = $('<span class="sp-lib-type" style="color: #f2a23a;"></span>').text(`☁️ ${__("On the Drive")}`);
+			if (ext) $("<small></small>").text(ext.toUpperCase()).appendTo($type);
+			return $td.append($type);
+		}
 		if (!row.file) {
 			$td.append('<span class="sp-lib-badge" style="background: #1f4678;">📝</span>');
 			return $td.append($('<span class="sp-lib-type" style="color: #1f4678;"></span>').text(`📝 ${__("Note")}`));
