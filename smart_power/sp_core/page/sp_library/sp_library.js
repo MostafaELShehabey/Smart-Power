@@ -109,8 +109,8 @@ class SPLibrary {
 			.sp-lib-viewer-arrow { direction: ltr; position: absolute; top: 50%; transform: translateY(-50%); width: 52px; height: 52px; border-radius: 50%; border: 0;
 				background: #f2a23a; color: #fff; font-size: 34px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); } /* sp-allow-number: a shadow */
 			.sp-lib-viewer-arrow:disabled { opacity: 0.3; cursor: default; } /* sp-allow-number: dimmed */
-			.sp-lib-viewer-prev { right: 10px; }
-			.sp-lib-viewer-next { left: 10px; }
+			.sp-lib-viewer-prev { left: 10px; }
+			.sp-lib-viewer-next { right: 10px; }
 			.sp-lib-thumb a { position: relative; display: inline-block; }
 			.sp-lib-thumb img, .sp-lib-thumb video { width: 72px; height: 54px; object-fit: cover; border-radius: 4px;
 				border: 1px solid var(--border-color); background: var(--subtle-fg); display: block; }
@@ -1023,8 +1023,8 @@ class SPLibrary {
 				<button class="btn btn-sm btn-default sp-lib-viewer-close" title="${esc(__("Close"))}">✕</button>
 			</div>
 			<div class="sp-lib-viewer-body"></div>
-			<button class="sp-lib-viewer-arrow sp-lib-viewer-prev" title="${esc(__("Previous File"))}">›</button>
-			<button class="sp-lib-viewer-arrow sp-lib-viewer-next" title="${esc(__("Next File"))}">‹</button>
+			<button class="sp-lib-viewer-arrow sp-lib-viewer-prev" title="${esc(__("Previous File"))}">‹</button>
+			<button class="sp-lib-viewer-arrow sp-lib-viewer-next" title="${esc(__("Next File"))}">›</button>
 		</div>`).appendTo(document.body));
 		const show = () => {
 			const r = list[at];
@@ -1051,13 +1051,14 @@ class SPLibrary {
 			$viewer.remove();
 			if (this.$viewer === $viewer) this.$viewer = null;
 		};
+		// the older file (the next down the table) on the right, the newer on the left (Eng. Mohamed, 21-12-2026)
 		$viewer.find(".sp-lib-viewer-prev").on("click", () => step(-1));
 		$viewer.find(".sp-lib-viewer-next").on("click", () => step(1));
 		$viewer.find(".sp-lib-viewer-close").on("click", close);
 		$(document).on("keydown.sp_lib_viewer", (e) => {
 			if (e.key === "Escape") close();
-			else if (e.key === "ArrowLeft") step(1);
-			else if (e.key === "ArrowRight") step(-1);
+			else if (e.key === "ArrowRight") step(1);
+			else if (e.key === "ArrowLeft") step(-1);
 			else return;
 			e.preventDefault();
 		});
