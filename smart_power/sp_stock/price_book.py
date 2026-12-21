@@ -565,6 +565,27 @@ def save_print(
 	return out
 
 
+@frappe.whitelist(methods=["POST"])
+def print_pdf(
+	tab: str,
+	price: str,
+	tables: str | None = None,
+	rows: str | None = None,
+	hide: str | None = None,
+	extra: str | None = None,
+	quote: str | int | None = None,
+) -> dict:
+	"""The printed list or supply quote as a PDF for the device, not kept in the system: the user
+	picks the folder of the laptop it goes in (Eng. Mohamed, 21-12-2026). Named as save_print names
+	it, with the date and the time."""
+	from smart_power.sp_sales import case_archive
+
+	name, page = _printed(tab, price, tables, rows, hide, extra, quote)
+	title = "{0} - {1}".format(name, case_archive._stamp(frappe.utils.now_datetime())).replace("/", "-")
+	return {"file_name": f"{title}.pdf", "content": base64.b64encode(case_archive._pdf(page)).decode()}
+
+
+
 def _extra(row: dict, column: str, sees_cost: bool, table: dict) -> str:
 	"""One of the other columns of a printed row: the unit, the price's date (the date in the price
 	list, rules v6), the supplier or the note."""
