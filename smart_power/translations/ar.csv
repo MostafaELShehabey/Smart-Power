@@ -5018,3 +5018,11 @@ Previous File,الملف اللي قبله
 Next File,الملف اللي بعده
 Opening the document…,بفتح الملف…
 "This document cannot be shown here: open it in a new tab to download it.","الملف ده مايتعرضش هنا: افتحه في تاب جديد علشان يتنزل."
+Delete the folder,امسح الفولدر
+"With it go {0} folders and {1} files in it.","هيتمسح معاه {0} فولدر و{1} ملف جواه."
+It is empty.,الفولدر فاضي.
+Delete the folder «{0}»?,تمسح الفولدر «{0}»؟
+A deleted file does not come back.,الملف اللي يتمسح مش بيرجع.
+Folder deleted: {0},اتمسح الفولدر: {0}
+Only the database manager deletes a folder.,مسح الفولدرات لمدير قاعدة البيانات بس.
+The folder is not there any more.,الفولدر ده مابقاش موجود.

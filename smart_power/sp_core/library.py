@@ -224,6 +224,25 @@ def new_folder(name: str, parent: str | None = None) -> str:
 	return doc.name
 
 
+@frappe.whitelist(methods=["POST"])
+def delete_folder(name: str) -> dict:
+	"""A folder deleted from the page, with the folders and files in it (Eng. Mohamed, 21-12-2026):
+	by the database manager only, as a file is. The files go first, then the folders from the deepest
+	up, each by its own delete, so every one is in the Deleted Documents list."""
+	if not is_manager():
+		frappe.throw(_("Only the database manager deletes a folder."), frappe.PermissionError)
+	if not frappe.db.exists(SECTION, name):
+		frappe.throw(_("The folder is not there any more."))
+	all_sections = {s.name: s for s in frappe.get_all(SECTION, fields=["name", "parent_section"])}
+	folders = descendants(name, all_sections)
+	files = frappe.get_all(FILE, {"section": ("in", folders)}, pluck="name", order_by="version asc")
+	for file in files:
+		frappe.delete_doc(FILE, file, ignore_permissions=True)
+	for folder in reversed(folders):  # a folder after the ones in it
+		frappe.delete_doc(SECTION, folder, ignore_permissions=True)
+	return {"folders": len(folders), "files": len(files)}
+
+
 def section_on_trash(doc) -> None:
 	if frappe.db.exists(SECTION, {"parent_section": doc.name}) or frappe.db.exists(
 		FILE, {"section": doc.name}

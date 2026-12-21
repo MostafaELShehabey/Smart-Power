@@ -78,6 +78,8 @@ class SPLibrary {
 			.sp-lib-folder:hover { border-color: #f2a23a; }
 			.sp-lib-folder.sp-lib-new { border-style: dashed; color: #1f4678; font-weight: bold; }
 			.sp-lib-folder .sp-lib-count { color: var(--text-muted); font-size: 11px; margin-inline-start: 6px; }
+			.sp-lib-folder .sp-lib-drop { margin-inline-start: 8px; color: var(--text-muted); border: 0; background: none; padding: 0 2px; }
+			.sp-lib-folder .sp-lib-drop:hover { color: var(--red-500, #e03131); }
 			.sp-lib-folders.sp-lib-found { flex-direction: column; }
 			.sp-lib-group td { background: var(--subtle-fg); font-weight: bold; color: #1f4678; }
 			.sp-lib-path-sep { color: #f2a23a; margin: 0 4px; }
@@ -303,15 +305,25 @@ class SPLibrary {
 		if (!folders.length && !can_make) return;
 		$(`<div class="sp-lib-heading"></div>`).text(title).appendTo(this.$files);
 		const $folders = $(`<div class="sp-lib-folders"></div>`).toggleClass("sp-lib-found", !!found).appendTo(this.$files);
-		folders.forEach((s) =>
-			$(`<div class="sp-lib-folder">📁 ${found ? this.path_html(s.name) : frappe.utils.escape_html(s.section_name)}
+		folders.forEach((s) => {
+			const $folder = $(`<div class="sp-lib-folder">📁 ${found ? this.path_html(s.name) : frappe.utils.escape_html(s.section_name)}
 				<span class="sp-lib-count">${__("{0} files in it", [this.total(s)])}</span></div>`)
 				.on("click", () => {
 					if (found) this.search.set_value("");
 					this.open(s.name);
 				})
-				.appendTo($folders)
-		);
+				.appendTo($folders);
+			// any folder deleted by the database manager, as a file is (Eng. Mohamed, 21-12-2026)
+			if (this.data.is_manager) {
+				$(`<button class="sp-lib-drop">🗑</button>`)
+					.attr("title", __("Delete the folder"))
+					.on("click", (e) => {
+						e.stopPropagation();
+						this.remove_folder(s);
+					})
+					.appendTo($folder);
+			}
+		});
 		// a new folder in the one open, by who uploads to it (Eng. Mohamed, 21-12-2026)
 		if (can_make) {
 			$(`<div class="sp-lib-folder sp-lib-new"></div>`)
@@ -993,6 +1005,23 @@ class SPLibrary {
 			__("New Folder in {0}", [where]),
 			__("Make")
 		);
+	}
+
+	// the folder, the folders in it and their files, after it says what goes
+	remove_folder(s) {
+		const esc = frappe.utils.escape_html;
+		const where = esc(this.path(s.name).join(" › "));
+		const folders = this.inside(s.name).length;
+		const files = this.total(s);
+		const what = folders || files
+			? __("With it go {0} folders and {1} files in it.", [folders, files])
+			: __("It is empty.");
+		const message = `${__("Delete the folder «{0}»?", [where])}<br>${what}<br><b>${__("A deleted file does not come back.")}</b>`;
+		frappe.confirm(message, async () => {
+			await frappe.call({ method: `${SP_LIB_API}.delete_folder`, type: "POST", args: { name: s.name } });
+			frappe.show_alert({ message: __("Folder deleted: {0}", [s.section_name]), indicator: "green" });
+			this.load_tree();
+		});
 	}
 
 	kind_options() {

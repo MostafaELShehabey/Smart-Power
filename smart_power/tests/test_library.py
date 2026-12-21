@@ -176,6 +176,21 @@ class TestLibrary(IntegrationTestCase):
 		frappe.set_user(self.camelia)
 		self.assertRaises(frappe.PermissionError, lib.new_folder, "y", self.panels)  # reads, not uploads
 
+	def test_a_folder_is_deleted_with_what_is_in_it_by_the_manager(self):
+		folder = lib.new_folder("Old offers", self.catalogues)
+		inner = lib.new_folder("2025", folder)
+		lib.add(folder, urls(b"one"))
+		lib.add(inner, urls(b"two"))
+		lib.add(inner, urls(b"two again"))  # its next version
+		frappe.set_user(self.designer)  # uploads there, deletes nothing
+		self.assertRaises(frappe.PermissionError, lib.delete_folder, folder)
+		frappe.set_user("Administrator")
+		self.assertEqual(lib.delete_folder(folder), {"folders": 2, "files": 3})
+		for name in (folder, inner):
+			self.assertFalse(frappe.db.exists(lib.SECTION, name))
+		self.assertFalse(frappe.db.exists(lib.FILE, {"section": ("in", [folder, inner])}))
+		self.assertTrue(frappe.db.exists(lib.SECTION, self.catalogues))  # the one it was in stays
+
 	def test_an_upload_leaves_no_public_copy(self):
 		public = uploaded(b"bank account " + frappe.generate_hash().encode(), "account.txt")
 		path = public.get_full_path()
