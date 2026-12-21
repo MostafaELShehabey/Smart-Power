@@ -266,7 +266,10 @@ class SPPriceList {
 		this.$body.find(".sp-price-table:visible").each((_i, table) => {
 			const pins = $(table).data("pins");
 			if (!pins) return;
-			$(table).find(".sp-pb-pin").removeClass("sp-pb-pin sp-pb-pin-start sp-pb-pin-end").css({ "inset-inline-start": "", "inset-inline-end": "" });
+			$(table).find(".sp-pb-pin").removeClass("sp-pb-pin sp-pb-pin-start sp-pb-pin-end").css({ left: "", right: "" });
+			// the table's own side: a spec column's heading is written left to right in an Arabic table, so
+			// "inline start" there is the other side
+			const [near, far] = getComputedStyle(table).direction === "rtl" ? ["right", "left"] : ["left", "right"];
 			const widths = Array.from(table.rows[0].cells).map((cell) => cell.getBoundingClientRect().width);
 			const count = widths.length;
 			const sum = (list) => list.reduce((a, b) => a + b, 0);
@@ -282,14 +285,14 @@ class SPPriceList {
 			const place = (cell, index) => {
 				if (index < start) {
 					const at = sum(widths.slice(0, index));
-					$(cell).addClass("sp-pb-pin").toggleClass("sp-pb-pin-start", index === start - 1).css("inset-inline-start", at);
+					$(cell).addClass("sp-pb-pin").toggleClass("sp-pb-pin-start", index === start - 1).css(near, at);
 				} else if (pin_prices && index >= first_price && index < last_price) {
 					const before = sum(widths.slice(0, start)) + sum(widths.slice(first_price, index));
 					const after = sum(widths.slice(index + 1, last_price));
 					$(cell)
 						.addClass("sp-pb-pin")
 						.toggleClass("sp-pb-pin-end", index === last_price - 1)
-						.css({ "inset-inline-start": before, "inset-inline-end": after });
+						.css({ [near]: before, [far]: after });
 				}
 			};
 			Array.from(table.rows).forEach((tr) => {
