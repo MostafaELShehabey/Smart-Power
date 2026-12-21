@@ -18,6 +18,7 @@
 
 import json
 import os
+from io import BytesIO
 
 import frappe
 from frappe import _
@@ -42,6 +43,10 @@ KINDS = (
 	"Price Quote",
 	"Case File",
 )
+# the pictures a row shows small, and the size they are made at (Eng. Mohamed, 21-12-2026)
+IMAGE_EXTENSIONS = ("jpg", "jpeg", "png", "gif", "webp", "bmp")
+THUMBNAIL_PX = 160  # sp-allow-number: the small picture's side, not a business value
+THUMBNAIL_QUALITY = 80  # sp-allow-number: JPEG quality of the small picture
 READ_PTYPES = (None, "read", "select", "print", "email", "report", "export", "share")
 FILE_FIELDS = [
 	"name",
@@ -262,6 +267,43 @@ def _keep_file(doc) -> None:
 		file_doc.attached_to_field = "file"
 		file_doc.save(ignore_permissions=True)
 		doc.file = file_doc.file_url
+	make_thumbnail(file_doc)
+
+
+def is_image(file_url: str | None) -> bool:
+	return bool(file_url) and file_url.rsplit(".", 1)[-1].lower() in IMAGE_EXTENSIONS
+
+
+def make_thumbnail(file_doc) -> None:
+	"""A picture's small copy, shown beside it in the list (Eng. Mohamed, 21-12-2026): a private file
+	attached to the same record, so it is seen by those who see the picture and goes with it. Made
+	here, as Frappe's own File.make_thumbnail writes under public/ only. A picture that cannot be read
+	keeps none."""
+	if file_doc.thumbnail_url or not is_image(file_doc.file_url):
+		return
+	from PIL import Image, ImageOps
+
+	try:
+		with Image.open(BytesIO(file_doc.get_content())) as picture:
+			small = ImageOps.exif_transpose(picture).convert("RGB")
+		small.thumbnail((THUMBNAIL_PX, THUMBNAIL_PX))
+		out = BytesIO()
+		small.save(out, "JPEG", quality=THUMBNAIL_QUALITY)
+	except Exception:
+		frappe.log_error(title=f"SP Library: no small picture of {file_doc.file_url}")
+		return
+	stem = os.path.splitext(file_doc.file_name or "picture")[0]
+	thumb = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": f"{stem}_small.jpg",
+			"content": out.getvalue(),
+			"is_private": 1,
+			"attached_to_doctype": file_doc.attached_to_doctype,
+			"attached_to_name": file_doc.attached_to_name,
+		}
+	).insert(ignore_permissions=True)
+	file_doc.db_set("thumbnail_url", thumb.file_url, update_modified=False)
 
 
 def _private_copy(file_doc):
@@ -371,8 +413,17 @@ def files(section: str | None = None, search: str | None = None, kind: str | Non
 	same = {"section": ("in", seen or [""]), "title": ("in", titles or [""])}
 	for r in frappe.get_all(FILE, same, ["section", "title"]):
 		versions[(r.section, r.title)] = versions.get((r.section, r.title), 0) + 1
+	pictures = [r.file for r in rows if is_image(r.file)] or [""]
+	thumbs = dict(
+		frappe.get_all(
+			"File",
+			{"file_url": ("in", pictures), "thumbnail_url": ("is", "set")},
+			["file_url", "thumbnail_url"],
+			as_list=True,
+		)
+	)
 	names = {n: s.section_name for n, s in all_sections.items()}
-	return [_row(r, names, versions) for r in rows]
+	return [{**_row(r, names, versions), "thumb": thumbs.get(r.file)} for r in rows]
 
 
 @frappe.whitelist()

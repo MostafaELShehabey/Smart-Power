@@ -117,3 +117,4 @@ smart_power.patches.price_book_drive_items
 smart_power.patches.library_sections
 smart_power.patches.staff_payroll
 smart_power.patches.library_main_sections
+smart_power.patches.library_thumbnails

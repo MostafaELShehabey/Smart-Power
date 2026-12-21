@@ -70,6 +70,25 @@ class TestLibrary(IntegrationTestCase):
 		frappe.delete_doc(lib.FILE, second)  # deleting the latest: the one before is the latest again
 		self.assertTrue(frappe.db.get_value(lib.FILE, first, "is_latest"))
 
+	def test_a_picture_is_shown_by_its_small_copy(self):
+		from io import BytesIO
+
+		from PIL import Image
+
+		out = BytesIO()
+		Image.new("RGB", (800, 600), "#1f4678").save(out, "PNG")  # sp-allow-number: a picture's size
+		name = lib.add(self.panels, json.dumps([uploaded(out.getvalue(), "panel label.png").file_url]))[0]
+		record = frappe.get_doc(lib.FILE, name)
+		row = next(r for r in lib.files(self.panels) if r["name"] == name)
+		self.assertTrue(row["thumb"])
+		small = frappe.get_doc("File", {"file_url": row["thumb"]})
+		# private and with the picture's record, so only those who see the picture see it
+		self.assertEqual((small.is_private, small.attached_to_name), (1, record.name))
+		with Image.open(small.get_full_path()) as picture:
+			self.assertLessEqual(max(picture.size), lib.THUMBNAIL_PX)
+		text = next(r for r in lib.files(self.panels) if r["name"] == lib.add(self.panels, urls(b"t"))[0])
+		self.assertIsNone(text["thumb"])  # a file that is not a picture has none
+
 	def test_an_upload_leaves_no_public_copy(self):
 		public = uploaded(b"bank account " + frappe.generate_hash().encode(), "account.txt")
 		path = public.get_full_path()

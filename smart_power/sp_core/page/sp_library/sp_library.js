@@ -24,6 +24,17 @@ const SP_LIB_FOLDER_KINDS = {
 };
 const SP_LIB_UPLOADS_AT_ONCE = 3; // sp-allow-number: files a folder import sends at the same time
 const SP_LIB_SKIPPED = /^(desktop\.ini|thumbs\.db)$|^~\$/i; // the system's own files, never uploaded
+// a file shown small beside its title, by what it is (Eng. Mohamed, 21-12-2026): a picture or a video's
+// first second, else a badge in the colour of its kind
+const SP_LIB_IMAGE = /^(jpe?g|png|gif|webp|bmp)$/;
+const SP_LIB_VIDEO = /^(mp4|webm|mov|m4v|ogv)$/;
+const SP_LIB_BADGES = [
+	[/^pdf$/, "#c0392b"],
+	[/^(xlsx?|xlsm|csv)$/, "#1d6f42"],
+	[/^(docx?|rtf)$/, "#2b579a"],
+	[/^(pptx?)$/, "#c43e1c"],
+	[/^(mp3|amr|wav|m4a|ogg|opus)$/, "#7d3c98"],
+];
 
 frappe.pages["sp-library"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({ parent: wrapper, title: __("Smart Power Database"), single_column: true });
@@ -61,6 +72,14 @@ class SPLibrary {
 			.sp-lib-folders.sp-lib-found { flex-direction: column; }
 			.sp-lib-group td { background: var(--subtle-fg); font-weight: bold; color: #1f4678; }
 			.sp-lib-path-sep { color: #f2a23a; margin: 0 4px; }
+			.sp-lib-thumb { width: 84px; text-align: center; }
+			.sp-lib-thumb a { position: relative; display: inline-block; }
+			.sp-lib-thumb img, .sp-lib-thumb video { width: 72px; height: 54px; object-fit: cover; border-radius: 4px;
+				border: 1px solid var(--border-color); background: var(--subtle-fg); display: block; }
+			.sp-lib-play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+				color: #fff; font-size: 20px; text-shadow: 0 0 4px #000; pointer-events: none; }
+			.sp-lib-badge { display: inline-flex; width: 72px; height: 54px; align-items: center; justify-content: center;
+				border-radius: 4px; color: #fff; font-weight: bold; font-size: 13px; }
 		</style>`).appendTo(page.main);
 		this.$nav = $('<ul class="nav nav-tabs sp-lib-nav"></ul>').appendTo(page.main);
 		// no tree on the side (Eng. Mohamed, 20-12-2026: it confused): the tabs on top, then where you are
@@ -273,18 +292,24 @@ class SPLibrary {
 		}
 		const $table = $(`<table class="table table-bordered table-hover">
 			<thead><tr>
-				<th>${__("Title")}</th><th>${__("Kind")}</th><th>${__("Brand")}</th><th>${__("Model or Series")}</th>
+				<th>${__("Title")}</th><th>${__("Preview")}</th>
 				<th>${__("Date of the File")}</th><th>${__("Registered On")}</th><th>${__("Version")}</th><th></th>
 			</tr></thead><tbody></tbody></table>`).appendTo(this.$files);
 		const $body = $table.find("tbody");
 		// grouped by their folder, in the tree's order, the folder's path over each group
 		const place = (r) => (r.section in this.order ? this.order[r.section] : Object.keys(this.order).length);
-		rows.sort((a, b) => place(a) - place(b) || a.title.localeCompare(b.title));
+		// in each folder the newest file on top, by the date of the file (Eng. Mohamed, 21-12-2026)
+		rows.sort(
+			(a, b) =>
+				place(a) - place(b) ||
+				(b.doc_date || "").localeCompare(a.doc_date || "") ||
+				a.title.localeCompare(b.title)
+		);
 		let group = null;
 		rows.forEach((row) => {
 			if (row.section !== group) {
 				group = row.section;
-				$(`<tr class="sp-lib-group"><td colspan="8">📁 ${this.path_html(row.section) || esc(row.section_name)}</td></tr>`)
+				$(`<tr class="sp-lib-group"><td colspan="6">📁 ${this.path_html(row.section) || esc(row.section_name)}</td></tr>`)
 					.css("cursor", "pointer")
 					.on("click", () => this.open(row.section))
 					.appendTo($body);
@@ -302,8 +327,11 @@ class SPLibrary {
 					})
 					.appendTo($title);
 			}
+			// the brand and model under the title when there are any: the columns were empty for most files
+			const made = [row.brand, row.model].filter(Boolean).join(" · ");
+			if (made) $('<div class="sp-lib-where"></div>').append($("<bdi></bdi>").text(made)).appendTo($title);
 			if (row.notes) $(`<div class="sp-lib-where">${esc(row.notes)}</div>`).appendTo($title);
-			$tr.append(`<td>${esc(__(row.kind))}</td><td>${esc(row.brand || "")}</td><td><bdi>${esc(row.model || "")}</bdi></td>`);
+			$tr.append(this.preview(row));
 			$tr.append(`<td><bdi>${row.doc_date ? frappe.datetime.str_to_user(row.doc_date) : ""}</bdi></td>`);
 			// the day it was put on the system, the date and not how long ago
 			$tr.append(`<td><bdi>${row.creation ? frappe.datetime.str_to_user(row.creation) : ""}</bdi></td>`);
@@ -717,6 +745,41 @@ class SPLibrary {
 			})
 			.join("");
 		frappe.msgprint({ title: esc(row.title), message: html, wide: true });
+	}
+
+	// what is in the file, small, in place of the kind's word (Eng. Mohamed, 21-12-2026): a picture's
+	// small copy, a video's first second (fetched when its row comes into view), else a badge with its
+	// type; the kind stays in the hover text. A press opens the file.
+	preview(row) {
+		const $td = $('<td class="sp-lib-thumb"></td>').attr("title", __(row.kind));
+		if (!row.file) return $td.append('<span class="sp-lib-badge" style="background: #1f4678;">📝</span>');
+		const type = row.file.split(".").pop().toLowerCase();
+		const $open = $('<a target="_blank" rel="noopener"></a>').attr("href", row.file).appendTo($td);
+		if (row.thumb || SP_LIB_IMAGE.test(type)) {
+			$('<img loading="lazy" decoding="async" alt="">').attr("src", row.thumb || row.file).appendTo($open);
+		} else if (SP_LIB_VIDEO.test(type)) {
+			const $video = $('<video muted playsinline preload="none"></video>').attr("data-src", `${row.file}#t=1`);
+			$video.appendTo($open);
+			$open.append('<span class="sp-lib-play">▶</span>');
+			this.when_seen($video[0]);
+		} else {
+			const colour = (SP_LIB_BADGES.find(([test]) => test.test(type)) || [null, "#7f8c8d"])[1];
+			$('<span class="sp-lib-badge"></span>').css("background", colour).text(type.toUpperCase()).appendTo($open);
+		}
+		return $td;
+	}
+
+	when_seen(video) {
+		this.seen ||= new IntersectionObserver((entries) => {
+			entries
+				.filter((e) => e.isIntersecting)
+				.forEach(({ target }) => {
+					this.seen.unobserve(target);
+					target.preload = "metadata";
+					target.src = target.dataset.src;
+				});
+		});
+		this.seen.observe(video);
 	}
 
 	kind_options() {
