@@ -15,6 +15,8 @@ class SPLibraryFile(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
+		from smart_power.sp_core.doctype.sp_library_file_item.sp_library_file_item import SPLibraryFileItem
+
 		audience: DF.Literal["Cost", "Sale", "Media"]
 		body: DF.TextEditor | None
 		brand: DF.Data | None
@@ -25,6 +27,7 @@ class SPLibraryFile(Document):
 		file_size: DF.Int
 		is_latest: DF.Check
 		item: DF.Link | None
+		items: DF.Table[SPLibraryFileItem]
 		kind: DF.Literal[
 			"File",
 			"Catalogue",

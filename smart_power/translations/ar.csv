@@ -5092,3 +5092,18 @@ For the admin only,ليك إنت بس (المدير)
 Open again by the choices below.,يتفتح تاني حسب الاختيارات اللي تحت.
 Only the admin deletes this folder.,المدير بس اللي يمسح الفولدر ده.
 The Admin Only,للمدير بس
+Only who uploads to this folder ties its files to items.,اللي بيرفع في الفولدر ده بس هو اللي يربط ملفاته بالأصناف.
+Only the database manager sees this list.,مسؤول قاعدة البيانات بس هو اللي يشوف اللستة دي.
+"No catalogue or datasheet is tied to this item yet: from the file in Smart Power's database, «Items».",لسه مفيش كتالوج أو داتاشيت مربوط بالصنف ده: اربطه من الملف في قاعدة بيانات سمارت باور، زرار «الأصناف».
+Catalogues and Datasheets,الكتالوجات والداتاشيت
+Items ({0}),الأصناف ({0})
+The items of the price list this file is for,أصناف لستة الأسعار اللي الملف ده بتاعها
+Items of {0},أصناف {0}
+Another Item,صنف تاني
+Tick the items this file is for. Those with its model in its name come first.,علّم على الأصناف اللي الملف ده بتاعها. اللي موديلها مكتوب في اسم الملف جايه الأول.
+Its model,الموديل بتاعه
+Items with No Catalogue,أصناف مالهاش كتالوج
+Items with No Catalogue ({0}),أصناف مالهاش كتالوج ({0})
+"Upload the catalogue or datasheet to its folder in «الكتالوجات», then tie it to the item from «Items».",ارفع الكتالوج أو الداتاشيت في الفولدر بتاعه في «الكتالوجات»، وبعدين اربطه بالصنف من زرار «الأصناف».
+"The items of the price list it is for: one datasheet is often for a whole series (Eng. Mohamed, 22-12-2026).",أصناف لستة الأسعار اللي الملف ده بتاعها: الداتاشيت الواحد ساعات بيبقى لسلسلة كاملة.
+The catalogues and datasheets of the database that are for this item (22-12-2026).,الكتالوجات والداتاشيت اللي في قاعدة البيانات بتاعة الصنف ده.

@@ -194,6 +194,8 @@ class SPLibrary {
 			this.managed = true;
 			this.page.add_inner_button(__("Manage Sections"), () => frappe.set_route("List", "SP Library Section"));
 			this.page.add_inner_button(__("Import a Folder from the Device"), () => this.import_folder());
+			// the items of the price list with no catalogue or datasheet yet, to fill in (22-12-2026)
+			this.page.add_inner_button(__("Items with No Catalogue"), () => this.missing_catalogues());
 		}
 		this.draw_nav();
 		this.draw_crumbs();
@@ -481,6 +483,14 @@ class SPLibrary {
 					.on("click", () => this.new_version(row))
 					.appendTo($actions);
 			}
+			// the items of the price list a catalogue or datasheet is for (Eng. Mohamed, 22-12-2026)
+			if (["Catalogue", "Datasheet"].includes(row.kind) && (can_upload || row.items)) {
+				$(`<button class="btn btn-xs btn-default mr-1"></button>`)
+					.text(row.items ? __("Items ({0})", [row.items]) : `🔗 ${__("Items")}`)
+					.attr("title", __("The items of the price list this file is for"))
+					.on("click", () => this.file_items(row, can_upload))
+					.appendTo($actions);
+			}
 			$(`<a class="btn btn-xs btn-default"></a>`)
 				.attr("href", `/desk/sp-library-file/${encodeURIComponent(row.name)}`)
 				.text(__("Details"))
@@ -493,6 +503,84 @@ class SPLibrary {
 					.appendTo($actions);
 			}
 		});
+	}
+
+	async missing_catalogues() {
+		const esc = frappe.utils.escape_html;
+		const items = (await frappe.call({ method: "smart_power.sp_core.catalogue_links.missing" })).message || [];
+		const groups = {};
+		items.forEach((it) => (groups[it.item_group] = groups[it.item_group] || []).push(it));
+		const body = Object.keys(groups)
+			.map(
+				(g) => `<h5 style="margin-top:12px">${esc(g)} (${groups[g].length})</h5>` +
+					groups[g]
+						.map((it) => `<div><a href="/desk/item/${encodeURIComponent(it.name)}">${esc(it.item_name || it.name)}</a> <span class="text-muted">${esc(it.brand || "")}</span></div>`)
+						.join("")
+			)
+			.join("");
+		const dialog = new frappe.ui.Dialog({ title: __("Items with No Catalogue ({0})", [items.length]), size: "large" });
+		$(dialog.body).html(
+			`<p class="text-muted">${__("Upload the catalogue or datasheet to its folder in «الكتالوجات», then tie it to the item from «Items».")}</p>${body}`
+		);
+		dialog.show();
+	}
+
+	// the items of the price list a catalogue or datasheet is for: those of its brand with its model in
+	// the file's name first and ticked for a first tie; another item is added by its code. Who only
+	// sees the folder sees the items (Eng. Mohamed, 22-12-2026).
+	async file_items(row, can_edit) {
+		const esc = frappe.utils.escape_html;
+		const call = (method, args) => frappe.call({ method: `smart_power.sp_core.catalogue_links.${method}`, args });
+		if (!can_edit) {
+			const items = (await call("file_items", { name: row.name })).message || [];
+			frappe.msgprint({
+				title: __("Items of {0}", [esc(row.title)]),
+				message: items
+					.map((it) => `<div><a href="/desk/item/${encodeURIComponent(it.name)}">${esc(it.item_name || it.name)}</a></div>`)
+					.join(""),
+			});
+			return;
+		}
+		const offered = (await call("suggest", { name: row.name })).message || [];
+		const first = !offered.some((it) => it.linked);
+		const ticked = new Set(offered.filter((it) => it.linked || (first && it.match)).map((it) => it.name));
+		const dialog = new frappe.ui.Dialog({
+			title: __("Items of {0}", [row.title]),
+			size: "large",
+			fields: [
+				{ fieldtype: "HTML", fieldname: "list" },
+				{ fieldtype: "Link", fieldname: "more", options: "Item", label: __("Another Item") },
+			],
+			primary_action_label: __("Save"),
+			primary_action: async () => {
+				await call("link_items", { name: row.name, items: [...ticked] });
+				dialog.hide();
+				frappe.show_alert({ message: __("Saved"), indicator: "green" });
+				this.refresh();
+			},
+		});
+		const draw = () => {
+			const $list = $(dialog.fields_dict.list.wrapper).empty();
+			$list.append(`<p class="text-muted">${__("Tick the items this file is for. Those with its model in its name come first.")}</p>`);
+			offered.forEach((it) => {
+				const $line = $(`<label class="d-block" style="margin-bottom:4px"><input type="checkbox"> </label>`).appendTo($list);
+				$line
+					.find("input")
+					.prop("checked", ticked.has(it.name))
+					.on("change", (e) => (e.target.checked ? ticked.add(it.name) : ticked.delete(it.name)));
+				$line.append($("<bdi></bdi>").text([it.item_name || it.name, it.item_group].filter(Boolean).join(" — ")));
+				if (it.match) $line.append(` <span class="indicator-pill green">${__("Its model")}</span>`);
+			});
+		};
+		dialog.fields_dict.more.df.onchange = () => {
+			const code = dialog.get_value("more");
+			if (code && !offered.some((it) => it.name === code)) offered.unshift({ name: code, item_name: code });
+			if (code) ticked.add(code);
+			dialog.set_value("more", "");
+			draw();
+		};
+		draw();
+		dialog.show();
 	}
 
 	// to WhatsApp, Drive, mail or any app of the device, through its share sheet, the file not opened.
