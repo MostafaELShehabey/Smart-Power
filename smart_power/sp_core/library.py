@@ -78,6 +78,16 @@ def is_manager(user: str | None = None) -> bool:
 	return bool(set(frappe.get_roles(user)) & set(MANAGERS))
 
 
+def closed_to(user: str | None = None, all_sections: dict | None = None) -> set:
+	"""The folders «للمدير بس» (admin_only, Eng. Mohamed, 22-12-2026: «الملاحظات») and those inside
+	them, which no one but the admin sees, the database manager too; none for the admin."""
+	if is_admin(user):
+		return set()
+	all_sections = sections() if all_sections is None else all_sections
+	tops = [n for n, s in all_sections.items() if cint(s.get("admin_only"))]
+	return {d for top in tops for d in descendants(top, all_sections)}
+
+
 # --- sections and who sees them -------------------------------------------------------------------
 
 
@@ -94,6 +104,7 @@ def sections() -> dict:
 			"description",
 			"restricted",
 			"case",
+			"admin_only",
 		],
 		order_by="sort_order asc, section_name asc",
 	)
@@ -118,6 +129,7 @@ def rights(user: str | None = None, all_sections: dict | None = None) -> dict:
 	roles = set(frappe.get_roles(user))
 	manager = bool(roles & set(MANAGERS))
 	quotes, quote_uploads = ({}, set()) if manager else quote_view(user, all_sections)
+	closed = closed_to(user, all_sections)  # «للمدير بس»: no one else, the database manager too
 	out: dict = {}
 
 	def walk(name: str, seen: frozenset) -> tuple:
@@ -135,6 +147,8 @@ def rights(user: str | None = None, all_sections: dict | None = None) -> dict:
 		if not manager and name in quotes:  # «عروض الأسعار»: by the customer's case, not by roles
 			reads, uploads = up[0] and quotes[name] is not None, name in quote_uploads
 		right = (True, True) if manager else (reads, uploads)
+		if name in closed:
+			right = (False, False)
 		out[name] = right
 		return right
 
@@ -278,10 +292,11 @@ def file_seer(user: str | None = None, all_sections: dict | None = None):
 	"""seen(row): a file of a folder the user sees is shown, but in «عروض الأسعار» only of the
 	audiences the user sees there (everything of a file of a quote made before the system that the
 	user uploaded). Worked out once, for a list of files."""
-	if is_manager(user):
-		return lambda row: True
-	user = user or frappe.session.user
 	all_sections = sections() if all_sections is None else all_sections
+	if is_manager(user):
+		closed = closed_to(user, all_sections)
+		return lambda row: row.get("section") not in closed
+	user = user or frappe.session.user
 	quotes, _up = quote_view(user, all_sections)
 
 	def seen(row) -> bool:
@@ -311,7 +326,8 @@ def _in_list(names: list[str]) -> str:
 
 def file_query_conditions(user: str | None = None) -> str:
 	if is_manager(user):
-		return ""
+		closed = closed_to(user)
+		return f"`tab{FILE}`.`section` not in ({_in_list(sorted(closed))})" if closed else ""
 	user = user or frappe.session.user
 	all_sections = sections()
 	seen = [n for n, (reads, _up) in rights(user, all_sections).items() if reads]
@@ -333,22 +349,27 @@ def file_query_conditions(user: str | None = None) -> str:
 
 def section_query_conditions(user: str | None = None) -> str:
 	if is_manager(user):
-		return ""
+		closed = closed_to(user)
+		return f"`tab{SECTION}`.`name` not in ({_in_list(sorted(closed))})" if closed else ""
 	return f"`tab{SECTION}`.`name` in ({_in_list(readable(user))})"
 
 
 def file_has_permission(doc, ptype: str | None = None, user: str | None = None) -> bool:
 	if is_manager(user):
-		return True
+		return doc.section not in closed_to(user)
 	all_sections = sections()
 	reads, uploads = rights(user, all_sections).get(doc.section, (False, False))
 	if ptype in READ_PTYPES:
 		return reads and file_seer(user, all_sections)(doc)
+	if ptype == "delete" and _in_quotes(doc.section, all_sections):
+		return False  # a customer's file is deleted by the managers only (Eng. Mohamed, 22-12-2026)
 	return uploads
 
 
 def section_has_permission(doc, ptype: str | None = None, user: str | None = None) -> bool:
-	if is_manager(user) or ptype not in READ_PTYPES:
+	if is_manager(user):
+		return doc.name not in closed_to(user)
+	if ptype not in READ_PTYPES:
 		return True  # writing a section is for the roles of the DocType: the managers
 	return rights(user).get(doc.name, (False, False))[0]
 
@@ -419,6 +440,8 @@ def delete_folder(name: str) -> dict:
 	up, each by its own delete, so every one is in the Deleted Documents list."""
 	if not is_manager():
 		frappe.throw(_("Only the database manager deletes a folder."), frappe.PermissionError)
+	if name in closed_to():
+		frappe.throw(_("Only the admin deletes this folder."), frappe.PermissionError)
 	if not frappe.db.exists(SECTION, name):
 		frappe.throw(_("The folder is not there any more."))
 	all_sections = {s.name: s for s in frappe.get_all(SECTION, fields=["name", "parent_section"])}
@@ -499,15 +522,17 @@ def folder_access(name: str) -> dict:
 		"section_name": s.section_name,
 		"in_quotes": _in_quotes(name, all_sections),
 		"restricted": cint(s.restricted),
+		"admin_only": cint(s.get("admin_only")),
 		"roles": [{"role": r.role, "can_upload": cint(r.can_upload)} for r in s["roles"]],
 		"people": people,
 	}
 
 
 @frappe.whitelist(methods=["POST"])
-def set_folder_access(name: str, access: dict | str) -> dict:
+def set_folder_access(name: str, access: dict | str, admin_only: int | str = 0) -> dict:
 	"""Saves the admin's choice: access is {user: none | read | upload}. Who cannot open the folder
-	above, and the managers (who see everything), are left as they are."""
+	above, and the managers (who see everything), are left as they are. admin_only: the folder is
+	the admin's alone, the database manager's too («الملاحظات», Eng. Mohamed, 22-12-2026)."""
 	_check_admin()
 	access = frappe.parse_json(access) if isinstance(access, str) else access
 	all_sections = sections()
@@ -523,6 +548,9 @@ def set_folder_access(name: str, access: dict | str) -> dict:
 		pick = access.get(u.name)
 		picks[u.name] = pick if pick in (READ_ACCESS, UPLOAD_ACCESS) else NO_ACCESS
 	doc = frappe.get_doc(SECTION, name)
+	doc.admin_only = cint(admin_only)
+	if doc.admin_only:
+		picks = dict.fromkeys(picks, NO_ACCESS)
 	if _in_quotes(name, all_sections):
 		keep = {u: a for u, a in picks.items() if a != NO_ACCESS}
 	else:
@@ -774,6 +802,8 @@ def tree() -> dict:
 			"local_folder": s.local_folder,
 			"files": counts.get(name, 0),
 			"can_upload": user_rights[name][1],
+			# who uploads deletes, but not a customer's file: the managers only (22-12-2026)
+			"can_delete": user_rights[name][1] and (is_manager() or not _in_quotes(name, all_sections)),
 		}
 		for name, s in all_sections.items()
 		if user_rights[name][0]
@@ -1104,6 +1134,7 @@ def seed_sections() -> int:
 					"sort_order": order,
 					"local_folder": node.get("folder"),
 					"restricted": cint(node.get("restricted")),
+					"admin_only": cint(node.get("admin_only")),
 					"roles": [{"role": role, "can_upload": up} for role, up in node.get("roles", [])],
 				}
 			).insert(ignore_permissions=True)

@@ -485,8 +485,8 @@ class SPLibrary {
 				.attr("href", `/desk/sp-library-file/${encodeURIComponent(row.name)}`)
 				.text(__("Details"))
 				.appendTo($actions);
-			// who uploads to the folder deletes there too (Eng. Mohamed, 22-12-2026)
-			if (this.data.is_manager || can_upload) {
+			// who uploads to the folder deletes there too, but not in a customer's folder (Eng. Mohamed, 22-12-2026)
+			if (this.data.is_manager || (this.by_name[row.section] || {}).can_delete) {
 				$(`<button class="btn btn-xs btn-danger ml-1"></button>`)
 					.text(__("Delete"))
 					.on("click", () => this.remove(row))
@@ -1247,23 +1247,38 @@ class SPLibrary {
 		const d = new frappe.ui.Dialog({
 			title: `🔒 ${__("Permissions of {0}", [esc(this.path(s.name).join(" › "))])}`,
 			size: "large",
-			fields: [{ fieldname: "people", fieldtype: "HTML" }],
+			fields: [
+				{
+					// the admin's alone, the database manager's too («الملاحظات», Eng. Mohamed, 22-12-2026)
+					fieldname: "admin_only",
+					fieldtype: "Check",
+					label: __("For the admin only"),
+					description: __("No one sees it but you, the database manager too."),
+					default: info.admin_only,
+					onchange: () => d.fields_dict.people.$wrapper.toggle(!d.get_value("admin_only")),
+				},
+				{ fieldname: "people", fieldtype: "HTML" },
+			],
 			primary_action_label: __("Apply the Permissions"),
 			primary_action: () => {
 				const access = {};
 				d.$wrapper.find("input[type=radio]:checked").each((i, el) => (access[el.dataset.user] = el.value));
 				const names = Object.fromEntries(info.people.map((p) => [p.user, p.full_name]));
+				const admin_only = d.get_value("admin_only") ? 1 : 0;
 				const changed = Object.keys(access).filter((u) => access[u] !== start[u]);
-				if (!changed.length) {
+				if (!changed.length && admin_only === info.admin_only) {
 					frappe.show_alert({ message: __("Nothing changed."), indicator: "orange" });
 					return;
 				}
-				const list = changed.map((u) => `<li><b>${esc(names[u])}</b>: ${said[start[u]]} ← ${said[access[u]]}</li>`).join("");
+				const list = admin_only
+					? `<li><b>${__("For the admin only")}</b>: ${__("No one sees it but you, the database manager too.")}</li>`
+					: (admin_only !== info.admin_only ? `<li>${__("Open again by the choices below.")}</li>` : "") +
+					  changed.map((u) => `<li><b>${esc(names[u])}</b>: ${said[start[u]]} ← ${said[access[u]]}</li>`).join("");
 				frappe.confirm(`${__("Apply these permissions on «{0}»?", [esc(s.section_name)])}<ul>${list}</ul>`, async () => {
 					await frappe.call({
 						method: `${SP_LIB_API}.set_folder_access`,
 						type: "POST",
-						args: { name: s.name, access },
+						args: { name: s.name, access, admin_only },
 					});
 					d.hide();
 					frappe.show_alert({ message: __("Permissions applied: {0}", [s.section_name]), indicator: "green" });
@@ -1273,6 +1288,7 @@ class SPLibrary {
 		});
 		d.fields_dict.people.$wrapper.html(`<p class="text-muted">${note}</p>
 			<table class="table table-bordered"><tbody>${rows.join("")}</tbody></table>`);
+		d.fields_dict.people.$wrapper.toggle(!info.admin_only);
 		d.show();
 	}
 

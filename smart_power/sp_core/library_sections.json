@@ -677,7 +677,9 @@
     }
    ],
    "folder": "solar/notes",
-   "name": "الملاحظات"
+   "name": "الملاحظات",
+   "admin_only": 1,
+   "restricted": 1
   },
   {
    "folder": "اوراق العاملين سمارت باور",

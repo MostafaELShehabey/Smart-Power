@@ -22,6 +22,7 @@ class SPLibrarySection(Document):
 			SPLibrarySectionUser,
 		)
 
+		admin_only: DF.Check
 		case: DF.Link | None
 		description: DF.SmallText | None
 		local_folder: DF.Data | None

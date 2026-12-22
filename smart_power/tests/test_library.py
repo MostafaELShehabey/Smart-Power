@@ -348,3 +348,22 @@ class TestLibrary(IntegrationTestCase):
 		self.assertFalse(frappe.has_permission(lib.FILE, "delete", file, user=self.designer))
 		frappe.set_user(self.designer)  # anyone but the admin is refused
 		self.assertRaises(frappe.PermissionError, lib.folder_access, folder)
+
+	def test_a_folder_for_the_admin_only_is_closed_to_the_database_manager_too(self):
+		amira = make_user("sp.lib.amira@example.com", ("database_manager",))
+		notes = make_section("Notes", self.main).name
+		inside = make_section("2026", notes).name
+		lib.set_folder_access(notes, json.dumps({}), admin_only=1)
+		self.assertEqual(lib.rights(amira)[inside], (False, False))
+		self.assertEqual(lib.rights("Administrator")[inside], (True, True))
+		file = frappe.get_doc(lib.FILE, lib.add(inside, urls(b"note"))[0])
+		self.assertFalse(frappe.has_permission(lib.FILE, "read", file, user=amira))
+
+	def test_a_customer_file_is_deleted_by_the_managers_only(self):
+		root = make_section("Quotes", self.main)
+		root.db_set("local_folder", lib.QUOTES_FOLDER)
+		folder = make_section("Customer", root.name).name
+		lib.set_folder_access(folder, json.dumps({self.camelia: "upload"}))
+		file = frappe.get_doc(lib.FILE, lib.add(folder, urls(b"station"))[0])
+		self.assertTrue(frappe.has_permission(lib.FILE, "write", file, user=self.camelia))
+		self.assertFalse(frappe.has_permission(lib.FILE, "delete", file, user=self.camelia))

@@ -5082,3 +5082,8 @@ Apply these permissions on «{0}»?,تفعّل الصلاحيات دي على «
 Permissions applied: {0},اتفعّلت الصلاحيات: {0}
 Only the admin sets who sees a folder.,المدير بس اللي يحدد مين يشوف الفولدر.
 Unticked: the person sees and downloads only.,من غير علامة: الشخص بيشوف ويحمّل بس.
+For the admin only,ليك إنت بس (المدير)
+"No one sees it but you, the database manager too.",محدش يشوفه غيرك، ولا حتى مدير قاعدة البيانات.
+Open again by the choices below.,يتفتح تاني حسب الاختيارات اللي تحت.
+Only the admin deletes this folder.,المدير بس اللي يمسح الفولدر ده.
+The Admin Only,للمدير بس
