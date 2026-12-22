@@ -144,7 +144,11 @@ def folder_of(case) -> str | None:
 	year = _section(root, str(opened.year), opened.year)
 	month = _section(year, MONTHS[opened.month - 1], opened.month)
 	name = "{0} - {1}".format(_customer(case), case.name).replace("/", "-")
-	return _case_folder(root, case, name) or _section(month, name, 0, restricted=True)
+	folder = _case_folder(root, case, name) or _section(month, name, 0, restricted=True)
+	# who sees it and which of its files goes by the case (library.case_view, 22-12-2026)
+	if frappe.db.get_value(lib.SECTION, folder, "case") != case.name:
+		frappe.db.set_value(lib.SECTION, folder, "case", case.name)
+	return folder
 
 
 def _case_folder(root: str, case, name: str) -> str | None:

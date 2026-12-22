@@ -4861,6 +4861,7 @@ Pick the section to upload to,اختار القسم اللي هترفع عليه
 SP Library File,ملف قاعدة البيانات
 SP Library Section,قسم قاعدة البيانات
 SP Library Section Role,دور قسم قاعدة البيانات
+SP Library Section User,مستخدم قسم قاعدة البيانات
 "Search the title, brand, model or notes",ابحث في الاسم أو الماركة أو الموديل أو الملاحظات
 Size (bytes),الحجم (بايت)
 Smart Power Database,قاعدة بيانات سمارت باور
@@ -4884,6 +4885,10 @@ Empty for a main section.,فاضي لو القسم رئيسي.
 "The roles that upload to it (Can Upload) or, when only they see it, the roles that see it. A section without rows is as the section it is in; a main section is read by every user and uploaded to by the library managers.",الأدوار اللي ترفع عليه (يرفع عليه)، أو لو هي بس اللي تشوفه، الأدوار اللي تشوفه. القسم اللي مفيهوش صفوف ماشي زي القسم اللي هو جواه؛ والقسم الرئيسي كل المستخدمين يشوفوه ومديرين قاعدة البيانات يرفعوا عليه.
 The section's place among its sisters: smaller comes first.,ترتيب القسم بين الأقسام اللي جنبه: الرقم الأصغر الأول.
 "Ticked: only the roles below see the section and what is inside it (supplier bank accounts, the office papers). Unticked: whoever sees the section it is in sees it, and the roles below with Can Upload upload to it.",متعلّم: الأدوار اللي تحت بس هي اللي تشوف القسم واللي جواه (حسابات بنوك الموردين، ورق المكتب). مش متعلّم: اللي يشوف القسم اللي هو جواه يشوفه، والأدوار اللي تحت اللي معلّم عليها «يرفع عليه» ترفع عليه.
+"Ticked: only the admin sees it and what is inside it, not even the database manager (Eng. Mohamed, 22-12-2026: «الملاحظات»).","متعلّم: المدير بس اللي يشوفه ويشوف اللي جواه، ولا حتى مدير قاعدة البيانات (م. محمد، 22-12-2026: «الملاحظات»)."
+"The people who see it, chosen by name from the folder's «🔒 Permissions» (Eng. Mohamed, 22-12-2026): as the roles above, for one person.","الأشخاص اللي يشوفوه، متختارين بالاسم من «🔒 الصلاحيات» بتاعة الفولدر (م. محمد، 22-12-2026): زي الأدوار اللي فوق، بس لشخص واحد."
+"A customer's folder in «عروض الأسعار»: who sees it and which of its files goes by this case (its quote creator, its followers, the won case's installations), not by the roles below.","فولدر عميل في «عروض الأسعار»: مين يشوفه ويشوف أنهي ملفات فيه ماشي بالحالة دي (معد العرض، متابعينها، وتركيبات الحالة الكسبانة)، مش بالأدوار اللي تحت."
+"In a customer's folder of «عروض الأسعار»: Cost (the price analysis, the case file) is seen by the case's quote creator and the managers only; Sale (the quote, the papers) and Media (photos, videos, voice) by those the case gives them to.","في فولدر العميل في «عروض الأسعار»: التكلفة (تحليل السعر، ملف الحالة) يشوفها معد عرض الحالة والمديرين بس؛ والبيع (العرض، الورق) والصور والفيديو (صور، فيديوهات، صوت) يشوفها اللي الحالة بتديهالهم."
 Unticked: the role reads the section only.,مش متعلّم: الدور يشوف القسم بس.
 Write a Note,اكتب ملاحظة
 You cannot see this section.,مش مسموح لك تشوف القسم ده.
@@ -5059,3 +5064,31 @@ You cannot upload to this section.,مش مسموح لك ترفع في القسم
 The server refused it,السيرفر رفضه
 The folder «{0}» could not be made in the database.,الفولدر «{0}» مااتعملش في قاعدة البيانات.
 "A file larger than the server takes (100 MB) stays on the Drive: the record keeps its link.","الملف الأكبر من اللي السيرفر بيقبله (100 ميجا) بيفضل على الدرايف، والسجل بيحتفظ بلينكه."
+Delete This Folder,امسح الفولدر ده
+Save on the Device,حفظ على الجهاز
+The PDF Is Ready,ملف الـ PDF جاهز
+Choose Where to Save,اختار مكان الحفظ
+Saved on the device: {0},اتحفظ على الجهاز: {0}
+Sale,البيع
+Media,صور وفيديو
+Permissions,الصلاحيات
+Who sees this folder and who uploads to it,مين يشوف الفولدر ده ومين يرفع فيه
+By the case only,حسب الحالة بس
+Does not see it,مايشوفهوش
+Sees and downloads,يشوف ويحمّل
+Uploads,يشوف ويرفع ويحذف
+Database manager: sees and uploads everywhere,مدير قاعدة البيانات: بيشوف ويرفع في كل حاجة
+Closed to them by the folder above,مقفول عليه من الفولدر اللي فوقه
+A customer's folder: who sees what goes by the case. Whoever you choose here sees all of it.,فولدر عميل: مين يشوف إيه ماشي بالحالة. واللي تختاره هنا بيشوف كل حاجة فيه.
+Whoever you give «Uploads» uploads and deletes in the folders inside it too; a folder closed here closes what is inside it.,اللي تديله «يشوف ويرفع ويحذف» بيرفع ويحذف كمان في الفولدرات اللي جواه، والفولدر اللي تقفله هنا بيتقفل اللي جواه.
+Permissions of {0},صلاحيات {0}
+Apply the Permissions,فعّل
+Apply these permissions on «{0}»?,تفعّل الصلاحيات دي على «{0}»؟
+Permissions applied: {0},اتفعّلت الصلاحيات: {0}
+Only the admin sets who sees a folder.,المدير بس اللي يحدد مين يشوف الفولدر.
+Unticked: the person sees and downloads only.,من غير علامة: الشخص بيشوف ويحمّل بس.
+For the admin only,ليك إنت بس (المدير)
+"No one sees it but you, the database manager too.",محدش يشوفه غيرك، ولا حتى مدير قاعدة البيانات.
+Open again by the choices below.,يتفتح تاني حسب الاختيارات اللي تحت.
+Only the admin deletes this folder.,المدير بس اللي يمسح الفولدر ده.
+The Admin Only,للمدير بس

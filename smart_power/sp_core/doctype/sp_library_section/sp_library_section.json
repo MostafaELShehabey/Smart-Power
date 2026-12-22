@@ -11,9 +11,12 @@
   "sort_order",
   "local_folder",
   "description",
+  "case",
   "roles_section",
   "restricted",
-  "roles"
+  "admin_only",
+  "roles",
+  "users"
  ],
  "fields": [
   {
@@ -63,16 +66,38 @@
    "label": "Only the Roles Below See It"
   },
   {
+   "default": "0",
+   "description": "Ticked: only the admin sees it and what is inside it, not even the database manager (Eng. Mohamed, 22-12-2026: «الملاحظات»).",
+   "fieldname": "admin_only",
+   "fieldtype": "Check",
+   "label": "The Admin Only"
+  },
+  {
+   "description": "A customer's folder in «عروض الأسعار»: who sees it and which of its files goes by this case (its quote creator, its followers, the won case's installations), not by the roles below.",
+   "fieldname": "case",
+   "fieldtype": "Link",
+   "label": "Case",
+   "options": "SP Case",
+   "read_only": 1
+  },
+  {
    "description": "The roles that upload to it (Can Upload) or, when only they see it, the roles that see it. A section without rows is as the section it is in; a main section is read by every user and uploaded to by the library managers.",
    "fieldname": "roles",
    "fieldtype": "Table",
    "label": "Roles",
    "options": "SP Library Section Role"
+  },
+  {
+   "description": "The people who see it, chosen by name from the folder's «🔒 Permissions» (Eng. Mohamed, 22-12-2026): as the roles above, for one person.",
+   "fieldname": "users",
+   "fieldtype": "Table",
+   "label": "People",
+   "options": "SP Library Section User"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-21 18:30:00.000000",
+ "modified": "2026-12-22 11:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Core",
  "name": "SP Library Section",

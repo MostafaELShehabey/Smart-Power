@@ -343,6 +343,10 @@ class TestPriceBook(IntegrationTestCase):
 			self.assertEqual((again["section"], again["file_name"]), (folder, f"{again['title']}.pdf"))
 			frappe.set_user(self.camelia)  # reads the list, uploads to no folder
 			self.assertRaises(frappe.PermissionError, book.save_print, tab, BTC, section=folder)
+			files = frappe.db.count(lib.FILE)
+			made = book.print_pdf(tab, BTC)  # on the laptop: the PDF only, nothing kept in the system
+			self.assertTrue(made["file_name"].endswith(".pdf") and made["content"])
+			self.assertEqual(frappe.db.count(lib.FILE), files)
 
 	def test_a_tab_is_added_and_deleted_with_its_tables_on_the_list(self):
 		name = "_SP PB new tab " + frappe.generate_hash(length=6)

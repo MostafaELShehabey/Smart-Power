@@ -20,6 +20,7 @@
   "content_section",
   "file",
   "drive_link",
+  "audience",
   "body",
   "notes",
   "source_section",
@@ -123,6 +124,14 @@
    "options": "URL"
   },
   {
+   "description": "In a customer's folder of «عروض الأسعار»: Cost (the price analysis, the case file) is seen by the case's quote creator and the managers only; Sale (the quote, the papers) and Media (photos, videos, voice) by those the case gives them to.",
+   "fieldname": "audience",
+   "fieldtype": "Select",
+   "label": "Who Sees It",
+   "options": "Cost\nSale\nMedia",
+   "read_only": 1
+  },
+  {
    "description": "A written note: the library keeps notes without a file too.",
    "fieldname": "body",
    "fieldtype": "Text Editor",
@@ -162,7 +171,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-21 18:30:00.000000",
+ "modified": "2026-12-22 10:30:00.000000",
  "modified_by": "Administrator",
  "module": "SP Core",
  "name": "SP Library File",
@@ -206,6 +215,7 @@
   },
   {
    "create": 1,
+   "delete": 1,
    "read": 1,
    "role": "Desk User",
    "write": 1

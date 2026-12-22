@@ -184,6 +184,7 @@ PROFILES: tuple[ProfileDef, ...] = (
 			"purchase_officer",
 			"pricing_manager",
 			"winch_reviewer",
+			"database_manager",  # sees and keeps the whole database, as the owner (Eng. Mohamed, 22-12-2026)
 		),
 	),
 	ProfileDef(

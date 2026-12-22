@@ -284,7 +284,8 @@ class TestLibrary(IntegrationTestCase):
 				walk(node.get("children", []))
 
 		walk(seed["sections"])
-		self.assertEqual(given, [])
+		# but the suppliers' papers, added and deleted by Aya (Eng. Mohamed, 22-12-2026)
+		self.assertEqual(given, ["SP Catalog Manager"])
 
 	def test_the_seed_leaves_the_private_folders_out(self):
 		seed = frappe.get_file_json(frappe.get_app_path("smart_power", *lib.SEED))
@@ -326,3 +327,44 @@ class TestLibrary(IntegrationTestCase):
 			lib.SECTION, {"local_folder": "نماذج"}, ["parent_section", "section_name"]
 		)
 		self.assertEqual(templates, (solar, "النماذج"))
+
+	def test_the_admin_chooses_who_sees_a_folder_by_name(self):
+		folder = make_section("Settings", self.main, roles=[("SP System Designer", 1)]).name
+		inside = make_section("ABB", folder).name
+		access = {self.designer: "read", self.camelia: "upload"}  # the accountant is left out
+		lib.set_folder_access(folder, json.dumps(access))
+		doc = frappe.get_doc(lib.SECTION, folder)
+		self.assertTrue(doc.restricted)  # one left out: only the chosen see it
+		self.assertEqual(doc.roles, [])  # its roles became the people chosen
+		self.assertEqual({(r.user, r.can_upload) for r in doc.users}, {(self.designer, 0), (self.camelia, 1)})
+		for user, right in ((self.designer, (True, False)), (self.camelia, (True, True))):
+			self.assertEqual(lib.rights(user)[folder], right)
+			self.assertEqual(lib.rights(user)[inside], right)  # what is inside it goes with it
+		self.assertEqual(lib.rights(self.accountant)[folder], (False, False))
+		shown = {p["user"]: p["access"] for p in lib.folder_access(folder)["people"]}
+		self.assertEqual(shown[self.camelia], "upload")
+		# who uploads deletes; who reads does not
+		file = frappe.get_doc(lib.FILE, lib.add(inside, urls(b"abb"))[0])
+		self.assertTrue(frappe.has_permission(lib.FILE, "delete", file, user=self.camelia))
+		self.assertFalse(frappe.has_permission(lib.FILE, "delete", file, user=self.designer))
+		frappe.set_user(self.designer)  # anyone but the admin is refused
+		self.assertRaises(frappe.PermissionError, lib.folder_access, folder)
+
+	def test_a_folder_for_the_admin_only_is_closed_to_the_database_manager_too(self):
+		amira = make_user("sp.lib.amira@example.com", ("database_manager",))
+		notes = make_section("Notes", self.main).name
+		inside = make_section("2026", notes).name
+		lib.set_folder_access(notes, json.dumps({}), admin_only=1)
+		self.assertEqual(lib.rights(amira)[inside], (False, False))
+		self.assertEqual(lib.rights("Administrator")[inside], (True, True))
+		file = frappe.get_doc(lib.FILE, lib.add(inside, urls(b"note"))[0])
+		self.assertFalse(frappe.has_permission(lib.FILE, "read", file, user=amira))
+
+	def test_a_customer_file_is_deleted_by_the_managers_only(self):
+		root = make_section("Quotes", self.main)
+		root.db_set("local_folder", lib.QUOTES_FOLDER)
+		folder = make_section("Customer", root.name).name
+		lib.set_folder_access(folder, json.dumps({self.camelia: "upload"}))
+		file = frappe.get_doc(lib.FILE, lib.add(folder, urls(b"station"))[0])
+		self.assertTrue(frappe.has_permission(lib.FILE, "write", file, user=self.camelia))
+		self.assertFalse(frappe.has_permission(lib.FILE, "delete", file, user=self.camelia))

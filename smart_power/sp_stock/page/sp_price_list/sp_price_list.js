@@ -745,6 +745,8 @@ class SPPriceList {
 		// there to WhatsApp, the device not used (Eng. Mohamed, 21-12-2026)
 		dialog.add_custom_action(__("Save in the System"), () => this.save_print(dialog, choices, false));
 		dialog.add_custom_action(`📤 ${__("Send")}`, () => this.save_print(dialog, choices, true));
+		// or on the laptop, in the folder picked there, not kept in the system (Eng. Mohamed, 21-12-2026)
+		dialog.add_custom_action(`💻 ${__("Save on the Device")}`, () => this.save_on_device(dialog, choices));
 		draw();
 		dialog.show();
 	}
@@ -812,6 +814,54 @@ class SPPriceList {
 			},
 		});
 		where.show();
+	}
+
+	// the PDF made, then a press on «Choose Where to Save» opens the laptop's «Save as» to pick its
+	// folder (a browser opens it only on a press); a browser without it downloads the file
+	async save_on_device(print_dialog, choices) {
+		const args = choices();
+		if (!args) return;
+		const { message: made } = await frappe.call({
+			method: `${SP_BOOK_API}.print_pdf`,
+			type: "POST",
+			args,
+			freeze: true,
+			freeze_message: __("Making the PDF…"),
+		});
+		const bytes = Uint8Array.from(atob(made.content), (c) => c.charCodeAt(0));
+		const file = new Blob([bytes], { type: "application/pdf" });
+		const esc = frappe.utils.escape_html;
+		const dialog = new frappe.ui.Dialog({
+			title: __("The PDF Is Ready"),
+			fields: [{ fieldtype: "HTML", fieldname: "ready", options: `<p><b><bdi>${esc(made.file_name)}</bdi></b></p>` }],
+			primary_action_label: `💻 ${__("Choose Where to Save")}`,
+			primary_action: async () => {
+				if (window.showSaveFilePicker) {
+					try {
+						const handle = await window.showSaveFilePicker({
+							suggestedName: made.file_name,
+							types: [{ description: "PDF", accept: { "application/pdf": [".pdf"] } }],
+						});
+						const out = await handle.createWritable();
+						await out.write(file);
+						await out.close();
+					} catch (e) {
+						if (e.name !== "AbortError") frappe.msgprint(esc(e.message));
+						return;
+					}
+				} else {
+					const link = Object.assign(document.createElement("a"), {
+						href: URL.createObjectURL(file),
+						download: made.file_name,
+					});
+					link.click();
+				}
+				dialog.hide();
+				print_dialog.hide();
+				frappe.show_alert({ message: __("Saved on the device: {0}", [made.file_name]), indicator: "green" });
+			},
+		});
+		dialog.show();
 	}
 
 	// the PDF saved: said, with a press to open it; to send it, a press on «Send» opens the device's

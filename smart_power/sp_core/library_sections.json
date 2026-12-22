@@ -10,7 +10,14 @@
    "children": [
     {
      "folder": "solar/برامج",
-     "name": "البرامج"
+     "name": "البرامج",
+     "restricted": 1,
+     "roles": [
+      [
+       "SP Catalog Manager",
+       0
+      ]
+     ]
     },
     {
      "folder": "solar/عروض أسعار",
@@ -209,16 +216,7 @@
      ],
      "folder": "solar/SETTING",
      "name": "ضبط الإنفرترات",
-     "roles": [
-      [
-       "SP Commissioning Programmer",
-       0
-      ],
-      [
-       "SP Installation Manager",
-       0
-      ]
-     ]
+     "restricted": 1
     },
     {
      "children": [
@@ -372,7 +370,8 @@
       }
      ],
      "folder": "نماذج",
-     "name": "النماذج"
+     "name": "النماذج",
+     "restricted": 1
     },
     {
      "children": [
@@ -450,7 +449,14 @@
       }
      ],
      "folder": "أوراق الشركات",
-     "name": "أوراق الموردين"
+     "name": "أوراق الموردين",
+     "restricted": 1,
+     "roles": [
+      [
+       "SP Catalog Manager",
+       1
+      ]
+     ]
     },
     {
      "folder": "أرقام حساب موردين",
@@ -469,15 +475,24 @@
     },
     {
      "folder": "solar/عدد وادوات",
-     "name": "العدد والأدوات"
+     "name": "العدد والأدوات",
+     "restricted": 1
     },
     {
      "folder": "solar/لستة أسعار",
-     "name": "لستة أسعار الموردين"
+     "name": "لستة أسعار الموردين",
+     "restricted": 1,
+     "roles": [
+      [
+       "SP Catalog Manager",
+       0
+      ]
+     ]
     },
     {
      "folder": "solar/ملف التأهيل",
-     "name": "ملف التأهيل"
+     "name": "ملف التأهيل",
+     "restricted": 1
     }
    ],
    "folder": "solar",
@@ -503,7 +518,14 @@
     }
    ],
    "folder": "شبكات ري وحفر ابار",
-   "name": "شبكات الري وحفر الآبار"
+   "name": "شبكات الري وحفر الآبار",
+   "restricted": 1,
+   "roles": [
+    [
+     "SP Catalog Manager",
+     0
+    ]
+   ]
   },
   {
    "children": [
@@ -566,7 +588,14 @@
     }
    ],
    "folder": "ابار سطحية وعميقة",
-   "name": "الآبار السطحية والعميقة"
+   "name": "الآبار السطحية والعميقة",
+   "restricted": 1,
+   "roles": [
+    [
+     "SP Catalog Manager",
+     0
+    ]
+   ]
   },
   {
    "children": [
@@ -632,7 +661,14 @@
     }
    ],
    "folder": "power",
-   "name": "الباور"
+   "name": "الباور",
+   "restricted": 1,
+   "roles": [
+    [
+     "SP Catalog Manager",
+     0
+    ]
+   ]
   },
   {
    "children": [
@@ -662,7 +698,9 @@
     }
    ],
    "folder": "solar/notes",
-   "name": "الملاحظات"
+   "name": "الملاحظات",
+   "admin_only": 1,
+   "restricted": 1
   },
   {
    "folder": "اوراق العاملين سمارت باور",
@@ -677,11 +715,13 @@
   },
   {
    "folder": "solar/كتب",
-   "name": "الكتب العلمية"
+   "name": "الكتب العلمية",
+   "restricted": 1
   },
   {
    "folder": "solar/مرفق الكهرباء",
-   "name": "مرفق الكهرباء"
+   "name": "مرفق الكهرباء",
+   "restricted": 1
   }
  ]
 }

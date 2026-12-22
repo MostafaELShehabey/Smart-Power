@@ -18,7 +18,12 @@ class SPLibrarySection(Document):
 		from smart_power.sp_core.doctype.sp_library_section_role.sp_library_section_role import (
 			SPLibrarySectionRole,
 		)
+		from smart_power.sp_core.doctype.sp_library_section_user.sp_library_section_user import (
+			SPLibrarySectionUser,
+		)
 
+		admin_only: DF.Check
+		case: DF.Link | None
 		description: DF.SmallText | None
 		local_folder: DF.Data | None
 		parent_section: DF.Link | None
@@ -26,6 +31,7 @@ class SPLibrarySection(Document):
 		roles: DF.Table[SPLibrarySectionRole]
 		section_name: DF.Data
 		sort_order: DF.Int
+		users: DF.Table[SPLibrarySectionUser]
 	# end: auto-generated types
 
 	def validate(self):
