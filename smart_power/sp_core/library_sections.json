@@ -10,7 +10,14 @@
    "children": [
     {
      "folder": "solar/برامج",
-     "name": "البرامج"
+     "name": "البرامج",
+     "restricted": 1,
+     "roles": [
+      [
+       "SP Catalog Manager",
+       0
+      ]
+     ]
     },
     {
      "folder": "solar/عروض أسعار",
