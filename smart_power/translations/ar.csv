@@ -5107,3 +5107,17 @@ Items with No Catalogue ({0}),أصناف مالهاش كتالوج ({0})
 "Upload the catalogue or datasheet to its folder in «الكتالوجات», then tie it to the item from «Items».",ارفع الكتالوج أو الداتاشيت في الفولدر بتاعه في «الكتالوجات»، وبعدين اربطه بالصنف من زرار «الأصناف».
 "The items of the price list it is for: one datasheet is often for a whole series (Eng. Mohamed, 22-12-2026).",أصناف لستة الأسعار اللي الملف ده بتاعها: الداتاشيت الواحد ساعات بيبقى لسلسلة كاملة.
 The catalogues and datasheets of the database that are for this item (22-12-2026).,الكتالوجات والداتاشيت اللي في قاعدة البيانات بتاعة الصنف ده.
+Choose the Folder to Save In,اختار الفولدر اللي هتحفظ فيه
+Save Here,احفظ هنا
+Open the folder to save in first.,افتح الفولدر اللي هتحفظ فيه الأول.
+Search for a folder by its name,دوّر على فولدر باسمه
+No folder has this name.,مفيش فولدر بالاسم ده.
+No folders inside this one.,مفيش فولدرات جوه الفولدر ده.
+Send With,إرسال عن طريق
+Google Drive,جوجل درايف
+Bluetooth,بلوتوث
+Other Apps,برامج تانية
+"The file was downloaded and WhatsApp opened: pick the chat, then drag the file into it or attach it.",الملف اتحمّل والواتساب اتفتح: اختار الشات واسحب الملف جواه أو ارفقه.
+The file was downloaded and Drive opened: drag the file into the folder you want.,الملف اتحمّل والدرايف اتفتح: اسحب الملف في الفولدر اللي انت عايزه.
+"Saved. If the folder is in «My Drive», it goes up to Drive by itself.",اتحفظ. لو الفولدر جوه «My Drive» هيترفع على الدرايف لوحده.
+"The file was downloaded: right-click it, then «Send to», then «Bluetooth device».",الملف اتحمّل: دوس عليه كليك يمين وبعدين «Send to» وبعدين «Bluetooth device».

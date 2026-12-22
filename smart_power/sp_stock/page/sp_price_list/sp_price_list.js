@@ -741,79 +741,244 @@ class SPPriceList {
 				quote: $box.find(".sp-print-kind:checked").val() === "quote" ? 1 : 0,
 			};
 		};
-		// kept in the system, in the customer's folder or a folder of the database, and sent from
-		// there to WhatsApp, the device not used (Eng. Mohamed, 21-12-2026)
-		dialog.add_custom_action(__("Save in the System"), () => this.save_print(dialog, choices, false));
-		dialog.add_custom_action(`📤 ${__("Send")}`, () => this.save_print(dialog, choices, true));
+		// kept in the system in the folder picked, or sent with the app picked (Eng. Mohamed, 22-12-2026)
+		dialog.add_custom_action(__("Save in the System"), () => this.save_print(dialog, choices));
+		dialog.add_custom_action(`📤 ${__("Send")}`, () => this.send_print(choices));
 		// or on the laptop, in the folder picked there, not kept in the system (Eng. Mohamed, 21-12-2026)
 		dialog.add_custom_action(`💻 ${__("Save on the Device")}`, () => this.save_on_device(dialog, choices));
 		draw();
 		dialog.show();
 	}
 
-	// where the printed PDF is kept: the customer's folder (by the case) or a folder the user uploads
-	// to, the last one picked offered first; then it is saved, and sent if asked
-	async save_print(print_dialog, choices, send) {
+	// where the printed PDF is kept, picked as in a file explorer: the folders open one inside the
+	// other, a search finds one by its name, and a new one is made there; it opens on the last folder
+	// picked. A customer's file (by the case) is offered only when there are cases: with none, the
+	// case field was empty and nothing could be saved (Eng. Mohamed, 22-12-2026)
+	async save_print(print_dialog, choices) {
 		const args = choices();
 		if (!args) return;
-		const { message: tree } = await frappe.call({ method: "smart_power.sp_core.library.tree" });
+		const esc = frappe.utils.escape_html;
+		const memory = "sp_price_print_folder";
+		const [{ message: tree }, cases] = await Promise.all([
+			frappe.call({ method: "smart_power.sp_core.library.tree", freeze: true }),
+			frappe.db.get_list("SP Case", { fields: ["name"], limit: 1 }).catch(() => []),
+		]);
 		const by_name = Object.fromEntries(tree.sections.map((s) => [s.name, s]));
-		const path = (s) => (s ? [...path(by_name[s.parent_section]), s.section_name] : []);
-		const folders = tree.sections
-			.filter((s) => s.can_upload)
-			.map((s) => ({ value: s.name, label: path(s).join(" › ") }))
-			.sort((a, b) => a.label.localeCompare(b.label));
-		const last = localStorage.getItem("sp_price_print_folder");
+		const line = (name) => (by_name[name] ? [...line(by_name[name].parent_section), by_name[name]] : []);
+		const path = (s) => line(s.name).map((p) => p.section_name).join(" › ");
+		// a folder the user uploads to, and those above it to reach it
+		const reached = new Set();
+		tree.sections.filter((s) => s.can_upload).forEach((s) => line(s.name).forEach((p) => reached.add(p.name)));
+		const last = localStorage.getItem(memory);
+		let here = reached.has(last) ? last : null;
+		const save = async (target) => {
+			const { message: saved } = await frappe.call({
+				method: `${SP_BOOK_API}.save_print`,
+				type: "POST",
+				args: { ...args, ...target },
+				freeze: true,
+				freeze_message: __("Making the PDF…"),
+			});
+			if (target.section) localStorage.setItem(memory, target.section);
+			where.hide();
+			print_dialog.hide();
+			this.saved_print(saved);
+		};
 		const where = new frappe.ui.Dialog({
-			title: send ? __("Save and Send") : __("Save in the System"),
-			fields: [
-				{
-					fieldname: "where",
-					label: __("Save In"),
-					fieldtype: "Select",
-					reqd: 1,
-					options: [
-						{ value: "case", label: __("The Customer's File") },
-						...(folders.length ? [{ value: "folder", label: __("A Folder of the Database") }] : []),
-					],
-					default: "case",
-				},
-				{
-					fieldname: "case",
-					label: __("Case"),
-					fieldtype: "Link",
-					options: "SP Case",
-					depends_on: "eval:doc.where === 'case'",
-					mandatory_depends_on: "eval:doc.where === 'case'",
-					description: __("The file goes to the case's folder in «عروض الأسعار»."),
-				},
-				{
-					fieldname: "section",
-					label: __("Folder"),
-					fieldtype: "Select",
-					options: folders,
-					default: folders.some((f) => f.value === last) ? last : undefined,
-					depends_on: "eval:doc.where === 'folder'",
-					mandatory_depends_on: "eval:doc.where === 'folder'",
-				},
-			],
-			primary_action_label: send ? __("Save and Send") : __("Save"),
-			primary_action: async (values) => {
-				const target = values.where === "case" ? { case: values.case } : { section: values.section };
-				if (target.section) localStorage.setItem("sp_price_print_folder", target.section);
-				const { message: saved } = await frappe.call({
-					method: `${SP_BOOK_API}.save_print`,
-					type: "POST",
-					args: { ...args, ...target },
-					freeze: true,
-					freeze_message: __("Making the PDF…"),
-				});
-				where.hide();
-				print_dialog.hide();
-				this.saved_print(saved, send);
+			title: __("Choose the Folder to Save In"),
+			size: "large",
+			fields: [{ fieldtype: "HTML", fieldname: "folders" }],
+			primary_action_label: __("Save Here"),
+			primary_action: () => {
+				if (here && by_name[here].can_upload) save({ section: here });
+				else frappe.msgprint(__("Open the folder to save in first."));
 			},
 		});
+		const $box = where.fields_dict.folders.$wrapper.empty();
+		const $search = $(`<input type="search" class="form-control" style="margin-bottom: 10px;">`)
+			.attr("placeholder", __("Search for a folder by its name"))
+			.appendTo($box);
+		const $path = $(`<div style="margin-bottom: 8px;"></div>`).appendTo($box);
+		const $list = $(`<div class="list-group" style="max-height: 45vh; overflow-y: auto;"></div>`).appendTo($box);
+		const open = (name) => {
+			here = name;
+			$search.val("");
+			draw();
+		};
+		const draw = () => {
+			const find = $search.val().trim().toLowerCase();
+			$path.empty();
+			const step = (name, label) =>
+				$(`<a href="#"></a>`)
+					.text(label)
+					.on("click", (e) => {
+						e.preventDefault();
+						open(name);
+					})
+					.appendTo($path);
+			step(null, `🏠 ${__("All Sections")}`);
+			line(here).forEach((s) => {
+				$path.append(" › ");
+				step(s.name, s.section_name);
+			});
+			const folders = tree.sections.filter(
+				(s) =>
+					reached.has(s.name) &&
+					(find ? s.section_name.toLowerCase().includes(find) : (s.parent_section || null) === here)
+			);
+			$list.empty();
+			folders.slice(0, SP_PAGE_LENGTH).forEach((s) =>
+				$(`<button type="button" class="list-group-item list-group-item-action" style="text-align: start;"></button>`)
+					.text(`📁 ${find ? path(s) : s.section_name}`)
+					.on("click", () => open(s.name))
+					.appendTo($list)
+			);
+			if (!folders.length) {
+				const none = find ? __("No folder has this name.") : __("No folders inside this one.");
+				$(`<div class="text-muted" style="padding: 8px;"></div>`).text(none).appendTo($list);
+			}
+			where.get_primary_btn().prop("disabled", !(here && by_name[here].can_upload));
+			$make.toggle(here ? !!by_name[here].can_upload : !!tree.is_manager);
+		};
+		// a new folder inside the one open, by who uploads to it (smart_power.sp_core.library.new_folder)
+		const $make = $(`<button type="button" class="btn btn-default btn-sm" style="margin-top: 10px;"></button>`)
+			.text(`➕ ${__("New Folder")}`)
+			.on("click", () =>
+				frappe.prompt(
+					{ fieldname: "name", fieldtype: "Data", label: __("Folder Name"), reqd: 1 },
+					async ({ name }) => {
+						const parent = here;
+						const { message: made } = await frappe.call({
+							method: "smart_power.sp_core.library.new_folder",
+							type: "POST",
+							args: { name, parent },
+						});
+						if (!made) return;
+						const folder = { name: made, section_name: name.trim(), parent_section: parent, can_upload: true };
+						tree.sections.push(folder);
+						by_name[made] = folder;
+						reached.add(made);
+						open(made);
+					},
+					__("New Folder"),
+					__("Make")
+				)
+			)
+			.appendTo($box);
+		$search.on("input", draw);
+		if (cases && cases.length) {
+			where.add_custom_action(`👤 ${__("The Customer's File")}`, () =>
+				frappe.prompt(
+					{
+						fieldname: "case",
+						fieldtype: "Link",
+						options: "SP Case",
+						label: __("Case"),
+						reqd: 1,
+						description: esc(__("The file goes to the case's folder in «عروض الأسعار».")),
+					},
+					(values) => save({ case: values.case }),
+					__("The Customer's File"),
+					__("Save")
+				)
+			);
+		}
+		draw();
 		where.show();
+	}
+
+	// the PDF made and sent, not kept in the system: the user picks what sends it
+	async send_print(choices) {
+		const args = choices();
+		if (!args) return;
+		const { message: made } = await frappe.call({
+			method: `${SP_BOOK_API}.print_pdf`,
+			type: "POST",
+			args,
+			freeze: true,
+			freeze_message: __("Making the PDF…"),
+		});
+		const bytes = Uint8Array.from(atob(made.content), (c) => c.charCodeAt(0));
+		this.send_file(new File([bytes], made.file_name, { type: "application/pdf" }));
+	}
+
+	// WhatsApp, Drive, Bluetooth or any other app (Eng. Mohamed, 22-12-2026). A phone's share sheet
+	// has them all and takes the file itself. A computer's browser may not put a file in WhatsApp or
+	// send it by Bluetooth: there the file is downloaded, WhatsApp opened, and the last step said.
+	// Each opens straight from the press, as a browser asks.
+	send_file(file) {
+		const esc = frappe.utils.escape_html;
+		const data = { files: [file], title: file.name };
+		const can_share = !!(navigator.canShare && navigator.canShare(data));
+		const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+		const share = async () => {
+			try {
+				await navigator.share(data);
+			} catch (e) {
+				if (e.name !== "AbortError") frappe.msgprint(esc(e.message));
+			}
+		};
+		const download = () => {
+			const url = URL.createObjectURL(file);
+			Object.assign(document.createElement("a"), { href: url, download: file.name }).click();
+		};
+		const by_phone = phone && can_share;
+		const whatsapp = () => {
+			if (by_phone) return share();
+			window.open("https://web.whatsapp.com/", "_blank", "noopener");
+			download();
+			say(__("The file was downloaded and WhatsApp opened: pick the chat, then drag the file into it or attach it."));
+		};
+		const drive = async () => {
+			if (by_phone) return share();
+			if (!window.showSaveFilePicker) {
+				window.open("https://drive.google.com/drive/my-drive", "_blank", "noopener");
+				download();
+				say(__("The file was downloaded and Drive opened: drag the file into the folder you want."));
+				return;
+			}
+			// the Drive's folder on the computer syncs by itself; the browser opens on it next time (id)
+			try {
+				const handle = await window.showSaveFilePicker({
+					id: "sp-drive",
+					suggestedName: file.name,
+					types: [{ description: "PDF", accept: { "application/pdf": [".pdf"] } }],
+				});
+				const out = await handle.createWritable();
+				await out.write(file);
+				await out.close();
+				say(__("Saved. If the folder is in «My Drive», it goes up to Drive by itself."));
+			} catch (e) {
+				if (e.name !== "AbortError") frappe.msgprint(esc(e.message));
+			}
+		};
+		const bluetooth = () => {
+			if (by_phone) return share();
+			download();
+			say(__("The file was downloaded: right-click it, then «Send to», then «Bluetooth device»."));
+		};
+		const dialog = new frappe.ui.Dialog({
+			title: __("Send With"),
+			fields: [{ fieldtype: "HTML", fieldname: "ways" }],
+		});
+		const $box = dialog.fields_dict.ways.$wrapper.empty();
+		$(`<p></p>`).append($("<b></b>").append($("<bdi></bdi>").text(file.name))).appendTo($box);
+		const $ways = $(`<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;"></div>`).appendTo($box);
+		const $said = $(`<div class="alert alert-info" style="margin-top: 12px;"></div>`).hide().appendTo($box);
+		const say = (text) => $said.text(text).show();
+		const ways = [
+			["💬", __("WhatsApp"), whatsapp],
+			["☁️", __("Google Drive"), drive],
+			["📶", __("Bluetooth"), bluetooth],
+		];
+		if (can_share) ways.push(["📤", __("Other Apps"), share]);
+		ways.forEach(([icon, label, press]) =>
+			$(`<button type="button" class="btn btn-default" style="padding: 14px;"></button>`)
+				.text(`${icon} ${label}`)
+				.on("click", press)
+				.appendTo($ways)
+		);
+		dialog.show();
 	}
 
 	// the PDF made, then a press on «Choose Where to Save» opens the laptop's «Save as» to pick its
@@ -864,9 +1029,8 @@ class SPPriceList {
 		dialog.show();
 	}
 
-	// the PDF saved: said, with a press to open it; to send it, a press on «Send» opens the device's
-	// share sheet (WhatsApp, Drive, mail …) with the file, which a browser allows only on a press
-	async saved_print(saved, send) {
+	// the PDF saved: said, with a press to open it and a press to send it (send_file)
+	async saved_print(saved) {
 		const esc = frappe.utils.escape_html;
 		const bytes = saved.content
 			? Uint8Array.from(atob(saved.content), (c) => c.charCodeAt(0))
@@ -884,25 +1048,12 @@ class SPPriceList {
 				},
 			],
 			primary_action_label: `📤 ${__("Send")}`,
-			primary_action: async () => {
-				const data = { files: [file], title: saved.file_name };
-				if (navigator.canShare && navigator.canShare(data)) {
-					try {
-						await navigator.share(data);
-						dialog.hide();
-					} catch (e) {
-						if (e.name !== "AbortError") frappe.msgprint(esc(e.message));
-					}
-					return;
-				}
-				// no share sheet on this device: the file is downloaded, to attach it in WhatsApp
-				const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: saved.file_name });
-				link.click();
-				frappe.msgprint(__("This device cannot send the file from the browser: it was downloaded, attach it in WhatsApp."));
+			primary_action: () => {
+				dialog.hide();
+				this.send_file(file);
 			},
 		});
 		dialog.show();
-		if (!send) dialog.get_primary_btn().removeClass("btn-primary").addClass("btn-default");
 	}
 
 	// --- All Items ----------------------------------------------------------------------------
