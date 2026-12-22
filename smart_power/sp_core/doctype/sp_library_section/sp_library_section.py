@@ -19,6 +19,7 @@ class SPLibrarySection(Document):
 			SPLibrarySectionRole,
 		)
 
+		case: DF.Link | None
 		description: DF.SmallText | None
 		local_folder: DF.Data | None
 		parent_section: DF.Link | None

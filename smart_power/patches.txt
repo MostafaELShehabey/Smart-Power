@@ -119,3 +119,4 @@ smart_power.patches.staff_payroll
 smart_power.patches.library_main_sections
 smart_power.patches.library_thumbnails
 smart_power.patches.library_supplier_lists_tab
+smart_power.patches.library_quote_audiences

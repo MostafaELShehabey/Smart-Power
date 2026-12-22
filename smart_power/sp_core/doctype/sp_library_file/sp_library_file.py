@@ -15,6 +15,7 @@ class SPLibraryFile(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
+		audience: DF.Literal["Cost", "Sale", "Media"]
 		body: DF.TextEditor | None
 		brand: DF.Data | None
 		content_hash: DF.Data | None
