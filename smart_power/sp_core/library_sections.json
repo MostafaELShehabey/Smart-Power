@@ -216,16 +216,7 @@
      ],
      "folder": "solar/SETTING",
      "name": "ضبط الإنفرترات",
-     "roles": [
-      [
-       "SP Commissioning Programmer",
-       0
-      ],
-      [
-       "SP Installation Manager",
-       0
-      ]
-     ]
+     "restricted": 1
     },
     {
      "children": [
