@@ -14,9 +14,7 @@ def execute():
 		if row.audience != audience:
 			frappe.db.set_value(FILE, row.name, "audience", audience, update_modified=False)
 	under = ROOT_FOLDER + "/%"
-	for row in frappe.get_all(
-		SECTION, {"local_folder": ("like", under)}, ["name", "section_name", "case"]
-	):
+	for row in frappe.get_all(SECTION, {"local_folder": ("like", under)}, ["name", "section_name", "case"]):
 		case = row.section_name.rsplit(" - ", 1)[-1].strip()
 		if not row.case and " - " in row.section_name and frappe.db.exists("SP Case", case):
 			frappe.db.set_value(SECTION, row.name, "case", case, update_modified=False)

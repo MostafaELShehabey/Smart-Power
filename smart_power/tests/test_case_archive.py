@@ -170,11 +170,17 @@ class TestCaseArchive(IntegrationTestCase):
 		self.assertIn("%", html)
 		self.assertIn('dir="rtl"', html)
 
-	def test_only_the_cost_roles_see_the_customer_folder(self):
+	def test_the_customer_folder_is_seen_by_its_case_not_by_the_roles(self):
+		"""Since 22-12-2026 (Eng. Mohamed) the case decides: its own quote creator sees the folder, another
+		quote creator does not."""
 		folder = case_archive.archive(self.case.name)
+		self.assertEqual(frappe.db.get_value(lib.SECTION, folder, "case"), self.case.name)
 		creator = make_user("sp.archive.creator@example.com", ("quote_creator",))
+		other = make_user("sp.archive.other@example.com", ("quote_creator",))
 		intake = make_user("sp.archive.intake@example.com", ("lead_intake",))
+		self.case.db_set("quote_creator", creator)
 		self.assertTrue(lib.rights(creator)[folder][0])
+		self.assertFalse(lib.rights(other)[folder][0])
 		self.assertFalse(lib.rights(intake)[folder][0])
 
 	def test_a_case_won_or_lost_fills_its_folder(self):

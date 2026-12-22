@@ -585,7 +585,6 @@ def print_pdf(
 	return {"file_name": f"{title}.pdf", "content": base64.b64encode(case_archive._pdf(page)).decode()}
 
 
-
 def _extra(row: dict, column: str, sees_cost: bool, table: dict) -> str:
 	"""One of the other columns of a printed row: the unit, the price's date (the date in the price
 	list, rules v6), the supplier or the note."""

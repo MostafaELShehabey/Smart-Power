@@ -284,7 +284,8 @@ class TestLibrary(IntegrationTestCase):
 				walk(node.get("children", []))
 
 		walk(seed["sections"])
-		self.assertEqual(given, [])
+		# but the suppliers' papers, added and deleted by Aya (Eng. Mohamed, 22-12-2026)
+		self.assertEqual(given, ["SP Catalog Manager"])
 
 	def test_the_seed_leaves_the_private_folders_out(self):
 		seed = frappe.get_file_json(frappe.get_app_path("smart_power", *lib.SEED))

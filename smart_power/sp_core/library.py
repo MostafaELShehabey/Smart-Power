@@ -488,6 +488,15 @@ def _in_quotes(name: str, all_sections: dict) -> bool:
 	return any(all_sections[n].local_folder == QUOTES_FOLDER for n in _up_to(name, all_sections))
 
 
+def _gate(name: str, all_sections: dict) -> str | None:
+	"""The folder a person must see to be chosen on this one: the folder above it, but for a customer's
+	folder in «عروض الأسعار» the folder above «عروض الأسعار» itself, as the folders between are seen
+	only through what is inside them (a person chosen there could otherwise never be chosen)."""
+	path = _up_to(name, all_sections)
+	root = next((n for n in path if all_sections[n].local_folder == QUOTES_FOLDER), None)
+	return all_sections[root or name].parent_section
+
+
 def _access(right: tuple) -> str:
 	return UPLOAD_ACCESS if right[1] else READ_ACCESS if right[0] else NO_ACCESS
 
@@ -502,17 +511,18 @@ def folder_access(name: str) -> dict:
 		frappe.throw(_("The folder is not there any more."))
 	s = all_sections[name]
 	chosen = {r.user: _access((1, r.can_upload)) for r in s["users"]}
+	gate, in_quotes = _gate(name, all_sections), _in_quotes(name, all_sections)
 	people = []
 	for u in _team():
 		user_rights = rights(u.name, all_sections)
-		above = user_rights.get(s.parent_section, (False, False)) if s.parent_section else (True, False)
+		above = user_rights.get(gate, (False, False)) if gate else (True, False)
 		people.append(
 			{
 				"user": u.name,
 				"full_name": u.full_name or u.name,
 				"manager": is_manager(u.name),
 				"above_reads": above[0],
-				"above_uploads": above[1],
+				"above_uploads": above[1] and not in_quotes,  # in «عروض الأسعار» uploading is not passed down
 				"access": _access(user_rights.get(name, (False, False))),
 				"chosen": chosen.get(u.name),
 			}
@@ -520,7 +530,7 @@ def folder_access(name: str) -> dict:
 	return {
 		"name": name,
 		"section_name": s.section_name,
-		"in_quotes": _in_quotes(name, all_sections),
+		"in_quotes": in_quotes,
 		"restricted": cint(s.restricted),
 		"admin_only": cint(s.get("admin_only")),
 		"roles": [{"role": r.role, "can_upload": cint(r.can_upload)} for r in s["roles"]],
@@ -538,12 +548,12 @@ def set_folder_access(name: str, access: dict | str, admin_only: int | str = 0) 
 	all_sections = sections()
 	if name not in all_sections:
 		frappe.throw(_("The folder is not there any more."))
-	s = all_sections[name]
+	gate = _gate(name, all_sections)
 	picks = {}
 	for u in _team():
 		if is_manager(u.name):
 			continue
-		if s.parent_section and not rights(u.name, all_sections).get(s.parent_section, (False,))[0]:
+		if gate and not rights(u.name, all_sections).get(gate, (False,))[0]:
 			continue
 		pick = access.get(u.name)
 		picks[u.name] = pick if pick in (READ_ACCESS, UPLOAD_ACCESS) else NO_ACCESS
@@ -838,7 +848,8 @@ def files(section: str | None = None, search: str | None = None, kind: str | Non
 		like = f"%{search.strip()}%"
 		or_filters = {field: ("like", like) for field in ("title", "brand", "model", "notes")}
 	rows = frappe.get_all(FILE, filters, FILE_FIELDS, or_filters=or_filters, order_by="title asc")
-	rows = list(filter(file_seer(all_sections=all_sections), rows))
+	shown = file_seer(all_sections=all_sections)
+	rows = [r for r in rows if shown(r)]
 	versions: dict = {}
 	titles = list({r.title for r in rows})
 	same = {"section": ("in", seen or [""]), "title": ("in", titles or [""])}
@@ -986,7 +997,8 @@ def versions(name: str) -> list[dict]:
 	all_sections = sections()
 	names = {n: s.section_name for n, s in all_sections.items()}
 	rows = frappe.get_all(FILE, _same(doc), [*FILE_FIELDS, "body"], order_by="version desc")
-	rows = list(filter(file_seer(all_sections=all_sections), rows))
+	shown = file_seer(all_sections=all_sections)
+	rows = [r for r in rows if shown(r)]
 	return [_row(r, names, {}) for r in rows]
 
 
