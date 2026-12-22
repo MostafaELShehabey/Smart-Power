@@ -480,7 +480,14 @@
     },
     {
      "folder": "solar/لستة أسعار",
-     "name": "لستة أسعار الموردين"
+     "name": "لستة أسعار الموردين",
+     "restricted": 1,
+     "roles": [
+      [
+       "SP Catalog Manager",
+       0
+      ]
+     ]
     },
     {
      "folder": "solar/ملف التأهيل",
