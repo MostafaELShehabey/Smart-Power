@@ -491,7 +491,8 @@
     },
     {
      "folder": "solar/ملف التأهيل",
-     "name": "ملف التأهيل"
+     "name": "ملف التأهيل",
+     "restricted": 1
     }
    ],
    "folder": "solar",
