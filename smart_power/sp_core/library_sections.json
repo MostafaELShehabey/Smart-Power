@@ -518,7 +518,14 @@
     }
    ],
    "folder": "شبكات ري وحفر ابار",
-   "name": "شبكات الري وحفر الآبار"
+   "name": "شبكات الري وحفر الآبار",
+   "restricted": 1,
+   "roles": [
+    [
+     "SP Catalog Manager",
+     0
+    ]
+   ]
   },
   {
    "children": [
@@ -581,7 +588,14 @@
     }
    ],
    "folder": "ابار سطحية وعميقة",
-   "name": "الآبار السطحية والعميقة"
+   "name": "الآبار السطحية والعميقة",
+   "restricted": 1,
+   "roles": [
+    [
+     "SP Catalog Manager",
+     0
+    ]
+   ]
   },
   {
    "children": [
@@ -647,7 +661,14 @@
     }
    ],
    "folder": "power",
-   "name": "الباور"
+   "name": "الباور",
+   "restricted": 1,
+   "roles": [
+    [
+     "SP Catalog Manager",
+     0
+    ]
+   ]
   },
   {
    "children": [
