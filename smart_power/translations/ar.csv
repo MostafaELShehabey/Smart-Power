@@ -5066,3 +5066,19 @@ Choose Where to Save,اختار مكان الحفظ
 Saved on the device: {0},اتحفظ على الجهاز: {0}
 Sale,البيع
 Media,صور وفيديو
+Permissions,الصلاحيات
+Who sees this folder and who uploads to it,مين يشوف الفولدر ده ومين يرفع فيه
+By the case only,حسب الحالة بس
+Does not see it,مايشوفهوش
+Sees and downloads,يشوف ويحمّل
+Uploads,يشوف ويرفع ويحذف
+Database manager: sees and uploads everywhere,مدير قاعدة البيانات: بيشوف ويرفع في كل حاجة
+Closed to them by the folder above,مقفول عليه من الفولدر اللي فوقه
+A customer's folder: who sees what goes by the case. Whoever you choose here sees all of it.,فولدر عميل: مين يشوف إيه ماشي بالحالة. واللي تختاره هنا بيشوف كل حاجة فيه.
+Whoever you give «Uploads» uploads and deletes in the folders inside it too; a folder closed here closes what is inside it.,اللي تديله «يشوف ويرفع ويحذف» بيرفع ويحذف كمان في الفولدرات اللي جواه، والفولدر اللي تقفله هنا بيتقفل اللي جواه.
+Permissions of {0},صلاحيات {0}
+Apply the Permissions,فعّل
+Apply these permissions on «{0}»?,تفعّل الصلاحيات دي على «{0}»؟
+Permissions applied: {0},اتفعّلت الصلاحيات: {0}
+Only the admin sets who sees a folder.,المدير بس اللي يحدد مين يشوف الفولدر.
+Unticked: the person sees and downloads only.,من غير علامة: الشخص بيشوف ويحمّل بس.

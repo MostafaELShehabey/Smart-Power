@@ -96,6 +96,9 @@ class SPLibrary {
 			.sp-lib-folder .sp-lib-drop:hover { color: #fff; background: #e03131; }
 			.sp-lib-crumbs .btn.sp-lib-drop-here { margin-inline-start: 16px; color: #e03131; border-color: #e03131; }
 			.sp-lib-crumbs .btn.sp-lib-drop-here:hover { color: #fff; background: #e03131; }
+			.sp-lib-folder .sp-lib-access { margin-inline-start: 6px; color: #1f4678; border: 1px solid #1f4678; border-radius: 4px; background: #fff; padding: 0 6px; font-size: 12px; }
+			.sp-lib-folder .sp-lib-access:hover { color: #fff; background: #1f4678; }
+			.sp-lib-crumbs .btn.sp-lib-access-here { margin-inline-start: 8px; color: #1f4678; border-color: #1f4678; }
 			.sp-lib-folders.sp-lib-found { flex-direction: column; }
 			.sp-lib-group td { background: var(--subtle-fg); font-weight: bold; color: #1f4678; }
 			.sp-lib-path-sep { color: #f2a23a; margin: 0 4px; }
@@ -303,6 +306,11 @@ class SPLibrary {
 				.on("click", () => this.remove_folder(this.by_name[this.section]))
 				.appendTo(this.$crumbs);
 		}
+		if (this.section && this.data.is_admin) {
+			$(`<button class="btn btn-default btn-sm sp-lib-access-here">🔒 ${__("Permissions")}</button>`)
+				.on("click", () => this.folder_access(this.by_name[this.section]))
+				.appendTo(this.$crumbs);
+		}
 		const section = this.section && this.by_name[this.section];
 		this.page.btn_primary.prop("disabled", !(section && section.can_upload));
 		this.page.btn_primary.attr("title", section ? "" : __("Pick the section to upload to"));
@@ -346,6 +354,16 @@ class SPLibrary {
 					.on("click", (e) => {
 						e.stopPropagation();
 						this.remove_folder(s);
+					})
+					.appendTo($folder);
+			}
+			// who sees it, set by the admin on every folder (Eng. Mohamed, 22-12-2026)
+			if (this.data.is_admin) {
+				$(`<button class="sp-lib-access">🔒 ${__("Permissions")}</button>`)
+					.attr("title", __("Who sees this folder and who uploads to it"))
+					.on("click", (e) => {
+						e.stopPropagation();
+						this.folder_access(s);
 					})
 					.appendTo($folder);
 			}
@@ -467,7 +485,8 @@ class SPLibrary {
 				.attr("href", `/desk/sp-library-file/${encodeURIComponent(row.name)}`)
 				.text(__("Details"))
 				.appendTo($actions);
-			if (this.data.is_manager) {
+			// who uploads to the folder deletes there too (Eng. Mohamed, 22-12-2026)
+			if (this.data.is_manager || can_upload) {
 				$(`<button class="btn btn-xs btn-danger ml-1"></button>`)
 					.text(__("Delete"))
 					.on("click", () => this.remove(row))
@@ -1196,6 +1215,65 @@ class SPLibrary {
 			}
 			this.load_tree();
 		});
+	}
+
+	// «🔒 الصلاحيات»: who sees the folder, chosen by name by the admin; nothing changes before he
+	// confirms (Eng. Mohamed, 22-12-2026)
+	async folder_access(s) {
+		const esc = frappe.utils.escape_html;
+		const { message: info } = await frappe.call({ method: `${SP_LIB_API}.folder_access`, args: { name: s.name } });
+		const said = {
+			none: info.in_quotes ? __("By the case only") : __("Does not see it"),
+			read: __("Sees and downloads"),
+			upload: __("Uploads"),
+		};
+		const start = {};
+		const rows = info.people.map((p) => {
+			const who = `<td><b>${esc(p.full_name)}</b></td>`;
+			if (p.manager) return `<tr>${who}<td colspan="3">${__("Database manager: sees and uploads everywhere")}</td></tr>`;
+			if (!p.above_reads) return `<tr>${who}<td colspan="3" class="text-muted">${__("Closed to them by the folder above")}</td></tr>`;
+			start[p.user] = info.in_quotes ? p.chosen || "none" : p.access;
+			const cells = ["none", "read", "upload"].map((a) => {
+				const off = a === "read" && p.above_uploads;
+				return `<td><label style="font-weight:normal;${off ? "opacity:.5" : ""}">
+					<input type="radio" name="sp-acc-${esc(p.user)}" data-user="${esc(p.user)}" value="${a}"
+						${start[p.user] === a ? "checked" : ""} ${off ? "disabled" : ""}> ${said[a]}</label></td>`;
+			});
+			return `<tr>${who}${cells.join("")}</tr>`;
+		});
+		const note = info.in_quotes
+			? __("A customer's folder: who sees what goes by the case. Whoever you choose here sees all of it.")
+			: __("Whoever you give «Uploads» uploads and deletes in the folders inside it too; a folder closed here closes what is inside it.");
+		const d = new frappe.ui.Dialog({
+			title: `🔒 ${__("Permissions of {0}", [esc(this.path(s.name).join(" › "))])}`,
+			size: "large",
+			fields: [{ fieldname: "people", fieldtype: "HTML" }],
+			primary_action_label: __("Apply the Permissions"),
+			primary_action: () => {
+				const access = {};
+				d.$wrapper.find("input[type=radio]:checked").each((i, el) => (access[el.dataset.user] = el.value));
+				const names = Object.fromEntries(info.people.map((p) => [p.user, p.full_name]));
+				const changed = Object.keys(access).filter((u) => access[u] !== start[u]);
+				if (!changed.length) {
+					frappe.show_alert({ message: __("Nothing changed."), indicator: "orange" });
+					return;
+				}
+				const list = changed.map((u) => `<li><b>${esc(names[u])}</b>: ${said[start[u]]} ← ${said[access[u]]}</li>`).join("");
+				frappe.confirm(`${__("Apply these permissions on «{0}»?", [esc(s.section_name)])}<ul>${list}</ul>`, async () => {
+					await frappe.call({
+						method: `${SP_LIB_API}.set_folder_access`,
+						type: "POST",
+						args: { name: s.name, access },
+					});
+					d.hide();
+					frappe.show_alert({ message: __("Permissions applied: {0}", [s.section_name]), indicator: "green" });
+					this.load_tree();
+				});
+			},
+		});
+		d.fields_dict.people.$wrapper.html(`<p class="text-muted">${note}</p>
+			<table class="table table-bordered"><tbody>${rows.join("")}</tbody></table>`);
+		d.show();
 	}
 
 	kind_options() {

@@ -326,3 +326,25 @@ class TestLibrary(IntegrationTestCase):
 			lib.SECTION, {"local_folder": "نماذج"}, ["parent_section", "section_name"]
 		)
 		self.assertEqual(templates, (solar, "النماذج"))
+
+	def test_the_admin_chooses_who_sees_a_folder_by_name(self):
+		folder = make_section("Settings", self.main, roles=[("SP System Designer", 1)]).name
+		inside = make_section("ABB", folder).name
+		access = {self.designer: "read", self.camelia: "upload"}  # the accountant is left out
+		lib.set_folder_access(folder, json.dumps(access))
+		doc = frappe.get_doc(lib.SECTION, folder)
+		self.assertTrue(doc.restricted)  # one left out: only the chosen see it
+		self.assertEqual(doc.roles, [])  # its roles became the people chosen
+		self.assertEqual({(r.user, r.can_upload) for r in doc.users}, {(self.designer, 0), (self.camelia, 1)})
+		for user, right in ((self.designer, (True, False)), (self.camelia, (True, True))):
+			self.assertEqual(lib.rights(user)[folder], right)
+			self.assertEqual(lib.rights(user)[inside], right)  # what is inside it goes with it
+		self.assertEqual(lib.rights(self.accountant)[folder], (False, False))
+		shown = {p["user"]: p["access"] for p in lib.folder_access(folder)["people"]}
+		self.assertEqual(shown[self.camelia], "upload")
+		# who uploads deletes; who reads does not
+		file = frappe.get_doc(lib.FILE, lib.add(inside, urls(b"abb"))[0])
+		self.assertTrue(frappe.has_permission(lib.FILE, "delete", file, user=self.camelia))
+		self.assertFalse(frappe.has_permission(lib.FILE, "delete", file, user=self.designer))
+		frappe.set_user(self.designer)  # anyone but the admin is refused
+		self.assertRaises(frappe.PermissionError, lib.folder_access, folder)

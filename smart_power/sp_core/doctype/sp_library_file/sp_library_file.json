@@ -171,7 +171,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 10:00:00.000000",
+ "modified": "2026-12-22 10:30:00.000000",
  "modified_by": "Administrator",
  "module": "SP Core",
  "name": "SP Library File",
@@ -215,6 +215,7 @@
   },
   {
    "create": 1,
+   "delete": 1,
    "read": 1,
    "role": "Desk User",
    "write": 1

@@ -26,8 +26,10 @@ from frappe.utils import cint, cstr, getdate, strip_html
 
 SECTION = "SP Library Section"
 SECTION_ROLE = "SP Library Section Role"
+SECTION_USER = "SP Library Section User"
 FILE = "SP Library File"
 MANAGERS = ("SP Admin", "System Manager", "SP Database Manager")
+ADMINS = ("SP Admin", "System Manager")  # who sets a folder's people (Eng. Mohamed, 22-12-2026)
 NOTE = "Note"
 FRAPPE_NAME_SUFFIX = 6  # sp-allow-number: Frappe ends a taken file name with content_hash[-6:]
 KINDS = (
@@ -95,18 +97,24 @@ def sections() -> dict:
 		],
 		order_by="sort_order asc, section_name asc",
 	)
-	out = {r.name: frappe._dict({**r, "roles": []}) for r in rows}
+	out = {r.name: frappe._dict({**r, "roles": [], "users": []}) for r in rows}
 	for r in frappe.get_all(
 		SECTION_ROLE, filters={"parenttype": SECTION}, fields=["parent", "role", "can_upload"]
 	):
 		if r.parent in out:
 			out[r.parent]["roles"].append(r)
+	for r in frappe.get_all(
+		SECTION_USER, filters={"parenttype": SECTION}, fields=["parent", "user", "can_upload"]
+	):
+		if r.parent in out:
+			out[r.parent]["users"].append(r)
 	return out
 
 
 def rights(user: str | None = None, all_sections: dict | None = None) -> dict:
 	"""{section: (reads, uploads)} for a user."""
 	all_sections = sections() if all_sections is None else all_sections
+	user = user or frappe.session.user
 	roles = set(frappe.get_roles(user))
 	manager = bool(roles & set(MANAGERS))
 	quotes, quote_uploads = ({}, set()) if manager else quote_view(user, all_sections)
@@ -121,6 +129,7 @@ def rights(user: str | None = None, all_sections: dict | None = None) -> dict:
 		parent = section.parent_section
 		up = walk(parent, seen | {name}) if parent else (True, False)
 		mine = [r for r in section["roles"] if r.role in roles]
+		mine += [r for r in section.get("users", []) if r.user == user]  # chosen by name
 		reads = up[0] and (bool(mine) or not cint(section.restricted))
 		uploads = reads and (up[1] or any(cint(r.can_upload) for r in mine))
 		if not manager and name in quotes:  # «عروض الأسعار»: by the customer's case, not by roles
@@ -218,6 +227,7 @@ def quote_view(user: str | None, all_sections: dict) -> tuple[dict, set]:
 	if not root:
 		return {}, set()
 	inside = descendants(root, all_sections)
+	inside_set = set(inside)
 	cases, case_uploads = case_view(user)
 	every = cases[None]
 	by_user = {"section": ("in", inside), "uploaded_by": user}
@@ -232,6 +242,21 @@ def quote_view(user: str | None, all_sections: dict) -> tuple[dict, set]:
 				uploads.add(name)
 		else:
 			seen = EVERY_AUDIENCE if name in mine else every
+		# a person the admin chose by name on it, or on a folder above it here: all of it
+		chosen = next(
+			(
+				r
+				for n in _up_to(name, all_sections)
+				if n in inside_set
+				for r in all_sections[n].get("users", [])
+				if r.user == user
+			),
+			None,
+		)
+		if chosen:
+			seen = EVERY_AUDIENCE
+			if cint(chosen.can_upload):
+				uploads.add(name)
 		out[name] = seen or None
 	# a folder is seen when a folder inside it is
 	for name in sorted(inside, key=lambda n: -len(_up_to(n, all_sections))):
@@ -404,6 +429,117 @@ def delete_folder(name: str) -> dict:
 	for folder in reversed(folders):  # a folder after the ones in it
 		frappe.delete_doc(SECTION, folder, ignore_permissions=True)
 	return {"folders": len(folders), "files": len(files)}
+
+
+# --- «🔒 الصلاحيات»: who sees a folder, chosen by name (Eng. Mohamed, 22-12-2026) ---------------------
+#
+# The admin opens any folder's permissions and picks for each person of the team: does not see it,
+# sees and downloads, or sees and uploads. A folder is seen only where the folder it is in is seen;
+# uploading to a folder uploads to the folders inside it. Saving turns the folder's roles into the
+# people chosen: one left out closes it to everyone not chosen. In «عروض الأسعار» the customer's
+# case still says who sees what; a person chosen there sees all of it, on top.
+
+NO_ACCESS, READ_ACCESS, UPLOAD_ACCESS = "none", "read", "upload"
+NOT_TEAM = ("Administrator", "Guest")
+
+
+def is_admin(user: str | None = None) -> bool:
+	return bool(set(frappe.get_roles(user)) & set(ADMINS))
+
+
+def _check_admin() -> None:
+	if not is_admin():
+		frappe.throw(_("Only the admin sets who sees a folder."), frappe.PermissionError)
+
+
+def _team() -> list:
+	return frappe.get_all(
+		"User",
+		filters={"user_type": "System User", "enabled": 1, "name": ("not in", NOT_TEAM)},
+		fields=["name", "full_name"],
+		order_by="full_name asc",
+	)
+
+
+def _in_quotes(name: str, all_sections: dict) -> bool:
+	return any(all_sections[n].local_folder == QUOTES_FOLDER for n in _up_to(name, all_sections))
+
+
+def _access(right: tuple) -> str:
+	return UPLOAD_ACCESS if right[1] else READ_ACCESS if right[0] else NO_ACCESS
+
+
+@frappe.whitelist()
+def folder_access(name: str) -> dict:
+	"""The folder and, for each person of the team, what they have of it now and of the folder it
+	is in (what can be chosen for them here)."""
+	_check_admin()
+	all_sections = sections()
+	if name not in all_sections:
+		frappe.throw(_("The folder is not there any more."))
+	s = all_sections[name]
+	chosen = {r.user: _access((1, r.can_upload)) for r in s["users"]}
+	people = []
+	for u in _team():
+		user_rights = rights(u.name, all_sections)
+		above = user_rights.get(s.parent_section, (False, False)) if s.parent_section else (True, False)
+		people.append(
+			{
+				"user": u.name,
+				"full_name": u.full_name or u.name,
+				"manager": is_manager(u.name),
+				"above_reads": above[0],
+				"above_uploads": above[1],
+				"access": _access(user_rights.get(name, (False, False))),
+				"chosen": chosen.get(u.name),
+			}
+		)
+	return {
+		"name": name,
+		"section_name": s.section_name,
+		"in_quotes": _in_quotes(name, all_sections),
+		"restricted": cint(s.restricted),
+		"roles": [{"role": r.role, "can_upload": cint(r.can_upload)} for r in s["roles"]],
+		"people": people,
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def set_folder_access(name: str, access: dict | str) -> dict:
+	"""Saves the admin's choice: access is {user: none | read | upload}. Who cannot open the folder
+	above, and the managers (who see everything), are left as they are."""
+	_check_admin()
+	access = frappe.parse_json(access) if isinstance(access, str) else access
+	all_sections = sections()
+	if name not in all_sections:
+		frappe.throw(_("The folder is not there any more."))
+	s = all_sections[name]
+	picks = {}
+	for u in _team():
+		if is_manager(u.name):
+			continue
+		if s.parent_section and not rights(u.name, all_sections).get(s.parent_section, (False,))[0]:
+			continue
+		pick = access.get(u.name)
+		picks[u.name] = pick if pick in (READ_ACCESS, UPLOAD_ACCESS) else NO_ACCESS
+	doc = frappe.get_doc(SECTION, name)
+	if _in_quotes(name, all_sections):
+		keep = {u: a for u, a in picks.items() if a != NO_ACCESS}
+	else:
+		closed = NO_ACCESS in picks.values()
+		doc.restricted = int(closed)
+		doc.set("roles", [])
+		keep = {u: a for u, a in picks.items() if a == UPLOAD_ACCESS or (closed and a == READ_ACCESS)}
+	doc.set("users", [{"user": u, "can_upload": int(a == UPLOAD_ACCESS)} for u, a in keep.items()])
+	doc.save()
+	names = {u.name: u.full_name or u.name for u in _team()}
+	said = {
+		NO_ACCESS: _("Does not see it"),
+		READ_ACCESS: _("Sees and downloads"),
+		UPLOAD_ACCESS: _("Uploads"),
+	}
+	doc.add_comment("Info", "، ".join(f"{names.get(u, u)}: {said[a]}" for u, a in picks.items()))
+	return folder_access(name)
 
 
 def section_on_trash(doc) -> None:
@@ -643,7 +779,13 @@ def tree() -> dict:
 		if user_rights[name][0]
 	]
 	left_out = frappe.get_file_json(frappe.get_app_path("smart_power", *SEED)).get("left_out", [])
-	return {"sections": rows, "is_manager": is_manager(), "kinds": list(KINDS), "left_out": left_out}
+	return {
+		"sections": rows,
+		"is_manager": is_manager(),
+		"is_admin": is_admin(),
+		"kinds": list(KINDS),
+		"left_out": left_out,
+	}
 
 
 @frappe.whitelist()

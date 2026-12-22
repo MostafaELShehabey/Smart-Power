@@ -14,7 +14,8 @@
   "case",
   "roles_section",
   "restricted",
-  "roles"
+  "roles",
+  "users"
  ],
  "fields": [
   {
@@ -77,11 +78,18 @@
    "fieldtype": "Table",
    "label": "Roles",
    "options": "SP Library Section Role"
+  },
+  {
+   "description": "The people who see it, chosen by name from the folder's «🔒 Permissions» (Eng. Mohamed, 22-12-2026): as the roles above, for one person.",
+   "fieldname": "users",
+   "fieldtype": "Table",
+   "label": "People",
+   "options": "SP Library Section User"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 10:00:00.000000",
+ "modified": "2026-12-22 10:30:00.000000",
  "modified_by": "Administrator",
  "module": "SP Core",
  "name": "SP Library Section",
