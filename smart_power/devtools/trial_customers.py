@@ -125,11 +125,11 @@ def run(confirm: str | None = None, linked_work: int = 1) -> dict:
 	elif problems:
 		print("Nothing is deleted until these are settled.")
 		if confirm:
-			frappe.throw("Nothing was deleted: " + "; ".join(sorted(problems)))
+			raise frappe.ValidationError("Nothing was deleted: " + "; ".join(sorted(problems)))
 	elif not confirm:
 		print(f"Nothing was deleted. To delete, pass confirm: '{words}'")
 	elif confirm != words:
-		frappe.throw(f"Nothing was deleted: the list is now {words}. Read it again.")
+		raise frappe.ValidationError(f"Nothing was deleted: the list is now {words}. Read it again.")
 	else:
 		backup()
 		delete(found)
