@@ -1,5 +1,6 @@
 """Removing the trial customers (devtools.trial_customers): only those, only when confirmed."""
 
+from itertools import count
 from unittest.mock import patch
 
 import frappe
@@ -13,10 +14,15 @@ from smart_power.tests.utils import load_erpnext_test_data, make_customer, make_
 
 load_erpnext_test_data()
 
+NUMBERS = count(1)
+
 
 class TestTrialCustomers(IntegrationTestCase):
 	def setUp(self):
-		self.customer = make_customer("01009990771", "عميل المسح")
+		# its own customer in each test: the class keeps the records of the tests before, and another
+		# case of the customer rightly stops the command
+		mobile = f"010099908{next(NUMBERS):02d}"
+		self.customer = make_customer(mobile, "عميل المسح")
 		self.case = make_case(customer=self.customer)
 		self.quote = make_quotation(save=False, case=self.case.name)
 		self.quote.party_name = self.customer
