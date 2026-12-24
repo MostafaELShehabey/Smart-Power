@@ -1,7 +1,7 @@
 // Sales dialogs shared by the case and the customer record (SP-67 F3, SP-50).
 //   sp.sales.log_call_dialog(case, on_done)   log a call on a case; a "Lost" result asks
 //                                              for the lost reason next
-//   sp.sales.lost_dialog(case, note, on_done)
+//   sp.sales.lost_dialog(case, note, on_done, title)
 window.sp = window.sp || {};
 sp.sales = sp.sales || {};
 
@@ -44,9 +44,9 @@ sp.sales.log_call_dialog = function (case_name, on_done) {
 	return dialog;
 };
 
-sp.sales.lost_dialog = function (case_name, note, on_done) {
+sp.sales.lost_dialog = function (case_name, note, on_done, title) {
 	const dialog = new frappe.ui.Dialog({
-		title: __("Mark Lost"),
+		title: title || __("Mark Lost"),
 		fields: [
 			{
 				fieldname: "lost_reason",
@@ -58,7 +58,7 @@ sp.sales.lost_dialog = function (case_name, note, on_done) {
 			},
 			{ fieldname: "lost_note", fieldtype: "Small Text", label: __("Lost Note"), default: note },
 		],
-		primary_action_label: __("Mark Lost"),
+		primary_action_label: title || __("Mark Lost"),
 		primary_action: async (values) => {
 			await frappe.call({
 				method: "smart_power.sp_sales.followup.mark_lost",
@@ -106,7 +106,7 @@ sp.sales.duplicate_quote = function (quotation) {
 // "Intends to proceed" (SP-70): the option the customer took becomes the approved version, the
 // admin gets a technical review task and the projects managers are told. The case is won when
 // the deposit on that version is confirmed. From the follow-up board (a drop on Won) and the case.
-sp.sales.intends_to_proceed = async function (case_name, on_done) {
+sp.sales.intends_to_proceed = async function (case_name, on_done, title) {
 	const { message: options } = await frappe.call("smart_power.sp_sales.board.won_options", { case: case_name });
 	if (!options || !options.length) {
 		frappe.msgprint(__("Send a quote before saying the customer will go ahead."));
@@ -119,7 +119,7 @@ sp.sales.intends_to_proceed = async function (case_name, on_done) {
 		)}`;
 	const approved = options.find((q) => q.sp_is_approved) || options[0];
 	const dialog = new frappe.ui.Dialog({
-		title: __("Intends to Proceed"),
+		title: title || __("Intends to Proceed"),
 		fields: [
 			{
 				fieldname: "quotation",
@@ -138,7 +138,7 @@ sp.sales.intends_to_proceed = async function (case_name, on_done) {
 				)}</p>`,
 			},
 		],
-		primary_action_label: __("Intends to Proceed"),
+		primary_action_label: title || __("Intends to Proceed"),
 		primary_action: async (values) => {
 			await frappe.call({
 				method: "smart_power.sp_sales.board.intends_to_proceed",

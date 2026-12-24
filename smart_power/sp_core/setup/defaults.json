@@ -484,6 +484,8 @@
 		{"list_name": "Call Result", "code": "LOST", "value_ar": "لم يكمل", "value_en": "Lost", "sort_order": 7, "_source": "SP-32"},
 		{"list_name": "Lost Reason", "code": "CANCELLED_AFTER_DEPOSIT", "value_ar": "إلغاء بعد العربون", "value_en": "Cancelled after deposit", "sort_order": 90, "_source": "SP-176: a cancelled station closes its case"},
 		{"list_name": "Lost Reason", "code": "PRICE_CHECK_ONLY", "value_ar": "استفسار عن السعر فقط", "value_en": "Price check only", "sort_order": 1, "_source": "SP-32"},
+		{"list_name": "Lost Reason", "code": "REFUSED", "value_ar": "العميل رفض العرض", "value_en": "The customer refused the quote", "sort_order": 2, "_source": "Eng. Mohamed, 24-12-2026"},
+		{"list_name": "Lost Reason", "code": "APOLOGISED", "value_ar": "العميل اعتذر", "value_en": "The customer apologised", "sort_order": 3, "_source": "Eng. Mohamed, 24-12-2026"},
 		{"list_name": "Service Issue", "code": "NO_WATER", "value_ar": "لا توجد مياه", "value_en": "No water", "sort_order": 1, "_source": "SP-32"},
 		{"list_name": "Service Issue", "code": "INVERTER_FAULT", "value_ar": "عطل في الإنفرتر", "value_en": "Inverter fault", "sort_order": 2, "_source": "SP-32"},
 		{"list_name": "Service Issue", "code": "LOW_FLOW", "value_ar": "ضعف تصرف المياه", "value_en": "Low flow", "sort_order": 3, "_source": "SP-32"},
@@ -504,6 +506,7 @@
 	],
 	"notification_events": [
 		{"key": "new_request", "label_ar": "طلب عرض سعر جديد", "label_en": "New quote request", "default_push": 1, "roles": "SP Admin, SP Quote Creator"},
+		{"key": "quote_ready", "label_ar": "عرض السعر جاهز", "label_en": "Quote done", "default_push": 1, "roles": "SP Customer Followup, SP Followup All", "_source": "Eng. Mohamed, 24-12-2026"},
 		{"key": "quote_sent", "label_ar": "تم إرسال عرض السعر", "label_en": "Quote sent", "default_push": 1, "roles": "SP Customer Followup, SP Followup All, SP Lead Intake"},
 		{"key": "request_overdue", "label_ar": "طلب أقدم من 24 ساعة", "label_en": "Request older than 24 h", "default_push": 1, "roles": "SP Admin, SP Quote Creator"},
 		{"key": "quote_needs_repricing", "label_ar": "عرض يحتاج إعادة تسعير", "label_en": "Quote needs repricing", "default_push": 1, "roles": "SP Quote Creator, SP Customer Followup"},

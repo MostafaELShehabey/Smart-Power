@@ -7,6 +7,8 @@ from frappe.tests import IntegrationTestCase
 
 from smart_power.sp_core import library as lib
 from smart_power.sp_sales import case_archive, quotes_register
+from smart_power.sp_sales.board import intends_to_proceed
+from smart_power.sp_sales.followup import mark_lost
 from smart_power.sp_sales.quotation import new_version
 from smart_power.tests.test_quotation_case import case_for_test_customer, quote_for
 from smart_power.tests.utils import make_user
@@ -57,8 +59,6 @@ class TestQuotesRegister(IntegrationTestCase):
 		shown = self.places(year=2025)
 		self.assertEqual((shown[march.name], shown[may.name]), ((2025, 3), (2025, 5)))
 		self.assertNotIn(old.name, shown)
-		# no year asked for: the last one
-		self.assertEqual(quotes_register.register()["year"], years[0])
 
 	def test_a_new_version_stays_in_the_month_the_quote_was_opened_in(self):
 		first = self.quote()
@@ -147,3 +147,59 @@ class TestQuotesRegister(IntegrationTestCase):
 		row = next(q for m in months for q in m["quotes"] if q["name"] == doc.name)
 		for events in (row["events"], quotes_register.quote(doc.name)["events"]):
 			self.assertEqual([(e["event"], e["number"], e["date"]) for e in events], wanted)
+
+	def test_a_closed_quote_leaves_the_open_ones_and_stays_in_its_month(self):
+		closed, still_open = self.quote("2025-09-10"), self.quote("2025-09-02")
+		frappe.set_user(self.creator)
+		mark_lost(closed.sp_case, "Lost Reason-REFUSED", "price")  # its creator closes it too
+		frappe.set_user("Administrator")
+		shown = self.places()
+		self.assertIn(still_open.name, shown)
+		self.assertNotIn(closed.name, shown)
+		month = next(m for m in quotes_register.register(year=2025)["months"] if m["month"] == 9)
+		names = [q["name"] for q in month["quotes"]]
+		self.assertLess(names.index(still_open.name), names.index(closed.name))  # the open one first
+		seen = quotes_register.quote(closed.name)
+		self.assertEqual((seen["step"], seen["refused"]["note"]), ("Lost", "price"))
+		self.assertFalse(seen["can_close"])
+		# only the admin opens it again
+		frappe.set_user(self.creator)
+		with self.assertRaises(frappe.PermissionError):
+			quotes_register.reopen(closed.name)
+		frappe.set_user("Administrator")
+		quotes_register.reopen(closed.name)
+		self.assertIn(closed.name, self.places())
+
+	def test_the_steps_of_a_quote(self):
+		doc = self.quote()
+		step = lambda: quotes_register.quote(doc.name)["step"]  # noqa: E731
+		self.assertEqual(step(), "Making")
+		frappe.set_user(self.owner)
+		with self.assertRaises(frappe.PermissionError):
+			quotes_register.finish(doc.name)
+		frappe.set_user(self.creator)
+		quotes_register.finish(doc.name)
+		self.assertEqual(step(), "To Send")
+		told = {"for_user": self.owner, "document_name": doc.sp_case}
+		self.assertTrue(frappe.db.exists("Notification Log", told))
+		frappe.set_user("Administrator")
+		doc.reload()
+		doc.submit()
+		self.assertEqual(step(), "To Follow")
+		call = {"doctype": "SP Call Log", "name": f"{doc.sp_case}-c", "case": doc.sp_case}
+		frappe.get_doc({**call, "call_time": frappe.utils.now_datetime()}).db_insert()
+		self.assertEqual(step(), "Followed")
+
+	def test_an_accepted_quote_is_closed_before_its_deposit(self):
+		doc = self.quote()
+		doc.submit()
+		# the agreed quote is marked by whoever follows it up, not by its creator
+		frappe.set_user(self.creator)
+		self.assertFalse(quotes_register.quote(doc.name)["can_accept"])
+		with self.assertRaises(frappe.PermissionError):
+			intends_to_proceed(doc.sp_case, doc.name)
+		frappe.set_user(self.owner)
+		intends_to_proceed(doc.sp_case, doc.name)
+		self.assertEqual(quotes_register.quote(doc.name)["step"], "Accepted")
+		frappe.set_user("Administrator")
+		self.assertNotIn(doc.name, self.places())

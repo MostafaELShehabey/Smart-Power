@@ -5194,7 +5194,6 @@ List with Filters,قائمة بالفلاتر
 No quotes here.,مفيش عروض هنا.
 Quotes: {0},عدد العروض: {0}
 Add Files,إضافة ملفات
-The Quote's Files,ملفات العرض
 No files on this quote yet.,لسه مفيش ملفات على العرض ده.
 "Only the quote's creator, whoever follows it up and the admin add files to it.",اللي بيضيف ملفات على العرض هو اللي عمله أو اللي بيتابعه أو الأدمن بس.
 Request Opened On,تاريخ فتح الطلب
@@ -5211,3 +5210,46 @@ Third Follow-up,تاريخ المتابعة التالتة
 Version {0} of the Quote,تاريخ النسخة {0} من العرض
 {0} more dates,و{0} تواريخ تانية جوه العرض
 Quote Total,إجمالي عرض السعر
+Accepted On,تاريخ قبول العرض
+"Accepted, in the projects",تم القبول، راح للتنفيذ
+"Accepted, waiting for the deposit",تم القبول، مستني الدفعة المقدمة
+All the Quotes Made for the Customer,كل العروض اللي اتعملت للعميل
+Being followed up,تحت المتابعة
+Close the Quote,قفل العرض
+"Done, to be sent",العرض جاهز، مستني الإرسال
+Followed Up,المتابعة
+Hybrid Station,محطة هايبرد
+Kind of Station,نوع النظام
+Log a Follow-up,تسجيل متابعة
+Off-Grid Station,محطة أوف جريد
+On-Grid Station,محطة أون جريد
+Only the admin opens a closed quote again.,الأدمن بس هو اللي بيفتح عرض مقفول تاني.
+Only the quote's creator and the admin say it is done.,اللي عمل العرض أو الأدمن بس هو اللي بيقول إنه خلص.
+Open It Again,إعادة فتح العرض
+Open Quotes,العروض المفتوحة
+Open this closed quote again?,نفتح العرض المقفول ده تاني؟
+Quote Done On,تاريخ الانتهاء من العرض
+Quote Finished On,تاريخ الانتهاء من العرض
+Refused,تم الرفض
+Refused On,تاريخ رفض العرض
+Say the quote is done? Whoever follows the customer up is told to go on with it.,العرض خلص؟ اللي بيتابع العميل هيوصله إشعار علشان يكمّل.
+Sending to the Customer,الإرسال للعميل
+"Sent, to be followed up",اتبعت، مستني المتابعة
+Solar Power with a Pump,طاقة شمسية + طلمبة
+The Customer Accepted,العميل وافق على العرض
+The Customer Refused or Apologised,العميل رفض أو اعتذر
+"The Files: the price analysis, the quotes and the photos",الملفات: تحليل السعر والعروض والصور
+The Folder in the Database,الفولدر في قاعدة البيانات
+The Quote Is Closed,قفل العرض
+The Quote Is Done,تم عمل العرض
+The customer apologised,العميل اعتذر
+The customer refused the quote,العميل رفض العرض
+The quote is being made,العرض بيتعمل
+The quote is done.,تم عمل العرض.
+The quote of {0} is done: {1},عرض {0} خلص: {1}
+The quote was opened again.,العرض اتفتح تاني.
+The quote's creator said it is done.,اللي عمل العرض قال إنه خلص.
+"Whoever follows the customer up or the admin marks the agreed quote first, then you can close it as accepted.",اللي بيتابع العميل أو الأدمن بيعلّم العرض المتفق عليه الأول، وبعدها تقدر تقفله بالقبول.
+Why It Was Refused,سبب الرفض
+Quote Accepted,تم القبول
+Making the Quote,عمل العرض
