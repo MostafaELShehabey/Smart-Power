@@ -234,3 +234,45 @@ class TestQuotesRegister(IntegrationTestCase):
 			for user in users:
 				with self.subTest(user=user, **values):
 					self.assertEqual(seen(user), before[user])
+
+	def test_a_change_after_the_sending_goes_round_again(self):
+		"""Eng. Mohamed, 24-12-2026: changed, sent and followed up, like the first quote."""
+		doc = self.quote()
+		doc.submit()
+		frappe.db.set_value("SP Case", doc.sp_case, {"status": "Sent to customer"})
+		frappe.set_user(self.owner)
+		with self.assertRaises(frappe.MandatoryError):
+			quotes_register.ask_change(doc.name, " ")
+		quotes_register.ask_change(doc.name, "a bigger pump")
+		seen = quotes_register.quote(doc.name)
+		self.assertEqual((seen["step"], seen["now"]["stage"]), ("Revising", "Revision"))
+		self.assertFalse(seen["done"]["made"])
+		self.assertIn("Revision", [e["event"] for e in seen["events"]])
+		self.assertFalse(seen["can_change"])  # asked for already
+
+		frappe.set_user(self.creator)
+		self.assertTrue(quotes_register.quote(doc.name)["can_version"])
+		second = new_version(doc.name)
+		seen = quotes_register.quote(second)
+		self.assertEqual((seen["step"], seen["version"], seen["can_finish"]), ("Revising", 2, True))
+		self.assertFalse(quotes_register.quote(doc.name)["can_version"])  # it has its next one
+		quotes_register.finish(second)
+		seen = quotes_register.quote(second)
+		self.assertEqual((seen["step"], seen["now"]["stage"]), ("To Send", "Send"))
+		frappe.set_user("Administrator")
+		frappe.get_doc("Quotation", second).submit()
+		seen = quotes_register.quote(second)
+		self.assertEqual((seen["step"], seen["now"]["stage"]), ("To Follow", "Follow-up"))
+
+	def test_an_accepted_quote_may_be_changed_before_its_contract(self):
+		doc = self.quote()
+		doc.submit()
+		frappe.db.set_value("SP Case", doc.sp_case, {"status": "Follow-up"})
+		frappe.set_user(self.owner)
+		intends_to_proceed(doc.sp_case, doc.name)
+		quotes_register.ask_change(doc.name, "two more panels")
+		frappe.set_user("Administrator")
+		case = ["intends_to_proceed_on", "accepted_quotation"]
+		self.assertEqual(frappe.db.get_value("SP Case", doc.sp_case, case), (None, None))
+		self.assertFalse(frappe.db.get_value("Quotation", doc.name, "sp_is_approved"))
+		self.assertIn(doc.name, self.places())  # with the open ones again

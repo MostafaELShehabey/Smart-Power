@@ -5,6 +5,7 @@ customer's file: the price analysis, the quotes, the photos and whatever was upl
     register(year, search)      the open quotes, or a year's; a search looks in every year
     quote(name)                 a quote: its steps, the customer's quotes and files
     finish(name)                its creator says it is done: whoever follows it up is told
+    ask_change(name, note)      the customer wants the quote changed: it goes round again
     reopen(name)                the admin opens a closed one again
     add_files(name, file_urls)  files put on a quote, kept in the customer's folder
 
@@ -13,6 +14,10 @@ its creator: refused, with the reason (followup.mark_lost), or accepted (board.i
 then the confirmed deposit takes it to the projects. A closed quote leaves the open ones and stays in
 its month, and whoever could open it and its files still does, each by their own rights: closing ends
 the work with the customer, not the reading.
+
+A change goes round the same way (Eng. Mohamed, 24-12-2026): asked for after the sending, or after the
+customer accepted and before the contract, it is made as a new version, sent and followed up. In the
+projects the scope changes by change orders (sp_stations.change_order), shown with the quote.
 
 A quote is in the month it was opened in, its first version's date, and stays there when a new version
 is made: one row, with the last version's total and status (Eng. Mohamed: the last quote's).
@@ -34,14 +39,19 @@ from frappe.utils import cint, cstr, get_datetime, getdate, now_datetime
 from smart_power.sp_core import library as lib
 from smart_power.sp_core.setup.role_catalogue import COST_ROLES
 from smart_power.sp_sales import case_archive
-from smart_power.sp_sales.late import positions
+from smart_power.sp_sales.followup import RESULTS, WANTS_REVISION
+from smart_power.sp_sales.late import changing_since, positions
 
 QUOTATION, CASE = "Quotation", "SP Case"
 CANCELLED = DocStatus.cancelled()
 REQUEST, QUOTE, READY, SENT, FOLLOW_UP = "Request", "Quote", "Ready", "Sent", "Follow-up"
+REVISION, CHANGE = "Revision", "Change"
 ACCEPTED, WON, LOST = "Accepted", case_archive.WON, case_archive.LOST
-EVENTS = (REQUEST, QUOTE, READY, SENT, FOLLOW_UP, ACCEPTED, WON, LOST)
+EVENTS = (REQUEST, QUOTE, READY, SENT, FOLLOW_UP, REVISION, ACCEPTED, WON, LOST, CHANGE)
+LAST = float("inf")  # after every version's own days
 MAKING, TO_SEND, TO_FOLLOW, FOLLOWED = "Making", "To Send", "To Follow", "Followed"
+REVISING = "Revising"
+STATION, CHANGE_ORDER = "SP Station", "SP Change Order"
 READY_EVENT = "quote_ready"
 FIELDS = [
 	"name",
@@ -62,6 +72,7 @@ FIELDS = [
 	"sp_quote_creator",
 	"sp_follow_up_owner",
 	"docstatus",
+	"creation",
 	"sp_ready_on",
 ]
 
@@ -145,7 +156,8 @@ def _closing(rows: list) -> None:
 def _progress(rows: list) -> None:
 	"""r.events: the quote's days in order, [{"event", "number", "date"}] (Eng. Mohamed, 24-12-2026): the
 	customer's request opened, the quote and each new version of it, its creator's «done», each send,
-	each follow-up call, and how it was closed. On one day they are in that order.
+	each follow-up call, each change the customer asked for, how it was closed, and the change orders of
+	its project. On one day they are in that order, one version after the other.
 	r.step: where the last version is now; r.done: the steps it passed."""
 	roots = {r.sp_root or r.name: r.name for r in rows}
 	of_case: dict = {}
@@ -154,50 +166,72 @@ def _progress(rows: list) -> None:
 			of_case.setdefault(r.sp_case, []).append(r.name)
 	days: dict = {r.name: [] for r in rows}
 
-	def add(quotes, event, when, number=None):
+	def add(quotes, event, when, number=None, version=0):
 		if when:
 			for name in quotes:
-				days[name].append((getdate(when), EVENTS.index(event), number or 0, event))
+				days[name].append((getdate(when), version, EVENTS.index(event), number or 0, event))
 
 	among = {"name": ("in", list(of_case) or [""])}
 	fields = ["name", "creation", "won_on", "lost_on", "status", "intends_to_proceed_on"]
 	for c in frappe.get_all(CASE, among, fields):
 		add(of_case[c.name], REQUEST, c.creation)
-		add(of_case[c.name], ACCEPTED, c.intends_to_proceed_on)
-		add(of_case[c.name], WON, c.status == WON and c.won_on)
-		add(of_case[c.name], LOST, c.status == LOST and c.lost_on)
+		add(of_case[c.name], ACCEPTED, c.intends_to_proceed_on, version=LAST)
+		add(of_case[c.name], WON, c.status == WON and c.won_on, version=LAST)
+		add(of_case[c.name], LOST, c.status == LOST and c.lost_on, version=LAST)
+	for order in _change_orders(list(of_case)):
+		add(of_case[order.case], CHANGE, order.posting_date, order.number, LAST)
 	versions: dict = {}
 	chain = {"docstatus": ("<", CANCELLED)}
 	either = {"sp_root": ("in", list(roots) or [""]), "name": ("in", list(roots) or [""])}
 	fields = ["name", "sp_root", "sp_version", "transaction_date", "sp_ready_on"]
 	for v in frappe.get_all(QUOTATION, chain, fields, or_filters=either):
-		versions[v.name] = roots.get(v.sp_root) or roots[v.name]
-		add([versions[v.name]], QUOTE, v.transaction_date, v.sp_version)
-		add([versions[v.name]], READY, v.sp_ready_on)
+		v.row = roots.get(v.sp_root) or roots[v.name]
+		versions[v.name] = v
+		number = cint(v.sp_version)
+		add([v.row], QUOTE, v.transaction_date, number, number)
+		add([v.row], READY, v.sp_ready_on, number, number)
 	sent_at: dict = {}
+	sends: dict = {}  # {case: [(when, version)]}
 	sent = {"quotation": ("in", list(versions) or [""])}
-	logs = frappe.get_all(case_archive.SEND_LOG, sent, ["quotation", "sent_at"], order_by="sent_at asc")
-	for s in logs:
-		add([versions[s.quotation]], SENT, s.sent_at)
+	fields = ["quotation", "case", "sent_at"]
+	for s in frappe.get_all(case_archive.SEND_LOG, sent, fields, order_by="sent_at asc"):
+		number = cint(versions[s.quotation].sp_version)
+		add([versions[s.quotation].row], SENT, s.sent_at, number, number)
 		sent_at.setdefault(s.quotation, s.sent_at)
+		sends.setdefault(s.case, []).append((s.sent_at, number))
 	calls: dict = {}
-	called = {"case": ("in", list(of_case) or [""])}
-	for c in frappe.get_all(case_archive.CALL, called, ["case", "call_time"], order_by="call_time asc"):
+	asked: dict = {}
+	change = {"list_name": RESULTS, "code": WANTS_REVISION}
+	revision = frappe.db.get_value("SP List Value", change)
+	called = {"case": ("in", list(of_case) or [""]), "station": ("is", "not set")}
+	fields = ["case", "call_time", "result"]
+	for c in frappe.get_all(case_archive.CALL, called, fields, order_by="call_time asc"):
+		# the version the customer had then
+		version = max((v for when, v in sends.get(c.case, []) if when <= c.call_time), default=1)
+		if revision and c.result == revision:
+			asked[c.case] = c.call_time
+			add(of_case[c.case], REVISION, c.call_time, version=version)
+			continue
 		calls.setdefault(c.case, []).append(c.call_time)
-		add(of_case[c.case], FOLLOW_UP, c.call_time, len(calls[c.case]))
+		add(of_case[c.case], FOLLOW_UP, c.call_time, len(calls[c.case]), version)
 	at = positions(list(of_case))
 	for r in rows:
 		r.events = [
-			{"event": event, "number": n, "date": str(day)} for day, _order, n, event in sorted(days[r.name])
+			{"event": event, "number": n, "date": str(day)}
+			for day, _version, _order, n, event in sorted(days[r.name])
 		]
 		# a submitted version with no send in the log was given to the customer outside the system
 		since = sent_at.get(r.name) or (cint(r.docstatus) == 1 and r.transaction_date)
 		followed = bool(since) and any(
 			get_datetime(c) >= get_datetime(since) for c in calls.get(r.sp_case, [])
 		)
+		last_sent = sends[r.sp_case][-1][0] if r.sp_case in sends else None
+		r.changing = not r.closing and bool(changing_since(r, asked.get(r.sp_case), last_sent))
+		if r.changing and cint(r.docstatus) == 1:
+			since, followed = None, False  # asked for, its new version not made yet: round again
 		r.now = at.get(r.sp_case)  # the step it waits at, on whom, and whether it is late
 		r.done = {
-			"made": bool(r.sp_ready_on or since),
+			"made": bool((r.sp_ready_on and not cint(r.docstatus)) or since),
 			"sent": bool(since),
 			"followed": followed,
 			"closed": bool(r.closing),
@@ -206,8 +240,27 @@ def _progress(rows: list) -> None:
 			r.step = r.closing
 		elif since:
 			r.step = FOLLOWED if followed else TO_FOLLOW
+		elif r.done["made"]:
+			r.step = TO_SEND
 		else:
-			r.step = TO_SEND if r.sp_ready_on else MAKING
+			r.step = REVISING if r.changing else MAKING
+
+
+def _change_orders(cases: list[str]) -> list:
+	"""The submitted change orders of the cases' projects, numbered in each."""
+	among = {"case": ("in", cases or [""])}
+	stations = dict(frappe.get_all(STATION, among, ["name", "case"], as_list=True))
+	orders = frappe.get_all(
+		CHANGE_ORDER,
+		{"station": ("in", list(stations) or [""]), "docstatus": DocStatus.submitted()},
+		["station", "posting_date"],
+		order_by="posting_date asc, creation asc",
+	)
+	counts: dict = {}
+	for order in orders:
+		order.case = stations[order.station]
+		order.number = counts[order.case] = counts.get(order.case, 0) + 1
+	return orders
 
 
 def _shown(r) -> dict:
@@ -221,6 +274,8 @@ def _shown(r) -> dict:
 		"agreed": bool(r.sp_is_approved),
 		"opened": str(r.opened),
 		"events": r.events,
+		"version": r.sp_version,
+		"changing": r.changing,
 		"step": r.step,
 		"now": r.now,
 		"done": r.done,
@@ -274,7 +329,8 @@ def quote(name: str) -> dict:
 	opens = bool(folder) and lib.rights().get(folder, (False, False))[0]
 	return {
 		**_shown(row),
-		**_closed_by(doc, row),
+		**_closed_by(doc, row, versions),
+		"project": _project(doc, row),
 		"case": doc.get("sp_case"),
 		"date": str(doc.transaction_date),
 		"versions": [
@@ -296,17 +352,23 @@ def quote(name: str) -> dict:
 	}
 
 
-def _closed_by(doc, row) -> dict:
+def _closed_by(doc, row, versions) -> dict:
 	"""What this user may do on the quote now, and why it was refused."""
 	from smart_power.sp_sales.quotation import _can_approve
 
 	if not doc.get("sp_case"):
 		return {}
 	case = frappe.get_doc(CASE, doc.sp_case)
+	of_quote = [cint(v.sp_version) for v in versions if (v.sp_root or v.name) == (row.sp_root or row.name)]
+	newest = cint(row.docstatus) == 1 and cint(row.sp_version) >= max(of_quote, default=0)
 	handles, admin = _can_add(doc), lib.is_admin()
+	creates = admin or case.quote_creator == frappe.session.user
 	reason = case.lost_reason and frappe.get_cached_value("SP List Value", case.lost_reason, "value_ar")
 	return {
-		"can_finish": row.step == MAKING and (admin or case.quote_creator == frappe.session.user),
+		"can_finish": row.step in (MAKING, REVISING) and not cint(row.docstatus) and creates,
+		# the next version of a quote the customer has
+		"can_version": newest and not row.closing and creates and frappe.has_permission(QUOTATION, "create"),
+		"can_change": newest and handles and row.closing in (None, ACCEPTED) and not row.changing,
 		"can_follow": handles and not row.closing and row.done["sent"],
 		"can_close": handles and not row.closing,
 		# the agreed quote is marked by the admin and whoever follows it up (Eng. Mohamed, 24-12-2026):
@@ -314,6 +376,36 @@ def _closed_by(doc, row) -> dict:
 		"can_accept": _can_approve(case) or bool(case.accepted_quotation),
 		"can_reopen": admin and row.closing in (ACCEPTED, LOST),
 		"refused": {"reason": reason or "", "note": case.lost_note or ""} if row.closing == LOST else None,
+	}
+
+
+def _project(doc, row) -> dict | None:
+	"""The project of a won quote: its contract now, and the changes made to it while it is executed."""
+	from smart_power.sp_stations.change_order import CLOSED, of_station
+
+	if row.closing != WON or not doc.get("sp_case"):
+		return None
+	fields = ["name", "status", "sales_order", "agreed_amount"]
+	station = frappe.db.get_value(STATION, {"case": doc.sp_case}, fields, as_dict=True)
+	if not station or not frappe.has_permission(STATION, "read", doc=station.name):
+		return None
+	return {
+		"station": station.name,
+		"agreed": station.agreed_amount,
+		"can_change": bool(station.sales_order)
+		and station.status not in CLOSED
+		and frappe.has_permission(CHANGE_ORDER, "create"),
+		"changes": [
+			{
+				"name": o.name,
+				"date": str(o.posting_date),
+				"draft": not o.docstatus,
+				"amount": o.delta_amount,
+				"reason": o.reason,
+				"lines": [{"item": i.item_name or i.item_code, "qty": i.qty} for i in o.lines],
+			}
+			for o in of_station(station.name)
+		],
 	}
 
 
@@ -416,6 +508,37 @@ def finish(name: str) -> str:
 		from_user=frappe.session.user,
 	)
 	return doc.name
+
+
+@frappe.whitelist(methods=["POST"])
+def ask_change(name: str, note: str) -> str:
+	"""The customer wants the quote changed: a call with that result, which tells its creator. The new
+	version goes round like the first: made, sent, followed up. An accepted quote is open again and no
+	longer the agreed one, as long as its contract is not made."""
+	from smart_power.sp_sales.followup import log_call
+	from smart_power.sp_sales.quotation import refresh_status, show_agreed
+	from smart_power.sp_stations.contract import contract_of
+
+	doc = frappe.get_doc(QUOTATION, name)
+	doc.check_permission("read")
+	if not _can_add(doc):
+		frappe.throw(_("Only whoever works on the quote asks for a change to it."), frappe.PermissionError)
+	if not cstr(note).strip():
+		frappe.throw(_("Write what the customer wants changed."), frappe.MandatoryError)
+	case = frappe.get_doc(CASE, doc.sp_case)
+	if case.status in case_archive.CLOSED:
+		frappe.throw(_("Case {0} is {1}.").format(case.name, _(case.status)))
+	if case.intends_to_proceed_on:
+		if contract_of(case.name):
+			frappe.throw(_("The contract is made already: the change is made on the contract."))
+		case.db_set({"intends_to_proceed_on": None, "accepted_quotation": None})
+		agreed = {"sp_case": case.name, "sp_is_approved": 1}
+		for quotation in frappe.get_all(QUOTATION, agreed, pluck="name"):
+			frappe.db.set_value(QUOTATION, quotation, "sp_is_approved", 0)
+			refresh_status(quotation)
+		show_agreed(case.name)
+	result = frappe.db.get_value("SP List Value", {"list_name": RESULTS, "code": WANTS_REVISION})
+	return log_call(case.name, result, note)["name"]
 
 
 @frappe.whitelist(methods=["POST"])

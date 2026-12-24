@@ -47,6 +47,7 @@ const SP_QR_EVENTS = {
 	Request: "Request Opened On",
 	Quote: "Quote Date",
 	Sent: "Quote Sent On",
+	Revision: "Change Asked For On",
 	Won: "Contracted On",
 	Ready: "Quote Finished On",
 	Accepted: "Accepted On",
@@ -55,6 +56,7 @@ const SP_QR_EVENTS = {
 // where a quote is now, in words
 const SP_QR_STEPS = {
 	Making: "The quote is being made",
+	Revising: "The quote is being changed",
 	"To Send": "Done, to be sent",
 	"To Follow": "Sent, to be followed up",
 	Followed: "Being followed up",
@@ -269,6 +271,9 @@ class SPQuotesRegister {
 
 	event_name(e) {
 		if (e.event === "Quote" && e.number > 1) return __("Version {0} of the Quote", [e.number]);
+		if (e.event === "Ready" && e.number > 1) return __("Version {0} Finished On", [e.number]);
+		if (e.event === "Sent" && e.number > 1) return __("Version {0} Sent On", [e.number]);
+		if (e.event === "Change") return __("Change No. {0} in Execution", [e.number]);
 		if (e.event !== "Follow-up") return __(SP_QR_EVENTS[e.event]);
 		return SP_QR_FOLLOW_UPS[e.number - 1] ? __(SP_QR_FOLLOW_UPS[e.number - 1]) : __("Follow-up No. {0}", [e.number]);
 	}
@@ -306,11 +311,19 @@ class SPQuotesRegister {
 		if (q.can_follow && frappe.model.can_create("SP Call Log")) {
 			button(__("Log a Follow-up"), () => sp.sales.log_call_dialog(q.case, again));
 		}
+		if (q.can_change && frappe.model.can_create("SP Call Log")) {
+			button(__("The Customer Wants a Change"), () => this.ask_change(q, again));
+		}
+		if (q.can_version) button(__("Make the Changed Version"), () => this.new_version(q));
+		if (q.project && q.project.can_change) {
+			button(__("Change in Execution"), () => frappe.new_doc("SP Change Order", { station: q.project.station }));
+		}
 		if (q.can_close) button(__("Close the Quote"), () => this.close_quote(q, again));
 		if (q.can_reopen) button(__("Open It Again"), () => this.ask(__("Open this closed quote again?"), "reopen", q));
 		this.$body.empty();
 		this.draw_way(q);
 		this.draw_facts(q);
+		if (q.project) this.draw_changes(q.project);
 		this.heading(__("Dates"));
 		this.$body.append(this.dates(q.events));
 		this.heading(__("The Files: the price analysis, the quotes and the photos"));
@@ -326,35 +339,80 @@ class SPQuotesRegister {
 		});
 	}
 
-	// how it ended: accepted goes on to the projects by its deposit, refused keeps its reason
-	close_quote(q, again) {
-		const dialog = new frappe.ui.Dialog({
-			title: __("Close the Quote"),
-			fields: [{ fieldtype: "HTML", fieldname: "ways" }],
-		});
+	// after the sending the quote goes round again: changed, sent, followed up
+	ask_change(q, again) {
+		const fields = [
+			{ fieldname: "note", fieldtype: "Small Text", label: __("What does the customer want changed?"), reqd: 1 },
+		];
+		if (q.closing) {
+			const text = __("The quote is open again, and the agreed one is marked again after the change.");
+			fields.push({ fieldtype: "HTML", options: `<p class="text-muted">${frappe.utils.escape_html(text)}</p>` });
+		}
+		frappe.prompt(
+			fields,
+			async ({ note }) => {
+				await frappe.call({ method: `${SP_QR_API}.ask_change`, args: { name: q.name, note }, freeze: true });
+				again();
+			},
+			__("The Customer Wants a Change"),
+			__("Save")
+		);
+	}
+
+	// the next version: a copy on the system to change, or a sheet made outside
+	new_version(q) {
+		const copy = async () => {
+			const { message } = await frappe.call({
+				method: "smart_power.sp_sales.quotation.new_version",
+				args: { quotation: q.name },
+				freeze: true,
+			});
+			frappe.set_route("Form", "Quotation", message);
+		};
+		if (!sp.outside_quote.allowed()) return copy();
+		this.choose(__("Make the Changed Version"), [
+			[`📝 ${__("A copy of the quote, to change here")}`, copy],
+			[`📊 ${__("Upload the changed sheet and PDF")}`, () => sp.outside_quote.open()],
+		]);
+	}
+
+	choose(title, ways) {
+		const dialog = new frappe.ui.Dialog({ title, fields: [{ fieldtype: "HTML", fieldname: "ways" }] });
 		const $ways = $(`<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;"></div>`);
-		const way = (text, press) =>
-			$(`<button type="button" class="btn btn-default" style="padding: 14px;"></button>`)
+		ways.forEach(([text, press]) =>
+			$(`<button type="button" class="btn btn-default" style="padding: 14px; white-space: normal;"></button>`)
 				.text(text)
 				.on("click", () => {
 					dialog.hide();
 					press();
 				})
-				.appendTo($ways);
-		way(`✅ ${__("The Customer Accepted")}`, () => {
-			if (q.can_accept) return sp.sales.intends_to_proceed(q.case, again, __("The Customer Accepted"));
-			frappe.msgprint(__("Whoever follows the customer up or the admin marks the agreed quote first, then you can close it as accepted."));
-		});
-		way(`❌ ${__("The Customer Refused or Apologised")}`, () => sp.sales.lost_dialog(q.case, "", again, __("Close the Quote")));
+				.appendTo($ways)
+		);
 		dialog.fields_dict.ways.$wrapper.empty().append($ways);
 		dialog.show();
+	}
+
+	// how it ended: accepted goes on to the projects by its deposit, refused keeps its reason
+	close_quote(q, again) {
+		const accepted = () => {
+			if (q.can_accept) return sp.sales.intends_to_proceed(q.case, again, __("The Customer Accepted"));
+			frappe.msgprint(__("Whoever follows the customer up or the admin marks the agreed quote first, then you can close it as accepted."));
+		};
+		this.choose(__("Close the Quote"), [
+			[`✅ ${__("The Customer Accepted")}`, accepted],
+			[
+				`❌ ${__("The Customer Refused or Apologised")}`,
+				() => sp.sales.lost_dialog(q.case, "", again, __("Close the Quote")),
+			],
+		]);
 	}
 
 	// made, sent, followed up, closed: what is passed, and the one it is at now
 	draw_way(q) {
 		const $way = $(`<div class="sp-qr-way"></div>`).appendTo(this.$body);
 		const now = q.closing ? null : SP_QR_WAY.find(([part]) => !q.done[part]);
-		SP_QR_WAY.forEach(([part, label]) => {
+		SP_QR_WAY.forEach(([part, name]) => {
+			const label = part === "made" && (q.changing || q.version > 1) ? "Changing the Quote" : name;
 			const last = part === "closed" && q.closing;
 			$("<div></div>")
 				.toggleClass("done", q.done[part])
@@ -432,6 +490,34 @@ class SPQuotesRegister {
 			this.cell($tr, frappe.datetime.str_to_user(f.date), true);
 			const $open = this.cell($tr);
 			if (f.url) link().addClass("btn btn-default btn-xs").text(__("Open", null, "action")).appendTo($open);
+		});
+	}
+
+	// what was added to the contract and what was taken off it while it is executed
+	draw_changes(project) {
+		this.heading(__("Changes in Execution"));
+		$(`<div class="mb-2"></div>`)
+			.append($("<span></span>").text(`${__("The Contract Now")}: `), $("<b></b>").text(format_currency(project.agreed)))
+			.appendTo(this.$body);
+		if (!project.changes.length) {
+			$(`<div class="text-muted"></div>`).text(__("No changes yet.")).appendTo(this.$body);
+			return;
+		}
+		const $table = this.table(["Change", "Date", "Items Added", "Items Removed", "Its Value", "Reason"]).appendTo(this.$body);
+		project.changes.forEach((c, i) => {
+			const $tr = $(`<tr class="sp-qr-row"></tr>`).appendTo($table.find("tbody"));
+			const $name = this.cell($tr, `${i + 1}`);
+			if (c.draft) $name.append(" ", $(`<span class="indicator-pill gray"></span>`).text(__("Draft")));
+			this.cell($tr, frappe.datetime.str_to_user(c.date), true);
+			[1, -1].forEach((sign) => {
+				const $lines = this.cell($tr);
+				c.lines
+					.filter((l) => l.qty * sign > 0)
+					.forEach((l) => $("<div></div>").text(`${l.item} (${Math.abs(l.qty)})`).appendTo($lines));
+			});
+			this.cell($tr, format_currency(c.amount), true);
+			this.cell($tr, c.reason);
+			$tr.on("click", () => frappe.set_route("Form", "SP Change Order", c.name));
 		});
 	}
 

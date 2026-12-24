@@ -8,7 +8,8 @@ A customer is at one step at a time, and each step has its day and its person:
 
     Quote           the request's quote, within Quote Due Within hours: its creator
     Send            the creator said it is done, the same hours: whoever follows the customer up
-    Revision        the customer asked for a change in the last call, the same hours: the creator
+    Revision        the customer asked for a change, or a new version is being made, the same hours from
+                    then: the creator, and once it is done whoever sends it
     Follow-up       the next call's day; with none set, Follow-up Call After days from the sending or
                     Case Inactivity Alert days from the last call: whoever follows up
     Contract        accepted, within Contract Due Within days: the projects manager
@@ -79,16 +80,21 @@ def _facts(names: list[str]) -> dict:
 	"""What the steps are read from, for all the cases together."""
 	among = ("in", names or [""])
 	live = {"docstatus": ("<", DocStatus.cancelled())}
-	facts = {key: {} for key in ("ready", "sent", "calls", "tasks", "contracts", "paid", "stations")}
-	ready = {"sp_case": among, "sp_is_latest": 1, "sp_ready_on": ("is", "set"), **live}
-	for q in frappe.get_all(QUOTE, ready, ["sp_case"]):
-		facts["ready"][q.sp_case] = True
+	facts = {
+		key: {} for key in ("quotes", "revisions", "sent", "calls", "tasks", "contracts", "paid", "stations")
+	}
+	newest = {"sp_case": among, "sp_is_latest": 1, **live}
+	fields = ["sp_case", "creation", "docstatus", "sp_version", "sp_ready_on"]
+	for q in frappe.get_all(QUOTE, newest, fields, order_by="creation asc"):
+		facts["quotes"][q.sp_case] = q
 	for s in frappe.get_all(SEND_LOG, {"case": among}, ["case", "sent_at"], order_by="sent_at asc"):
 		facts["sent"][s.case] = s.sent_at
 	about_the_quote = {"case": among, "station": ("is", "not set")}
 	fields = ["case", "call_time", "result"]
 	for c in frappe.get_all(CALL, about_the_quote, fields, order_by="call_time asc"):
 		facts["calls"][c.case] = c
+		if _wants_revision(c.result):
+			facts["revisions"][c.case] = c.call_time
 	calls = {
 		"reference_doctype": CASE,
 		"reference_name": among,
@@ -126,17 +132,34 @@ def _of_case(r, facts: dict) -> tuple | None:
 		return CONTRACT, _projects_manager(), _after("contract_due_days", r.intends_to_proceed_on)
 	if r.status in NOT_SENT and not r.quote_sent_at:
 		due = (r.quote_due_at or due_at(r.creation)) if due_hours() else None
-		return (SEND, r.follow_up_owner, due) if r.name in facts["ready"] else (MAKE, r.quote_creator, due)
+		ready = (facts["quotes"].get(r.name) or {}).get("sp_ready_on")
+		return (SEND, r.follow_up_owner, due) if ready else (MAKE, r.quote_creator, due)
 	call, sent = facts["calls"].get(r.name), facts["sent"].get(r.name) or r.quote_sent_at
-	if call and _wants_revision(call.result) and not (sent and get_datetime(sent) > call.call_time):
-		due = add_to_date(call.call_time, hours=due_hours()) if due_hours() else None
-		return REVISION, r.quote_creator, due
+	quote = facts["quotes"].get(r.name)
+	since = changing_since(quote, facts["revisions"].get(r.name), sent)
+	if since:
+		due = add_to_date(since, hours=due_hours()) if due_hours() else None
+		ready = quote and cint(quote.docstatus) == 0 and quote.sp_ready_on
+		return (SEND, r.follow_up_owner, due) if ready else (REVISION, r.quote_creator, due)
 	task = facts["tasks"].get(r.name)
 	if task:
 		return FOLLOW_UP, task.assigned_to or r.follow_up_owner, task.due_at
 	if call:
 		return FOLLOW_UP, r.follow_up_owner, _after("case_inactivity_days", call.call_time)
 	return FOLLOW_UP, r.follow_up_owner, _after("followup_delay_days", sent or r.creation)
+
+
+def changing_since(quote, asked, sent):
+	"""Since when the quote is being changed, or None: the customer asked and nothing was sent since, or
+	its new version is a draft. `quote`: the newest version; `asked`, `sent`: the last time of each."""
+	draft = quote and cint(quote.docstatus) == 0 and cint(quote.sp_version) > 1
+	if asked:
+		answered = sent and get_datetime(sent) > get_datetime(asked)
+		# submitted with no send in the log: the customer has it from outside the system
+		given = quote and cint(quote.docstatus) == 1 and get_datetime(quote.creation) > get_datetime(asked)
+		if not answered and not given:
+			return asked
+	return quote.creation if draft else None
 
 
 def _of_station(station) -> tuple | None:

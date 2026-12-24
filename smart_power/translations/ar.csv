@@ -5274,3 +5274,23 @@ Show All,عرض الكل
 The Admin,الأدمن
 Waiting At,واقف عند
 Waiting On,واقف على مين
+"A copy of the quote, to change here",نسخة من العرض أعدّل فيها هنا
+Change Asked For On,تاريخ طلب التعديل
+Change No. {0} in Execution,تعديل رقم {0} أثناء التنفيذ
+Change in Execution,تعديل أثناء التنفيذ
+Changes in Execution,التعديلات أثناء التنفيذ
+Its Value,القيمة
+Make the Changed Version,عمل النسخة المعدّلة
+Only whoever works on the quote asks for a change to it.,اللي شغالين على العرض بس هم اللي بيسجلوا طلب تعديل عليه.
+Items Removed,اللي اتحذف
+The Contract Now,إجمالي العقد بعد التعديلات
+The Customer Wants a Change,العميل طلب تعديل
+The contract is made already: the change is made on the contract.,العقد اتعمل خلاص، فالتعديل بيتعمل على العقد نفسه.
+The quote is being changed,العرض بيتعدّل
+"The quote is open again, and the agreed one is marked again after the change.",العرض هيرجع مفتوح، والعرض المتفق عليه يتعلّم من جديد بعد التعديل.
+Upload the changed sheet and PDF,رفع الشيت والـ PDF بعد التعديل
+Version {0} Finished On,تاريخ الانتهاء من النسخة {0}
+Version {0} Sent On,تاريخ إرسال النسخة {0}
+What does the customer want changed?,العميل عايز يعدّل إيه؟
+Write what the customer wants changed.,اكتب العميل عايز يعدّل إيه.
+Items Added,اللي اتضاف
