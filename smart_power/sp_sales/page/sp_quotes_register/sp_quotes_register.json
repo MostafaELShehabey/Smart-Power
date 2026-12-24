@@ -1,0 +1,35 @@
+{
+ "creation": "2026-12-24 14:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "icon": "calendar",
+ "idx": 0,
+ "modified": "2026-12-24 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SP Sales",
+ "name": "sp-quotes-register",
+ "owner": "Administrator",
+ "page_name": "sp-quotes-register",
+ "roles": [
+  {
+   "role": "SP Quote Creator"
+  },
+  {
+   "role": "SP System Designer"
+  },
+  {
+   "role": "SP Followup All"
+  },
+  {
+   "role": "SP Pricing Manager"
+  },
+  {
+   "role": "SP Admin"
+  },
+  {
+   "role": "System Manager"
+  }
+ ],
+ "standard": "Yes",
+ "title": "Quotes Register"
+}

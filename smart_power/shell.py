@@ -36,6 +36,14 @@ GROUP_ROLES = {
 	),
 	"Follow-up": ("SP Customer Followup", "SP Followup All", "SP Collection Officer", *ADMIN),
 	"Quotes": ("SP Quote Creator", "SP System Designer", "SP Followup All", "SP Pricing Manager", *ADMIN),
+	# the calculation tools apart from the quotes, until each is reviewed (Eng. Mohamed, 24-12-2026)
+	"Design and Pricing Tools": (
+		"SP Quote Creator",
+		"SP System Designer",
+		"SP Followup All",
+		"SP Pricing Manager",
+		*ADMIN,
+	),
 	"Stations": (
 		"SP Project Manager",
 		"SP Installation Manager",
@@ -101,8 +109,8 @@ ITEM_ROLES = {
 	("Stations", "Compliance Documents"): ("SP Regulatory Compliance", *ADMIN),
 	("Stations", "Compliance Reports"): ("SP Regulatory Compliance", *ADMIN),
 	# design tools (T1, SP-65)
-	("Quotes", "Design Tools"): ("SP System Designer", "SP Quote Creator", *ADMIN),
-	("Quotes", "Template Calibration"): ADMIN,  # SP-183, it shows costs
+	("Design and Pricing Tools", "Design Tools"): ("SP System Designer", "SP Quote Creator", *ADMIN),
+	("Design and Pricing Tools", "Template Calibration"): ADMIN,  # SP-183, it shows costs
 }
 
 # (group, item label) hidden from everyone, the admin too: screens the company does not use now
@@ -111,6 +119,8 @@ HIDDEN_ITEMS = (
 	("Requests & Customers", "Campaigns"),
 	("Requests & Customers", "Import Leads"),
 	("Requests & Customers", "Media Library"),
+	# the quotes open from their register, by year and month; its button opens this list
+	("Quotes", "Quotations"),
 )
 
 
@@ -177,6 +187,7 @@ def apply_to_boot(bootinfo) -> None:
 	visible = visible_groups()
 	hidden = set(GROUP_ROLES) - set(visible)
 	sidebars = bootinfo.get("module_sidebars") or {}
+	listed = {group: list((sidebars.get(group) or {}).get("items") or []) for group in visible}
 	for group in hidden:
 		sidebars.pop(group, None)
 	for group, labels in visible.items():
@@ -200,21 +211,23 @@ def apply_to_boot(bootinfo) -> None:
 		if isinstance(shells, dict):
 			for entity in [e for e, shell in shells.items() if shell in hidden]:
 				shells.pop(entity)
-	_open_in_our_groups(bootinfo, list(visible))
+	_open_in_our_groups(bootinfo, listed)
 
 
-def _open_in_our_groups(bootinfo, groups: list[str]) -> None:
+def _open_in_our_groups(bootinfo, listed: dict[str, list]) -> None:
 	"""A screen that one of our groups lists opens in that group (Eng. Mohamed, 24-12-2026). Frappe
 	gives ERPNext's screens to ERPNext's menus: opening the quotes swapped every Smart Power menu
-	for Selling's. sp_shell.js keeps an address with ERPNext's menu in it here too."""
+	for Selling's. sp_shell.js keeps an address with ERPNext's menu in it here too.
+	`listed`: each group's items, those hidden in it too: their screens still open in it."""
 	canonical, sidebars = bootinfo.get("canonical_shell"), bootinfo.get("module_sidebars") or {}
 	if not canonical:
 		return
-	for group in groups:
-		for item in (sidebars.get(group) or {}).get("items") or []:
-			shells = canonical.get(item.get("link_type"))
-			if isinstance(shells, dict) and shells.get(item.get("link_to")) not in groups:
-				shells[item["link_to"]] = group
+	shown = [(group, item) for group in listed for item in (sidebars.get(group) or {}).get("items") or []]
+	every = [(group, item) for group, items in listed.items() for item in items]
+	for group, item in shown + every:  # where it is shown first
+		shells = canonical.get(item.get("link_type"))
+		if isinstance(shells, dict) and shells.get(item.get("link_to")) not in listed:
+			shells[item["link_to"]] = group
 
 
 # --- "+ New" and the counts ------------------------------------------------------------------------

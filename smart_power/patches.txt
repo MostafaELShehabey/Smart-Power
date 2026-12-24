@@ -122,3 +122,4 @@ smart_power.patches.library_supplier_lists_tab
 smart_power.patches.library_quote_audiences
 smart_power.patches.library_notes_admin_only
 smart_power.patches.library_catalogue_kinds
+smart_power.patches.design_tools_menu
