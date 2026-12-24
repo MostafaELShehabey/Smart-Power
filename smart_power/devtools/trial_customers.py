@@ -18,8 +18,8 @@ It stops, deleting nothing, when:
 - the list changed since it was read (the number in `confirm`).
 
 The supplier orders, receipts and invoices, the winch entries, the vehicle bookings and the custodies
-of these stations go only with `linked_work: 1`: they are other people's money too, so the admin
-decides them apart. Until then they are listed as what stands in the way. The audit log always stays.
+of these stations go too: they were a trial as well (Eng. Mohamed, 24-12-2026). `linked_work: 0`
+keeps them, and lists them as what stands in the way. The audit log always stays.
 """
 
 import frappe
@@ -108,7 +108,7 @@ STAYS = {"SP Audit Log", "Activity Log", "Access Log", "Deleted Document", "Erro
 BIN, SLE, WAREHOUSE = "Bin", "Stock Ledger Entry", "Warehouse"
 
 
-def run(confirm: str | None = None, linked_work: int = 0) -> dict:
+def run(confirm: str | None = None, linked_work: int = 1) -> dict:
 	"""List the trial customers' records, or delete them when `confirm` is the list's last words."""
 	found, problems = collect(linked_work=bool(linked_work))
 	total = sum(len(names) for names in found.values())
