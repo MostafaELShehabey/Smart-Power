@@ -200,6 +200,21 @@ def apply_to_boot(bootinfo) -> None:
 		if isinstance(shells, dict):
 			for entity in [e for e, shell in shells.items() if shell in hidden]:
 				shells.pop(entity)
+	_open_in_our_groups(bootinfo, list(visible))
+
+
+def _open_in_our_groups(bootinfo, groups: list[str]) -> None:
+	"""A screen that one of our groups lists opens in that group (Eng. Mohamed, 24-12-2026). Frappe
+	gives ERPNext's screens to ERPNext's menus: opening the quotes swapped every Smart Power menu
+	for Selling's. sp_shell.js keeps an address with ERPNext's menu in it here too."""
+	canonical, sidebars = bootinfo.get("canonical_shell"), bootinfo.get("module_sidebars") or {}
+	if not canonical:
+		return
+	for group in groups:
+		for item in (sidebars.get(group) or {}).get("items") or []:
+			shells = canonical.get(item.get("link_type"))
+			if isinstance(shells, dict) and shells.get(item.get("link_to")) not in groups:
+				shells[item["link_to"]] = group
 
 
 # --- "+ New" and the counts ------------------------------------------------------------------------
