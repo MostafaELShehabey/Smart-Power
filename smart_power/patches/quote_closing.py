@@ -5,7 +5,8 @@ the admin took out of the workflow is not put back."""
 import frappe
 
 WORKFLOW, CREATOR, LOST = "SP Case", "SP Quote Creator", "Mark Lost"
-STATES = ("Draft", "Sent to customer", "Follow-up")
+# a quote may be made before its request is taken, and closed then too
+STATES = ("Quote request", "Draft", "Sent to customer", "Follow-up")
 VALUE, REASONS, CODES = "SP List Value", "Lost Reason", ("REFUSED", "APOLOGISED")
 
 

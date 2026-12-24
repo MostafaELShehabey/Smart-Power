@@ -205,6 +205,18 @@
     "doctype": "Workflow Transition",
     "parentfield": "transitions",
     "parenttype": "Workflow",
+    "state": "Quote request",
+    "action": "Mark Lost",
+    "next_state": "Lost",
+    "allowed": "SP Quote Creator",
+    "allow_self_approval": 1,
+    "condition": "doc.quote_creator == frappe.session.user",
+    "send_email_to_creator": 0
+   },
+   {
+    "doctype": "Workflow Transition",
+    "parentfield": "transitions",
+    "parenttype": "Workflow",
     "state": "Draft",
     "action": "Mark Lost",
     "next_state": "Lost",
