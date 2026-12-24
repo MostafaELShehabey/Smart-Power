@@ -203,3 +203,33 @@ class TestQuotesRegister(IntegrationTestCase):
 		self.assertEqual(quotes_register.quote(doc.name)["step"], "Accepted")
 		frappe.set_user("Administrator")
 		self.assertNotIn(doc.name, self.places())
+
+	def test_a_closed_quote_still_opens_to_everyone_who_could_open_it(self):
+		"""Eng. Mohamed, 24-12-2026: closing ends the work, not the reading. Refused, accepted or in
+		the projects, whoever saw the quote and its files sees them still, each by their own rights."""
+		doc = self.quote("2025-09-10")
+		frappe.set_user(self.creator)
+		urls = [self.upload(f"history {doc.name}.{kind}", kind.encode()) for kind in ("xlsx", "pdf", "jpg")]
+		quotes_register.add_files(doc.name, json.dumps(urls))
+
+		def seen(user):
+			frappe.set_user(user)
+			shown = quotes_register.quote(doc.name)
+			listed = doc.name in self.places(year=2025) and doc.name in self.places(search=doc.name)
+			files = sorted((f["title"], f["type"]) for f in shown["files"])
+			frappe.set_user("Administrator")
+			return listed, files, len(shown["versions"])
+
+		users = (self.creator, self.owner, "Administrator")
+		before = {user: seen(user) for user in users}
+		self.assertTrue(all(listed and files for listed, files, _versions in before.values()))
+		for values in (
+			{"status": "Lost"},
+			{"status": "Draft", "intends_to_proceed_on": frappe.utils.now_datetime()},
+			{"status": "Won"},
+		):
+			frappe.db.set_value("SP Case", doc.sp_case, values)
+			case_archive.folder_of(frappe.get_doc("SP Case", doc.sp_case))  # a won case's folder moves
+			for user in users:
+				with self.subTest(user=user, **values):
+					self.assertEqual(seen(user), before[user])

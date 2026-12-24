@@ -11,7 +11,8 @@ customer's file: the price analysis, the quotes, the photos and whatever was upl
 A quote goes through steps: made, sent, followed up, closed. It is closed by whoever follows it up or by
 its creator: refused, with the reason (followup.mark_lost), or accepted (board.intends_to_proceed), and
 then the confirmed deposit takes it to the projects. A closed quote leaves the open ones and stays in
-its month.
+its month, and whoever could open it and its files still does, each by their own rights: closing ends
+the work with the customer, not the reading.
 
 A quote is in the month it was opened in, its first version's date, and stays there when a new version
 is made: one row, with the last version's total and status (Eng. Mohamed: the last quote's).
