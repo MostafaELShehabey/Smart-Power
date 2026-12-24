@@ -106,6 +106,9 @@ class SPLibrary {
 			.sp-lib-group td { background: var(--subtle-fg); font-weight: bold; color: #1f4678; }
 			.sp-lib-path-sep { color: #f2a23a; margin: 0 4px; }
 			.sp-lib-more { display: block; margin: 12px auto; }
+			.sp-lib-waiting { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 32px 16px;
+				border: 1px dashed var(--border-color); border-radius: 8px; color: #1f4678; font-weight: bold; }
+			.sp-lib-count-all { color: var(--text-muted); margin-bottom: 6px; }
 			.sp-lib-thumb { width: 84px; text-align: center; }
 			.sp-lib-viewer { position: fixed; inset: 0; z-index: 1060; background: rgba(15, 25, 40, 0.92); display: flex; flex-direction: column; } /* sp-allow-number: a layer and a colour */
 			.sp-lib-viewer-bar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; color: #fff; background: #1f4678; }
@@ -141,7 +144,11 @@ class SPLibrary {
 		this.$crumbs = $('<div class="sp-lib-crumbs"></div>').appendTo(page.main);
 		this.$files = $('<div class="sp-lib-files"></div>').appendTo(page.main);
 		this.make_bar();
-		this.load_tree();
+		this.draw_loading();
+		this.load_tree().catch((e) => {
+			this.$files.find(".sp-lib-waiting").remove();
+			throw e;
+		});
 	}
 
 	make_bar() {
@@ -354,7 +361,14 @@ class SPLibrary {
 		this.view = null;
 		this.clear_files();
 		if (!(this.search.get_value() || "").trim()) this.draw_folders_in();
-		$('<p class="text-muted sp-lib-waiting"></p>').text(__("Loading...")).appendTo(this.$files);
+		this.draw_loading();
+	}
+
+	// said until the first files are drawn (24-12-2026); the folders over it open meanwhile
+	draw_loading() {
+		$('<div class="sp-lib-waiting" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span></div>')
+			.append($("<span></span>").text(__("The files are loading, one moment...")))
+			.appendTo(this.$files);
 	}
 
 	clear_files() {
@@ -462,6 +476,10 @@ class SPLibrary {
 				$(`<p class="text-muted">${__("No files here yet.")}</p>`).appendTo(this.$files);
 				return;
 			}
+		}
+		if (rows.length > SP_LIB_ROWS) {
+			const all = __("{0} files here: the rest appear as you scroll down.", [rows.length]);
+			$('<div class="sp-lib-count-all"></div>').text(all).appendTo(this.$files);
 		}
 		const $table = $(`<table class="table table-bordered table-hover">
 			<thead><tr>
