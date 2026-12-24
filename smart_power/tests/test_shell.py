@@ -103,7 +103,6 @@ class TestShell(IntegrationTestCase):
 		lead = make_user("sp.shell.lead@example.com", ("followup_all",))
 		self.assertNotIn("Design Tools", rail(lead)["Quotes"])
 
-
 	def test_our_screens_open_in_our_menus(self):
 		# Eng. Mohamed, 24-12-2026: the quotes opened with ERPNext's menus in place of ours
 		admin = make_user("sp.shell.admin@example.com", ("admin",))

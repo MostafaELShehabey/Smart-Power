@@ -55,8 +55,10 @@ SYSTEM_WORDS = (
 	("CHASSIS", ("شاسيه",)),
 )
 # the customer's name in a file's name: «تحليل سعر أ أحمد عيسى - طلمبة 40 حصان - …»
-FILE_NAME = re.compile(r"^(?:مقايسة و)?(?:تحليل|عرض) (?:ال)?سعر\s*-?\s*(?!شاسيه|لوحة)(?P<name>[^-–]+?)\s*[-–]")
-ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩٬٫", "0123456789,.")
+FILE_NAME = re.compile(
+	r"^(?:مقايسة و)?(?:تحليل|عرض) (?:ال)?سعر\s*-?\s*(?!شاسيه|لوحة)(?P<name>[^-–]+?)\s*[-–]"  # noqa: RUF001
+)
+ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩٬٫", "0123456789,.")  # noqa: RUF001
 
 
 def check_may_add() -> None:
@@ -187,7 +189,9 @@ def name_in_file(file_name: str | None) -> str:
 
 def _date(value) -> str | None:
 	"""A sheet's date, day first as the company writes it; None when it is not one."""
-	found = re.search(r"(\d{1,4})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,4})", cstr(value).translate(ARABIC_DIGITS))
+	found = re.search(
+		r"(\d{1,4})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,4})", cstr(value).translate(ARABIC_DIGITS)
+	)
 	if not found:
 		return None
 	first, month, last = found.groups()
@@ -201,7 +205,7 @@ def _date(value) -> str | None:
 def _mobile(value) -> str:
 	"""The first Egyptian mobile of a cell; what is written there when it holds none."""
 	text = cstr(value).translate(ARABIC_DIGITS)
-	for part in (text, *re.split(r"[/،,\-–]| {2,}", text)):
+	for part in (text, *re.split(r"[/،,\-–]| {2,}", text)):  # noqa: RUF001
 		number = normalize_mobile(part)
 		# Excel drops the zero a number starts with
 		number = f"0{number}" if number.startswith("1") else number

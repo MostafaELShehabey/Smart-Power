@@ -20,9 +20,19 @@ from smart_power.tests.utils import load_erpnext_test_data, make_customer, make_
 load_erpnext_test_data()
 
 ITEM, MOBILE = "_Test Item", "01098765001"
-HEAD = ["م", "البند", "الوحدة", "الكمية", "سعر التكلفة", "إجمالي التكلفة", "سعر البيع", "إجمالي البيع", "الربح"]
+HEAD = [
+	"م",
+	"البند",
+	"الوحدة",
+	"الكمية",
+	"سعر التكلفة",
+	"إجمالي التكلفة",
+	"سعر البيع",
+	"إجمالي البيع",
+	"الربح",
+]
 PUMP_SHEET = [
-	["تحليل سعر – أ/ عميل التجربة – طلمبة 40 حصان"],
+	["تحليل سعر – أ/ عميل التجربة – طلمبة 40 حصان"],  # noqa: RUF001
 	["اسم العميل", "السيد / عميل التجربة", None, "رقم الموبايل", 1098765001],
 	["الموقع: الداخلة | التاريخ: 20-12-2026"],
 	HEAD,
@@ -94,7 +104,11 @@ class TestOutsideSheet(IntegrationTestCase):
 		self.assertEqual((table["total"], table["printed_total"]), (150, None))
 
 	def test_a_line_with_an_excel_error_is_said(self):
-		rows = [HEAD, [1, "خلايا", "وات", 10, 8, 80, 10, 100], [2, "حبل", "متر", 5, "#N/A", "#N/A", "#N/A", "#N/A"]]
+		rows = [
+			HEAD,
+			[1, "خلايا", "وات", 10, 8, 80, 10, 100],
+			[2, "حبل", "متر", 5, "#N/A", "#N/A", "#N/A", "#N/A"],
+		]
 		(table,) = self.read(rows)
 		self.assertEqual((table["total"], table["broken"]), (100, ["حبل"]))
 		self.assertTrue(outside_quote.total_of(table, None)["differs"])
@@ -276,9 +290,7 @@ class TestProjectsFolder(IntegrationTestCase):
 		case.db_set("status", "Won")
 		self.assertEqual(case_archive.folder_of(case), folder)
 		above, path = frappe.db.get_value(lib.SECTION, folder, ["parent_section", "local_folder"])
-		self.assertEqual(
-			frappe.db.get_value(lib.SECTION, above, "section_name"), case_archive.PROJECTS
-		)
+		self.assertEqual(frappe.db.get_value(lib.SECTION, above, "section_name"), case_archive.PROJECTS)
 		self.assertTrue(path.startswith(f"{case_archive.ROOT_FOLDER}/{case_archive.PROJECTS}/"))
 		case.db_set("status", "Follow-up")
 		self.assertEqual(case_archive.folder_of(case), folder)

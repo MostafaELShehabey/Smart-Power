@@ -74,7 +74,7 @@ class UnreadableSheet(Exception):
 
 def key(value) -> str:
 	"""A cell's text in one spelling, for finding a heading or a label."""
-	return normalize(str(value)).strip(" :/-–") if value is not None else ""
+	return normalize(str(value)).strip(" :/-–") if value is not None else ""  # noqa: RUF001
 
 
 def number(value) -> float | None:
@@ -285,11 +285,11 @@ def _read_label(part: str, after: list, out: dict) -> None:
 	k = key(part)
 	sir = SIR.match(part.strip())
 	if sir and "customer_name" not in out:
-		out["customer_name"] = part.strip()[sir.end() :].strip("-–— ")
+		out["customer_name"] = part.strip()[sir.end() :].strip("-–— ")  # noqa: RUF001
 		return
 	for field, names in LABELS.items():
 		if field not in out and k.startswith(names):
-			found = SIR.sub("", _after_label(part, after, names)).strip("-–— ")
+			found = SIR.sub("", _after_label(part, after, names)).strip("-–— ")  # noqa: RUF001
 			if found:
 				out[field] = found
 
