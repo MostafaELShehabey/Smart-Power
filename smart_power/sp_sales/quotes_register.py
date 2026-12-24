@@ -1,8 +1,8 @@
-"""«سجل العروض», the quotes by year and month (Eng. Mohamed, 24-12-2026): the open ones first, of every
-year; in a year its months with every quote, open and closed together by their day, the newest first; a quote opens on the
+"""«عروض الأسعار», the quotes by year and month (Eng. Mohamed, 24-12-2026): the customers' requests that have
+no quote yet, to be taken and quoted; then the open quotes, of every year; in a year its months with every quote, open and closed together by their day, the newest first; a quote opens on the
 customer's file: the price analysis, the quotes, the photos and whatever was uploaded.
 
-    register(year, search)      the open quotes, or a year's; a search looks in every year
+    register(year, search)      the requests and the open quotes, or a year's; a search looks in every year
     quote(name)                 a quote: its steps, the customer's quotes and files
     finish(name)                its creator says it is done: whoever follows it up is told
     ask_change(name, note)      the customer wants the quote changed: it goes round again
@@ -41,6 +41,7 @@ from smart_power.sp_core.setup.role_catalogue import COST_ROLES
 from smart_power.sp_sales import case_archive
 from smart_power.sp_sales.followup import RESULTS, WANTS_REVISION
 from smart_power.sp_sales.late import changing_since, positions
+from smart_power.sp_sales.quote_queue import OPEN_STATUSES, get_queue
 
 QUOTATION, CASE = "Quotation", "SP Case"
 CANCELLED = DocStatus.cancelled()
@@ -95,6 +96,7 @@ def register(year: int | str | None = None, search: str | None = None) -> dict:
 	for r in shown:  # open and closed together, by their day, the newest first
 		months.setdefault((r.opened.year, r.opened.month), []).append(_shown(r))
 	return {
+		"requests": [] if year else _requests(cstr(search).strip()),
 		"open": len(still_open),
 		"years": [{"year": y, "count": years[y]} for y in newest],
 		"year": year,
@@ -102,6 +104,25 @@ def register(year: int | str | None = None, search: str | None = None) -> dict:
 			{"year": y, "month": m, "quotes": months[(y, m)]} for y, m in sorted(months, reverse=True)
 		],
 	}
+
+
+def _requests(search: str) -> list:
+	"""The open requests with no quote this user sees below, the oldest first: once a quote is made its
+	row is the quote's. A quote creator sees a colleague's request too, marked with who took it."""
+	if not frappe.has_permission(CASE, "read"):
+		return []
+	rows = get_queue()
+	quoted = {"sp_case": ("in", [r.name for r in rows] or [""]), "docstatus": ("<", CANCELLED)}
+	made = set()
+	if frappe.has_permission(QUOTATION, "read"):
+		made = set(frappe.get_list(QUOTATION, quoted, pluck="sp_case", limit_page_length=0))
+	among = [r for r in rows if r.name not in made]
+	if not search:
+		return among
+	look = search.casefold()
+	return [
+		r for r in among if any(look in cstr(r[f]).casefold() for f in ("name", "customer_name", "mobile"))
+	]
 
 
 def _rows(search: str) -> list:
@@ -366,6 +387,8 @@ def _closed_by(doc, row, versions) -> dict:
 	reason = case.lost_reason and frappe.get_cached_value("SP List Value", case.lost_reason, "value_ar")
 	return {
 		"can_finish": row.step in (MAKING, REVISING) and not cint(row.docstatus) and creates,
+		# what the request still needs: its data or a site survey (quote_queue)
+		"can_ask": creates and case.status in OPEN_STATUSES and not case.quote_sent_at,
 		# the next version of a quote the customer has
 		"can_version": newest and not row.closing and creates and frappe.has_permission(QUOTATION, "create"),
 		"can_change": newest and handles and row.closing in (None, ACCEPTED) and not row.changing,

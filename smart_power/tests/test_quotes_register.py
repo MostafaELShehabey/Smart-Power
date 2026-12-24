@@ -1,4 +1,4 @@
-"""«سجل العروض», the quotes by year and month, and each quote's files (Eng. Mohamed, 24-12-2026)."""
+"""«عروض الأسعار», the quotes by year and month, and each quote's files (Eng. Mohamed, 24-12-2026)."""
 
 import json
 
@@ -192,6 +192,20 @@ class TestQuotesRegister(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		quotes_register.reopen(closed.name)
 		self.assertIn(closed.name, self.places())
+
+	def test_a_request_is_on_top_until_its_quote_is_made(self):
+		requests = lambda **kw: [r["name"] for r in quotes_register.register(**kw)["requests"]]  # noqa: E731
+		case = case_for_test_customer(follow_up_owner=self.owner, quote_creator=self.creator)
+		frappe.set_user(self.creator)
+		self.assertIn(case.name, requests())
+		self.assertEqual(requests(search=case.name), [case.name])
+		self.assertNotIn(case.name, requests(search="no such customer"))
+		frappe.set_user("Administrator")
+		doc = quote_for(case)
+		frappe.set_user(self.creator)
+		self.assertNotIn(case.name, requests())
+		self.assertIn(doc.name, self.places())  # one row for the customer, not two
+		self.assertTrue(quotes_register.quote(doc.name)["can_ask"])
 
 	def test_the_steps_of_a_quote(self):
 		doc = self.quote()

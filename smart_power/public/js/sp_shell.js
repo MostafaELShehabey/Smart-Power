@@ -156,6 +156,18 @@ smart_power.menu = {
 			);
 	},
 
+	// The screen of a menu that is one screen of its own name (the quotes; Eng. Mohamed, 24-12-2026):
+	// pressing the menu opens it, and it is not written again under it.
+	own_screen(label) {
+		const menu = ((frappe.boot.dock || {}).smart_power || []).find((row) => __(row.title) === label);
+		const sidebar = menu && (frappe.boot.module_sidebars || {})[menu.link_to];
+		const links = ((sidebar && sidebar.items) || []).filter((item) => item.type === "Link");
+		const one = links.length === 1 && links[0];
+		if (!one || one.link_type !== "Page" || __(one.label) !== label) return null;
+		// with the menu in the address: the page alone would stay in the menu open now
+		return `/desk/${frappe.router.slug(menu.link_to)}/${one.link_to}`;
+	},
+
 	// A form opened directly (a link, a refresh) gets its dock's buttons after its sidebar, and
 	// nothing in the sidebar changes after that: the menu was never drawn there. Until it has been
 	// drawn once, look again; later changes are the observer's.
@@ -198,16 +210,18 @@ smart_power.menu = {
 		$buttons.each((i, button) => {
 			const $button = $(button);
 			const is_active = $button.hasClass("active");
+			const label = $button.find(".dock-item-label").text();
+			const screen = this.own_screen(label.trim());
+			if (is_active) $items.css("display", screen ? "none" : "");
 			const $row = $(`<a href="#" class="sp-menu${is_active ? " active" : ""}" role="button"></a>`)
 				.append(
 					$button.find(".dock-item-icon").clone(),
-					$(`<span class="sp-menu-label sidebar-item-label"></span>`).text(
-						$button.find(".dock-item-label").text()
-					)
+					$(`<span class="sp-menu-label sidebar-item-label"></span>`).text(label)
 				)
 				.on("click", (e) => {
 					e.preventDefault();
-					button.click();
+					if (screen) frappe.set_route(screen);
+					else button.click();
 				});
 			(passed ? $after : $before).append($row);
 			if (is_active) passed = true;

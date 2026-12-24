@@ -54,7 +54,7 @@ class TestHome(IntegrationTestCase):
 		self.assertEqual(card["value"], before + 3)
 		self.assertEqual(card["indicator"], "red")
 		self.assertEqual(card["note"], "Oldest: 26 h")  # أقدم: 26 س in Arabic
-		self.assertEqual(card["route"], ["sp-quote-queue"])  # the click opens the queue
+		self.assertEqual(card["route"], ["sp-quotes-register"])  # its top is the queue
 
 	def test_a_card_opens_its_list_with_the_same_filter(self):
 		intake = make_user("sp.home.intake@example.com", ("lead_intake", "customer_followup"))

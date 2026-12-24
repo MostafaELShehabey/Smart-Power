@@ -59,6 +59,7 @@
   "oil_alert_km",
   "login_lock_attempts",
   "mobile_rate_limit",
+  "staff_order",
   "centers_section",
   "center_projects",
   "center_showroom",
@@ -473,13 +474,19 @@
    "label": "Mobile Rate Limit (per minute)",
    "non_negative": 1,
    "description": "The calls a user's phone may make to the mobile API in a minute; the next one gets 429."
+  },
+  {
+   "fieldname": "staff_order",
+   "fieldtype": "Small Text",
+   "label": "Staff Order",
+   "description": "The staff in this order in a folder's permissions, a name on each line as the user's name starts. Who is not here comes after them, by the alphabet."
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-24 18:00:00.000000",
+ "modified": "2026-12-24 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Core",
  "name": "Smart Power Settings",

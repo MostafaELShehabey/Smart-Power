@@ -33,9 +33,9 @@ const SP_LIB_SKIPPED = /^(desktop\.ini|thumbs\.db)$|^~\$/i; // the system's own 
 // first second, else a badge in the colour of its kind
 const SP_LIB_IMAGE = /^(jpe?g|png|gif|webp|bmp)$/;
 const SP_LIB_VIDEO = /^(mp4|webm|mov|m4v|ogv)$/;
-// the folders opened last on this device, kept to put their tables on top (21-12-2026)
+// the folders opened last on this device, kept to put them and their tables on top (21-12-2026)
 const SP_LIB_OPENED = "sp_library_opened";
-const SP_LIB_OPENED_KEPT = 50; // sp-allow-number: folders remembered
+const SP_LIB_OPENED_KEPT = 300; // sp-allow-number: folders remembered
 // the files that open over the page, with arrows between them (21-12-2026)
 const SP_LIB_VIEW = /^(jpe?g|png|gif|webp|bmp|pdf|docx|mp4|webm|mov|m4v|ogv)$/;
 const SP_LIB_DOCUMENT = /^docx$/; // shown as a page the server makes of it: a browser cannot show one
@@ -91,10 +91,10 @@ class SPLibrary {
 			.sp-lib-files table td, .sp-lib-files table th { vertical-align: middle; }
 			.sp-lib-where { color: var(--text-muted); font-size: 12px; }
 			.sp-lib-heading { font-weight: bold; color: #1f4678; margin: 12px 0 6px; }
-			.sp-lib-folders { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+			.sp-lib-folders { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
 			.sp-lib-folder { border: 1px solid var(--border-color); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
 			.sp-lib-folder:hover { border-color: #f2a23a; }
-			.sp-lib-folder.sp-lib-new { border-style: dashed; color: #1f4678; font-weight: bold; }
+			.sp-lib-heading .btn.sp-lib-new { margin-inline-start: 12px; border: 1px dashed #1f4678; color: #1f4678; font-weight: bold; }
 			.sp-lib-folder .sp-lib-count { color: var(--text-muted); font-size: 11px; margin-inline-start: 6px; }
 			.sp-lib-folder .sp-lib-drop { margin-inline-start: 8px; color: #e03131; border: 1px solid #e03131; border-radius: 4px; background: #fff; padding: 0 6px; font-size: 12px; }
 			.sp-lib-folder .sp-lib-drop:hover { color: #fff; background: #e03131; }
@@ -103,7 +103,6 @@ class SPLibrary {
 			.sp-lib-folder .sp-lib-access { margin-inline-start: 6px; color: #1f4678; border: 1px solid #1f4678; border-radius: 4px; background: #fff; padding: 0 6px; font-size: 12px; }
 			.sp-lib-folder .sp-lib-access:hover { color: #fff; background: #1f4678; }
 			.sp-lib-crumbs .btn.sp-lib-access-here { margin-inline-start: 8px; color: #1f4678; border-color: #1f4678; }
-			.sp-lib-folders.sp-lib-found { flex-direction: column; }
 			.sp-lib-group td { background: var(--subtle-fg); font-weight: bold; color: #1f4678; }
 			.sp-lib-path-sep { color: #f2a23a; margin: 0 4px; }
 			.sp-lib-more { display: block; margin: 12px auto; }
@@ -399,11 +398,33 @@ class SPLibrary {
 		return found;
 	}
 
+	// one under the other, the folder opened last on top, then the one opened before it (Eng. Mohamed,
+	// 24-12-2026). A folder opened inside another counts for it too. Those not opened yet stay in the
+	// tree's order under them; the main sections keep the order of their tabs.
+	newest_opened(folders) {
+		const last = {};
+		Object.entries(this.opened()).forEach(([name, when]) => {
+			for (let s = this.by_name[name]; s; s = this.by_name[s.parent_section]) {
+				last[s.name] = Math.max(last[s.name] || 0, when);
+			}
+		});
+		const at = (s) => (s.parent_section ? last[s.name] || 0 : 0);
+		return [...folders].sort((a, b) => at(b) - at(a));
+	}
+
 	draw_folders(folders, title, found, can_make) {
 		if (!folders.length && !can_make) return;
-		$(`<div class="sp-lib-heading"></div>`).text(title).appendTo(this.$files);
-		const $folders = $(`<div class="sp-lib-folders"></div>`).toggleClass("sp-lib-found", !!found).appendTo(this.$files);
-		folders.forEach((s) => {
+		const $heading = $(`<div class="sp-lib-heading"></div>`).text(title).appendTo(this.$files);
+		// a new folder in the one open, by who uploads to it (Eng. Mohamed, 21-12-2026)
+		if (can_make) {
+			$(`<button class="btn btn-xs btn-default sp-lib-new"></button>`)
+				.text(`📁+ ${__("New Folder")}`)
+				.attr("title", __("Make a folder here, then upload files to it"))
+				.on("click", () => this.new_folder())
+				.appendTo($heading);
+		}
+		const $folders = $(`<div class="sp-lib-folders"></div>`).appendTo(this.$files);
+		this.newest_opened(folders).forEach((s) => {
 			const $folder = $(`<div class="sp-lib-folder">📁 ${found ? this.path_html(s.name) : frappe.utils.escape_html(s.section_name)}
 				<span class="sp-lib-count">${__("{0} files in it", [this.total(s)])}</span></div>`)
 				.on("click", () => {
@@ -432,14 +453,6 @@ class SPLibrary {
 					.appendTo($folder);
 			}
 		});
-		// a new folder in the one open, by who uploads to it (Eng. Mohamed, 21-12-2026)
-		if (can_make) {
-			$(`<div class="sp-lib-folder sp-lib-new"></div>`)
-				.text(`📁+ ${__("New Folder")}`)
-				.attr("title", __("Make a folder here, then upload files to it"))
-				.on("click", () => this.new_folder())
-				.appendTo($folders);
-		}
 	}
 
 	draw_files(rows, at_least) {

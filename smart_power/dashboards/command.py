@@ -307,7 +307,7 @@ def _sales(from_date, to_date) -> tuple[list, list]:
 			late,
 			indicator=RED if late else GREEN,
 			note=_("Open now"),
-			route=["sp-quote-queue"],
+			route=["sp-quotes-register"],
 			options={"view": "Overdue"},
 		),
 		card("quoted", _("Quotes sent"), total["quoted"], route=report, options=filters),

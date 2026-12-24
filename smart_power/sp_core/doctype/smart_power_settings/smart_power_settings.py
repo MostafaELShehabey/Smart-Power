@@ -48,6 +48,7 @@ class SmartPowerSettings(Document):
 		quote_due_hours: DF.Int
 		showroom_cash_limit_amount: DF.Currency
 		showroom_cash_limit_days: DF.Int
+		staff_order: DF.SmallText | None
 		validity_days: DF.Int
 		winch_debt_age_months: DF.Int
 	# end: auto-generated types
