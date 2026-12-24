@@ -295,7 +295,7 @@ async function sp_quote_share(r, channel, quotation) {
 	const blob = await (await fetch(r.file_url, { credentials: "same-origin" })).blob();
 	const file = new File([blob], r.file_name, { type: "application/pdf" });
 	// a phone: share the PDF straight to WhatsApp (or any app the user picks)
-	if (channel === "WhatsApp" && navigator.canShare && navigator.canShare({ files: [file] })) {
+	if (channel === "WhatsApp" && sp.on_phone() && navigator.canShare && navigator.canShare({ files: [file] })) {
 		try {
 			await navigator.share({ files: [file], title: quotation });
 			return;
@@ -309,13 +309,7 @@ async function sp_quote_share(r, channel, quotation) {
 	link.download = r.file_name;
 	link.click();
 	if (channel === "WhatsApp") {
-		const phone = sp_whatsapp_number(r.mobile);
-		window.open(`https://web.whatsapp.com/send${phone ? `?phone=${phone}` : ""}`, "_blank");
+		// a browser that stopped the new window: opened from a press in ours instead
+		if (!window.open(sp.whatsapp_url(r.mobile), "_blank")) sp.send_file(file, r.mobile);
 	}
-}
-
-// An Egyptian mobile (01xxxxxxxxx) in WhatsApp's international form (201xxxxxxxxx)
-function sp_whatsapp_number(mobile) {
-	const digits = (mobile || "").replace(/\D/g, "");
-	return digits.startsWith("0") ? `2${digits}` : digits; // sp-allow-number: Egypt country code
 }
