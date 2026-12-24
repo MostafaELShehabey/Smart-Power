@@ -600,6 +600,9 @@ def before_insert(doc) -> None:
 	doc.version = cint(last[0] if last else 0) + 1
 	doc.is_latest = 1
 	doc.uploaded_by = frappe.session.user
+	from smart_power.sp_core.catalogue_links import carry_items
+
+	carry_items(doc)  # a new version keeps the items it is for (22-12-2026)
 
 
 def validate_file(doc) -> None:
@@ -611,6 +614,9 @@ def validate_file(doc) -> None:
 		frappe.throw(_("Upload a file, give its link on the Drive or write the note."))
 	if not doc.file and not doc.drive_link and doc.kind == KINDS[0]:
 		doc.kind = NOTE
+	from smart_power.sp_core.catalogue_links import tidy_kind
+
+	tidy_kind(doc)  # a picture under the catalogues is a file; a datasheet a datasheet (22-12-2026)
 	doc.audience = audience_of(doc)  # who sees it in a customer's folder (22-12-2026)
 	_keep_file(doc)
 
@@ -847,6 +853,13 @@ def files(section: str | None = None, search: str | None = None, kind: str | Non
 	if search and search.strip():
 		like = f"%{search.strip()}%"
 		or_filters = {field: ("like", like) for field in ("title", "brand", "model", "notes")}
+		# a catalogue is found by the name, code or model of an item it is for too (22-12-2026)
+		from smart_power.sp_core.catalogue_links import files_of_items
+
+		item_or = {f: ("like", like) for f in ("name", "item_name", "sp_model")}
+		by_item = files_of_items(frappe.get_all("Item", or_filters=item_or, pluck="name"))
+		if by_item:
+			or_filters["name"] = ("in", list(by_item))
 	rows = frappe.get_all(FILE, filters, FILE_FIELDS, or_filters=or_filters, order_by="title asc")
 	shown = file_seer(all_sections=all_sections)
 	rows = [r for r in rows if shown(r)]
@@ -865,7 +878,13 @@ def files(section: str | None = None, search: str | None = None, kind: str | Non
 		)
 	)
 	names = {n: s.section_name for n, s in all_sections.items()}
-	return [{**_row(r, names, versions), "thumb": thumbs.get(r.file)} for r in rows]
+	tied = {}  # the items of the price list each file is for (22-12-2026)
+	on_page = {"parent": ("in", [r.name for r in rows] or [""])}
+	for link in frappe.get_all("SP Library File Item", on_page, ["parent"]):
+		tied[link.parent] = tied.get(link.parent, 0) + 1
+	return [
+		{**_row(r, names, versions), "thumb": thumbs.get(r.file), "items": tied.get(r.name, 0)} for r in rows
+	]
 
 
 # a sheet's or a document's first lines, shown small beside it as a picture of what is in it

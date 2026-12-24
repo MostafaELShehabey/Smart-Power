@@ -151,6 +151,8 @@ doctype_js = {
 	"Supplier": "public/js/supplier.js",
 	# how far a vehicle is from its oil change (SP-106)
 	"Vehicle": "public/js/vehicle.js",
+	# the item's catalogues and datasheets from the database (22-12-2026)
+	"Item": "public/js/item.js",
 }
 
 doctype_tree_js = {
