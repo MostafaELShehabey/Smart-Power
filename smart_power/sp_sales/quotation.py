@@ -418,3 +418,9 @@ def _can_approve(case) -> bool:
 	from smart_power.sp_sales.followers import is_follower
 
 	return is_follower(case.name, user)
+
+
+def can_handle(case) -> bool:
+	"""Who sends a quote of the case and discounts it: its quote creator too, who does not mark the
+	agreed one."""
+	return frappe.session.user == case.quote_creator or _can_approve(case)

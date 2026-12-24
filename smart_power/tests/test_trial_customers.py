@@ -9,15 +9,18 @@ from frappe.utils import add_days, now_datetime
 from smart_power.devtools import trial_customers as trial
 from smart_power.sp_sales.quotation import approve_version
 from smart_power.tests.test_case import make_case
-from smart_power.tests.test_quotation_case import quote_for
-from smart_power.tests.utils import make_customer
+from smart_power.tests.utils import load_erpnext_test_data, make_customer, make_quotation
+
+load_erpnext_test_data()
 
 
 class TestTrialCustomers(IntegrationTestCase):
 	def setUp(self):
 		self.customer = make_customer("01009990771", "عميل المسح")
 		self.case = make_case(customer=self.customer)
-		self.quote = quote_for(self.case)
+		self.quote = make_quotation(save=False, case=self.case.name)
+		self.quote.party_name = self.customer
+		self.quote.insert()
 		self.quote.submit()
 		for patcher in (
 			patch.object(trial, "CASES", (self.case.name,)),
