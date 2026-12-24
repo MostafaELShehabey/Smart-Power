@@ -25,7 +25,8 @@ DOCUMENT_TYPES = ("pdf",)
 DATASHEET_WORDS = re.compile(r"data[\s_-]*sheet|داتا\s*شيت", re.IGNORECASE)
 MIN_MODEL = 3  # sp-allow-number: a shorter model («5») is found in too many titles
 SUGGESTIONS = 40  # sp-allow-number: the items offered at most
-GOOD, SAME_BRAND = 2, 1  # the model in the title; the brand only
+GOOD, SAME_BRAND = 2, 1  # sp-allow-number: a suggestion's rank: the model in the title; the brand only
+PATH_SEP = " › "  # noqa: RUF001 - the path's sign, as the page writes it
 # the groups whose items have a catalogue or datasheet (the accessories, cables and pipes have none)
 CATALOGUE_GROUPS = (
 	"ألواح شمسية",
@@ -90,9 +91,12 @@ def item_files(item: str) -> list[dict]:
 	all_sections = lib.sections()
 	reads = {n for n, (r, _u) in lib.rights(all_sections=all_sections).items() if r}
 	seen = lib.file_seer(all_sections=all_sections)
-	titles = {(r.section, r.title) for r in frappe.get_all(
-		lib.FILE, {"name": ("in", list(files_of_items([item])) or [""])}, ["section", "title"]
-	)}
+	titles = {
+		(r.section, r.title)
+		for r in frappe.get_all(
+			lib.FILE, {"name": ("in", list(files_of_items([item])) or [""])}, ["section", "title"]
+		)
+	}
 	rows = []
 	for section, title in titles:
 		latest = frappe.get_all(
@@ -102,11 +106,16 @@ def item_files(item: str) -> list[dict]:
 			limit=1,
 		)
 		if latest and section in reads and seen(latest[0]):
-			rows.append({**latest[0], "where": " › ".join(
-				all_sections[n].section_name for n in reversed(lib._up_to(section, all_sections))
-			)})
+			rows.append(
+				{
+					**latest[0],
+					"where": PATH_SEP.join(
+						all_sections[n].section_name for n in reversed(lib._up_to(section, all_sections))
+					),
+				}
+			)
 	order = {CATALOGUE: 0, DATASHEET: 1}
-	return sorted(rows, key=lambda r: (order.get(r["kind"], 2), r["title"]))
+	return sorted(rows, key=lambda r: (order.get(r["kind"], len(order)), r["title"]))  # the rest after them
 
 
 @frappe.whitelist()
@@ -146,10 +155,7 @@ def suggest(name: str) -> list[dict]:
 			continue
 		scored.append((score, it))
 	scored.sort(key=lambda s: (-s[0], s[1].item_name or ""))
-	out = [
-		{**it, "match": score >= GOOD, "linked": it.name in linked}
-		for score, it in scored[:SUGGESTIONS]
-	]
+	out = [{**it, "match": score >= GOOD, "linked": it.name in linked} for score, it in scored[:SUGGESTIONS]]
 	shown = {r["name"] for r in out}
 	out += [{"name": code, "linked": True, "match": False} for code in linked - shown]
 	return out
