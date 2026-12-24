@@ -131,6 +131,15 @@ class TestDiscounts(IntegrationTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			give_discount(self.quote.name, amount=100)
 
+	def test_the_quote_creator_discounts_by_the_creators_limit(self):
+		# not lost with marking the agreed quote, which is no longer the creator's (24-12-2026)
+		creator = make_user("sp.disc.creator@example.com", ("quote_creator",))
+		frappe.db.set_value("SP Case", self.case, "quote_creator", creator)
+		frappe.set_user(creator)
+		self.assertEqual(discount_options(self.quote.name)["limit_pct"], 4)
+		give_discount(self.quote.name, amount=100)
+		self.assertEqual(flt(self.doc().discount_amount), 100)
+
 	def test_removing_the_discounts_restores_the_total(self):
 		give_discount(self.quote.name, amount=400)
 		doc = self.doc()

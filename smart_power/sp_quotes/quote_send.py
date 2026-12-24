@@ -109,7 +109,7 @@ def check_technical(doc, reason: str | None) -> None:
 
 
 def _check_can_send(doc, case) -> None:
-	from smart_power.sp_sales.quotation import _can_approve
+	from smart_power.sp_sales.quotation import can_handle
 
 	if not doc.get("sp_case"):
 		frappe.throw(_("Only a quote linked to a case is sent from here."))
@@ -119,7 +119,7 @@ def _check_can_send(doc, case) -> None:
 		frappe.throw(
 			_("Case {0} is {1}; its quotes are not sent any more.").format(case.name, _(case.status))
 		)
-	if not _can_approve(case):
+	if not can_handle(case):
 		frappe.throw(
 			_("Only the case's followers, its quote creator or the admin can send a quote."),
 			frappe.PermissionError,
