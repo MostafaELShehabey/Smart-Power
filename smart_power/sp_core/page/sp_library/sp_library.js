@@ -22,6 +22,9 @@ const SP_LIB_FOLDER_KINDS = {
 	"عروض اسعار": "Price Quote",
 	نماذج: "Template",
 };
+// the files' rows drawn at a time, the next ones when the end of the table comes into view: thousands at
+// once froze the page for 40 seconds (24-12-2026)
+const SP_LIB_ROWS = 50; // sp-allow-number: rows drawn at a time
 const SP_LIB_UPLOADS_AT_ONCE = 3; // sp-allow-number: files a folder import sends at the same time
 const SP_LIB_UPLOAD_QUIET_S = 120; // sp-allow-number: seconds a file may send nothing more before it is given up
 const SP_LIB_QUOTES = "solar/عروض أسعار"; // the main folder of the customers' quotes (case_archive.ROOT_FOLDER)
@@ -103,6 +106,7 @@ class SPLibrary {
 			.sp-lib-folders.sp-lib-found { flex-direction: column; }
 			.sp-lib-group td { background: var(--subtle-fg); font-weight: bold; color: #1f4678; }
 			.sp-lib-path-sep { color: #f2a23a; margin: 0 4px; }
+			.sp-lib-more { display: block; margin: 12px auto; }
 			.sp-lib-thumb { width: 84px; text-align: center; }
 			.sp-lib-viewer { position: fixed; inset: 0; z-index: 1060; background: rgba(15, 25, 40, 0.92); display: flex; flex-direction: column; } /* sp-allow-number: a layer and a colour */
 			.sp-lib-viewer-bar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; color: #fff; background: #1f4678; }
@@ -154,7 +158,8 @@ class SPLibrary {
 			fieldtype: "Select",
 			options: [{ value: "", label: __("All kinds") }],
 			default: "",
-			change: () => this.refresh(),
+			// not when load_tree puts the same kind back: the whole list was asked for twice
+			change: () => (this.kind.get_value() || "") !== (this.asked_kind || "") && this.refresh(),
 		});
 		this.page.set_primary_action(__("Upload Files"), () => this.upload(), "upload");
 		this.page.add_inner_button(__("Write a Note"), () => this.write_note());
@@ -326,11 +331,47 @@ class SPLibrary {
 	}
 
 	async refresh() {
-		const { message: rows } = await frappe.call({
-			method: `${SP_LIB_API}.files`,
-			args: { section: this.section, search: this.search.get_value(), kind: this.kind.get_value() },
-		});
-		this.draw_files(rows || []);
+		if (!this.data) return; // load_tree asks for the files once the folders are known
+		const args = { section: this.section, search: this.search.get_value(), kind: this.kind.get_value() };
+		this.asked_kind = args.kind;
+		const view = JSON.stringify(args);
+		const asked = (this.asked = {}); // the last one asked for
+		// another folder: its folders at once, before its files come
+		if (this.view !== view) this.draw_waiting();
+		let rows;
+		try {
+			rows = (await frappe.call({ method: `${SP_LIB_API}.files`, args })).message || [];
+		} catch (e) {
+			if (this.asked === asked) this.$files.find(".sp-lib-waiting").remove();
+			throw e;
+		}
+		if (this.asked !== asked) return; // a late answer is not drawn over the folder opened after it
+		// the same list again, after a delete or an upload: as far down as it was drawn
+		this.draw_files(rows, this.view === view ? this.drawn : 0);
+		this.view = view;
+	}
+
+	draw_waiting() {
+		this.view = null;
+		this.clear_files();
+		if (!(this.search.get_value() || "").trim()) this.draw_folders_in();
+		$('<p class="text-muted sp-lib-waiting"></p>').text(__("Loading...")).appendTo(this.$files);
+	}
+
+	clear_files() {
+		if (this.seen) this.seen.disconnect(); // the rows that go are not watched any more
+		this.seen = null;
+		this.$files.empty();
+		const section = this.section && this.by_name[this.section];
+		if (section && section.description) $('<p class="text-muted"></p>').text(section.description).appendTo(this.$files);
+	}
+
+	// with no side tree, the folders are the way in: the main sections when none is picked
+	draw_folders_in() {
+		const open = this.section && this.by_name[this.section];
+		const folders = this.section ? this.children[this.section] || [] : this.roots();
+		const can_make = open ? !!open.can_upload : !!this.data.is_manager;
+		this.draw_folders(folders, __("Folders in It"), false, can_make);
 	}
 
 	// the sections inside a section (inside every section when none), at any depth
@@ -387,12 +428,10 @@ class SPLibrary {
 		}
 	}
 
-	draw_files(rows) {
-		const esc = frappe.utils.escape_html;
-		this.$files.empty();
+	draw_files(rows, at_least) {
+		this.clear_files();
+		this.drawn = 0;
 		const term = (this.search.get_value() || "").trim().toLowerCase();
-		const section = this.section && this.by_name[this.section];
-		if (section && section.description) $(`<p class="text-muted">${esc(section.description)}</p>`).appendTo(this.$files);
 		if (term) {
 			// a search: the folders whose name has it, then the files, each with the path it is in
 			const folders = this.inside(this.section).filter((s) => s.section_name.toLowerCase().includes(term));
@@ -405,11 +444,7 @@ class SPLibrary {
 			const files_found = __("Files Found ({0})", [rows.length]);
 			$(`<div class="sp-lib-heading"></div>`).text(files_found).appendTo(this.$files);
 		} else {
-			// with no side tree, the folders are the way in: the main sections when none is picked
-			const folders = this.section ? this.children[this.section] || [] : this.roots();
-			const open = this.section && this.by_name[this.section];
-			const can_make = open ? !!open.can_upload : !!this.data.is_manager;
-			this.draw_folders(folders, __("Folders in It"), false, can_make);
+			this.draw_folders_in();
 			if (!rows.length) {
 				$(`<p class="text-muted">${__("No files here yet.")}</p>`).appendTo(this.$files);
 				return;
@@ -420,26 +455,50 @@ class SPLibrary {
 				<th>${__("Title")}</th><th>${__("Preview")}</th>
 				<th>${__("Date of the File")}</th><th>${__("Registered On")}</th><th>${__("Version")}</th><th></th>
 			</tr></thead><tbody></tbody></table>`).appendTo(this.$files);
-		const $body = $table.find("tbody");
+		this.$body = $table.find("tbody");
 		// grouped by their folder, in the tree's order, the folder's path over each group
-		const place = (r) => (r.section in this.order ? this.order[r.section] : Object.keys(this.order).length);
+		const end = Object.keys(this.order).length;
+		const place = (r) => (r.section in this.order ? this.order[r.section] : end);
 		// the folder opened last on top, then the others in the tree's order (21-12-2026); the one open now
 		// is not counted, so coming back up from a folder puts that folder's table first
 		const opened = this.opened();
 		const last = (r) => (r.section === this.section ? 0 : opened[r.section] || 0);
 		// in each folder the newest file on top, by the date of the file (Eng. Mohamed, 21-12-2026)
+		const { compare } = new Intl.Collator(); // as localeCompare, made once for the whole list
 		rows.sort(
 			(a, b) =>
 				last(b) - last(a) ||
 				place(a) - place(b) ||
-				(b.doc_date || "").localeCompare(a.doc_date || "") ||
-				a.title.localeCompare(b.title)
+				compare(b.doc_date || "", a.doc_date || "") ||
+				compare(a.title, b.title)
 		);
-		this.shown = rows; // the order the viewer's arrows follow
-		let group = null;
+		this.shown = rows; // the order the viewer's arrows follow: all of them, drawn or not
+		this.group = null;
+		this.$more = $('<button class="btn btn-default btn-sm sp-lib-more"></button>')
+			.on("click", () => this.draw_more())
+			.appendTo(this.$files);
+		this.draw_more(at_least);
+	}
+
+	// the next files of the list, then the ones after them once the button under the table is seen
+	draw_more(at_least) {
+		const next = this.shown.slice(this.drawn, this.drawn + Math.max(at_least || 0, SP_LIB_ROWS));
+		this.drawn += next.length;
+		this.draw_rows(next);
+		if (this.drawn >= this.shown.length) {
+			this.$more.remove();
+			return;
+		}
+		this.$more.text(__("Show more files ({0} of {1})", [this.drawn, this.shown.length]));
+		this.when_seen(this.$more[0], () => this.draw_more());
+	}
+
+	draw_rows(rows) {
+		const esc = frappe.utils.escape_html;
+		const $body = $(document.createDocumentFragment()); // put in the page once, not row by row
 		rows.forEach((row) => {
-			if (row.section !== group) {
-				group = row.section;
+			if (row.section !== this.group) {
+				this.group = row.section;
 				$(`<tr class="sp-lib-group"><td colspan="6">📁 ${this.path_html(row.section) || esc(row.section_name)}</td></tr>`)
 					.css("cursor", "pointer")
 					.on("click", () => this.open(row.section))
@@ -512,6 +571,7 @@ class SPLibrary {
 					.appendTo($actions);
 			}
 		});
+		this.$body.append($body);
 	}
 
 	async missing_catalogues() {
