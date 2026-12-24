@@ -1,0 +1,300 @@
+"""«سجل العروض», the quotes by year and month, and each quote's files (Eng. Mohamed, 24-12-2026)."""
+
+import json
+
+import frappe
+from frappe.tests import IntegrationTestCase
+
+from smart_power.sp_core import library as lib
+from smart_power.sp_sales import case_archive, quotes_register
+from smart_power.sp_sales.board import intends_to_proceed
+from smart_power.sp_sales.followup import mark_lost
+from smart_power.sp_sales.quotation import new_version
+from smart_power.tests.test_quotation_case import case_for_test_customer, quote_for
+from smart_power.tests.utils import make_user
+
+
+def page_of(content: bytes, kind: str) -> bytes:
+	"""A small PDF or picture that holds the content."""
+	import io
+
+	from PIL import Image
+	from pypdf import PdfWriter
+
+	stream = io.BytesIO()
+	if kind == "jpg":
+		Image.new("RGB", (8, 8)).save(stream, "JPEG", comment=content)
+		return stream.getvalue()
+	writer = PdfWriter()
+	writer.add_blank_page(width=72, height=72)
+	writer.add_metadata({"/Title": content.hex()})
+	writer.write(stream)
+	return stream.getvalue()
+
+
+class TestQuotesRegister(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.creator = make_user("sp.qr.creator@example.com", ("quote_creator",))
+		cls.owner = make_user("sp.qr.owner@example.com", ("lead_intake", "customer_followup"))
+		if not frappe.db.exists(lib.SECTION, {"local_folder": case_archive.ROOT_FOLDER}):
+			frappe.get_doc(
+				{
+					"doctype": lib.SECTION,
+					"section_name": "عروض الأسعار",
+					"local_folder": case_archive.ROOT_FOLDER,
+				}
+			).insert(ignore_permissions=True)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	def quote(self, date: str | None = None):
+		case = case_for_test_customer(follow_up_owner=self.owner, quote_creator=self.creator)
+		doc = quote_for(case)
+		if date:
+			frappe.db.set_value("Quotation", doc.name, "transaction_date", date)
+		return doc
+
+	def places(self, **kw) -> dict:
+		"""{quote: (year, month)} of what the register shows."""
+		data = quotes_register.register(**kw)
+		return {q["name"]: (m["year"], m["month"]) for m in data["months"] for q in m["quotes"]}
+
+	def upload(self, name: str, content: bytes) -> str:
+		if name.endswith(
+			(".pdf", ".jpg")
+		):  # the upload reads these: a real one, the same for the same content
+			content = page_of(content, name.rsplit(".", 1)[-1])
+		doc = {"doctype": "File", "file_name": name, "content": content, "is_private": 1}
+		return frappe.get_doc(doc).insert(ignore_permissions=True).file_url
+
+	def test_the_years_and_the_months_newest_first(self):
+		old, march, may = self.quote("2024-05-10"), self.quote("2025-03-10"), self.quote("2025-05-20")
+		data = quotes_register.register(year=2025)
+		years = [y["year"] for y in data["years"]]
+		self.assertEqual(years, sorted(years, reverse=True))
+		self.assertLessEqual({2024, 2025}, set(years))
+		months = [m["month"] for m in data["months"]]
+		self.assertEqual(months, sorted(months, reverse=True))
+		shown = self.places(year=2025)
+		self.assertEqual((shown[march.name], shown[may.name]), ((2025, 3), (2025, 5)))
+		self.assertNotIn(old.name, shown)
+
+	def test_a_new_version_stays_in_the_month_the_quote_was_opened_in(self):
+		first = self.quote()
+		first.submit()
+		frappe.db.set_value("Quotation", first.name, "transaction_date", "2025-02-03")
+		second = new_version(first.name)
+		shown = self.places(year=2025)
+		self.assertEqual(shown.get(second), (2025, 2))
+		self.assertNotIn(first.name, shown)  # one row for the quote
+		names = [v["name"] for v in quotes_register.quote(second)["versions"]]
+		self.assertEqual(names, [second, first.name])
+
+	def test_the_total_is_the_last_quotes(self):
+		first = self.quote()
+		first.submit()
+		second = new_version(first.name)
+		for name, values in (
+			(first.name, {"sp_is_approved": 1, "sp_is_latest": 1, "rounded_total": 100}),
+			(second, {"sp_is_latest": 1, "rounded_total": 200}),
+		):
+			frappe.db.set_value("Quotation", name, values)
+		rows = [q for m in quotes_register.register(search=first.sp_case)["months"] for q in m["quotes"]]
+		self.assertEqual([(q["name"], q["total"]) for q in rows], [(second, 200)])
+
+	def test_the_search_looks_in_every_year(self):
+		old = self.quote("2024-05-10")
+		self.assertEqual(self.places(search=old.name, year=2025), {old.name: (2024, 5)})
+
+	def test_the_files_put_on_a_quote_open_each_to_who_may_see_it(self):
+		doc = self.quote()
+		tag = frappe.generate_hash(length=8)
+		frappe.set_user(self.creator)
+		for name in (f"تحليل {tag}.xlsx", f"تحليل {tag}.pdf"):
+			url = self.upload(name, name.encode())
+			quotes_register.add_files(doc.name, json.dumps([url]))
+		seen = quotes_register.quote(doc.name)
+		self.assertTrue(seen["can_add"])
+		# a sheet and a PDF of one name are both kept
+		self.assertEqual({f["type"] for f in seen["files"]}, {"xlsx", "pdf"})
+		# whoever follows the customer up sees the PDF, not the sheet with the cost
+		frappe.set_user(self.owner)
+		self.assertEqual({f["type"] for f in quotes_register.quote(doc.name)["files"]}, {"pdf"})
+		# the same file again is not kept twice
+		frappe.set_user(self.creator)
+		quotes_register.add_files(doc.name, json.dumps([self.upload(f"copy {tag}.pdf", name.encode())]))
+		self.assertEqual(len(quotes_register.quote(doc.name)["files"]), 2)
+
+	def test_a_sheet_attached_to_the_quote_is_not_shown_without_the_cost(self):
+		doc = self.quote()
+		attached = {"attached_to_doctype": "Quotation", "attached_to_name": doc.name, "is_private": 1}
+		tag = frappe.generate_hash(length=8)
+		file = {"doctype": "File", "file_name": f"{tag}.xlsx", "content": tag, **attached}
+		frappe.get_doc(file).insert(ignore_permissions=True)
+		frappe.set_user(self.creator)
+		self.assertEqual([f["title"] for f in quotes_register.quote(doc.name)["files"]], [tag])
+		frappe.set_user(self.owner)
+		self.assertEqual(quotes_register.quote(doc.name)["files"], [])
+
+	def test_only_the_quotes_people_add_files(self):
+		doc = self.quote()
+		other = make_user("sp.qr.other@example.com", ("quote_creator",))
+		frappe.set_user(other)
+		url = self.upload("x.pdf", b"x")
+		with self.assertRaises(frappe.PermissionError):
+			quotes_register.add_files(doc.name, json.dumps([url]))
+
+	def test_the_days_of_a_quote_in_their_order(self):
+		doc = self.quote("2025-07-01")
+		case = doc.sp_case
+		values = {"creation": "2025-06-28 10:00:00", "status": "Lost", "lost_on": "2025-07-20"}
+		frappe.db.set_value("SP Case", case, values, update_modified=False)
+		for name, day in (("b", "2025-07-09"), ("a", "2025-07-07")):
+			call = {"doctype": "SP Call Log", "name": f"{case}-{name}", "case": case}
+			frappe.get_doc({**call, "call_time": f"{day} 12:00:00"}).db_insert()
+		sent = {"doctype": "SP Quote Send Log", "name": f"{case}-s", "case": case, "quotation": doc.name}
+		frappe.get_doc({**sent, "sent_at": "2025-07-05 09:00:00"}).db_insert()
+		wanted = [
+			("Request", 0, "2025-06-28"),
+			("Quote", 1, "2025-07-01"),
+			("Sent", 1, "2025-07-05"),  # the version sent
+			("Follow-up", 1, "2025-07-07"),
+			("Follow-up", 2, "2025-07-09"),
+			("Lost", 0, "2025-07-20"),
+		]
+		months = quotes_register.register(year=2025)["months"]
+		row = next(q for m in months for q in m["quotes"] if q["name"] == doc.name)
+		for events in (row["events"], quotes_register.quote(doc.name)["events"]):
+			self.assertEqual([(e["event"], e["number"], e["date"]) for e in events], wanted)
+
+	def test_a_closed_quote_leaves_the_open_ones_and_stays_in_its_month(self):
+		closed, still_open = self.quote("2025-09-10"), self.quote("2025-09-02")
+		frappe.set_user(self.creator)
+		mark_lost(closed.sp_case, "Lost Reason-REFUSED", "price")  # its creator closes it too
+		frappe.set_user("Administrator")
+		shown = self.places()
+		self.assertIn(still_open.name, shown)
+		self.assertNotIn(closed.name, shown)
+		month = next(m for m in quotes_register.register(year=2025)["months"] if m["month"] == 9)
+		names = [q["name"] for q in month["quotes"]]
+		# open and closed together, by their day, the newest first
+		self.assertLess(names.index(closed.name), names.index(still_open.name))
+		seen = quotes_register.quote(closed.name)
+		self.assertEqual((seen["step"], seen["refused"]["note"]), ("Lost", "price"))
+		self.assertFalse(seen["can_close"])
+		# only the admin opens it again
+		frappe.set_user(self.creator)
+		with self.assertRaises(frappe.PermissionError):
+			quotes_register.reopen(closed.name)
+		frappe.set_user("Administrator")
+		quotes_register.reopen(closed.name)
+		self.assertIn(closed.name, self.places())
+
+	def test_the_steps_of_a_quote(self):
+		doc = self.quote()
+		step = lambda: quotes_register.quote(doc.name)["step"]  # noqa: E731
+		self.assertEqual(step(), "Making")
+		frappe.set_user(self.owner)
+		with self.assertRaises(frappe.PermissionError):
+			quotes_register.finish(doc.name)
+		frappe.set_user(self.creator)
+		quotes_register.finish(doc.name)
+		self.assertEqual(step(), "To Send")
+		told = {"for_user": self.owner, "document_name": doc.sp_case}
+		self.assertTrue(frappe.db.exists("Notification Log", told))
+		frappe.set_user("Administrator")
+		doc.reload()
+		doc.submit()
+		self.assertEqual(step(), "To Follow")
+		call = {"doctype": "SP Call Log", "name": f"{doc.sp_case}-c", "case": doc.sp_case}
+		frappe.get_doc({**call, "call_time": frappe.utils.now_datetime()}).db_insert()
+		self.assertEqual(step(), "Followed")
+
+	def test_an_accepted_quote_is_closed_before_its_deposit(self):
+		doc = self.quote()
+		doc.submit()
+		# the agreed quote is marked by whoever follows it up, not by its creator
+		frappe.set_user(self.creator)
+		self.assertFalse(quotes_register.quote(doc.name)["can_accept"])
+		with self.assertRaises(frappe.PermissionError):
+			intends_to_proceed(doc.sp_case, doc.name)
+		frappe.set_user(self.owner)
+		intends_to_proceed(doc.sp_case, doc.name)
+		self.assertEqual(quotes_register.quote(doc.name)["step"], "Accepted")
+		frappe.set_user("Administrator")
+		self.assertNotIn(doc.name, self.places())
+
+	def test_a_closed_quote_still_opens_to_everyone_who_could_open_it(self):
+		"""Eng. Mohamed, 24-12-2026: closing ends the work, not the reading. Refused, accepted or in
+		the projects, whoever saw the quote and its files sees them still, each by their own rights."""
+		doc = self.quote("2025-09-10")
+		frappe.set_user(self.creator)
+		urls = [self.upload(f"history {doc.name}.{kind}", kind.encode()) for kind in ("xlsx", "pdf", "jpg")]
+		quotes_register.add_files(doc.name, json.dumps(urls))
+
+		def seen(user):
+			frappe.set_user(user)
+			shown = quotes_register.quote(doc.name)
+			listed = doc.name in self.places(year=2025) and doc.name in self.places(search=doc.name)
+			files = sorted((f["title"], f["type"]) for f in shown["files"])
+			frappe.set_user("Administrator")
+			return listed, files, len(shown["versions"])
+
+		users = (self.creator, self.owner, "Administrator")
+		before = {user: seen(user) for user in users}
+		self.assertTrue(all(listed and files for listed, files, _versions in before.values()))
+		for values in (
+			{"status": "Lost"},
+			{"status": "Draft", "intends_to_proceed_on": frappe.utils.now_datetime()},
+			{"status": "Won"},
+		):
+			frappe.db.set_value("SP Case", doc.sp_case, values)
+			case_archive.folder_of(frappe.get_doc("SP Case", doc.sp_case))  # a won case's folder moves
+			for user in users:
+				with self.subTest(user=user, **values):
+					self.assertEqual(seen(user), before[user])
+
+	def test_a_change_after_the_sending_goes_round_again(self):
+		"""Eng. Mohamed, 24-12-2026: changed, sent and followed up, like the first quote."""
+		doc = self.quote()
+		doc.submit()
+		frappe.db.set_value("SP Case", doc.sp_case, {"status": "Sent to customer"})
+		frappe.set_user(self.owner)
+		with self.assertRaises(frappe.MandatoryError):
+			quotes_register.ask_change(doc.name, " ")
+		quotes_register.ask_change(doc.name, "a bigger pump")
+		seen = quotes_register.quote(doc.name)
+		self.assertEqual((seen["step"], seen["now"]["stage"]), ("Revising", "Revision"))
+		self.assertFalse(seen["done"]["made"])
+		self.assertIn("Revision", [e["event"] for e in seen["events"]])
+		self.assertFalse(seen["can_change"])  # asked for already
+
+		frappe.set_user(self.creator)
+		self.assertTrue(quotes_register.quote(doc.name)["can_version"])
+		second = new_version(doc.name)
+		seen = quotes_register.quote(second)
+		self.assertEqual((seen["step"], seen["version"], seen["can_finish"]), ("Revising", 2, True))
+		self.assertFalse(quotes_register.quote(doc.name)["can_version"])  # it has its next one
+		quotes_register.finish(second)
+		seen = quotes_register.quote(second)
+		self.assertEqual((seen["step"], seen["now"]["stage"]), ("To Send", "Send"))
+		frappe.set_user("Administrator")
+		frappe.get_doc("Quotation", second).submit()
+		seen = quotes_register.quote(second)
+		self.assertEqual((seen["step"], seen["now"]["stage"]), ("To Follow", "Follow-up"))
+
+	def test_an_accepted_quote_may_be_changed_before_its_contract(self):
+		doc = self.quote()
+		doc.submit()
+		frappe.db.set_value("SP Case", doc.sp_case, {"status": "Follow-up"})
+		frappe.set_user(self.owner)
+		intends_to_proceed(doc.sp_case, doc.name)
+		quotes_register.ask_change(doc.name, "two more panels")
+		frappe.set_user("Administrator")
+		case = ["intends_to_proceed_on", "accepted_quotation"]
+		self.assertEqual(frappe.db.get_value("SP Case", doc.sp_case, case), (None, None))
+		self.assertFalse(frappe.db.get_value("Quotation", doc.name, "sp_is_approved"))
+		self.assertIn(doc.name, self.places())  # with the open ones again

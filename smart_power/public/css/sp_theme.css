@@ -224,6 +224,14 @@ body.sp-one-menu .body-sidebar-top { flex: 0 0 auto !important; min-height: 0; }
 .sp-home-card.indicator-border-orange { border-inline-start-color: var(--orange-500, #f97316); }
 .sp-home-card.indicator-border-green { border-inline-start-color: var(--green-500, #16a34a); }
 .sp-home-card-value { font-size: 1.4em; font-weight: 600; margin: 6px 0 2px; }
+/* the late customers, above the cards */
+.sp-home-late { margin-bottom: 20px; }
+.sp-home-late h5 { font-weight: bold; }
+.sp-home-late-steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.sp-home-late-steps .btn.btn-default.active { background: var(--sp-navy); color: #fff; }
+.sp-home-late-table { overflow-x: auto; border-inline-start: 4px solid var(--red-500, #e03636); }
+.sp-home-late-table table { margin: 0; }
+.sp-home-late-table td:last-child { white-space: nowrap; color: var(--red-600, #c0392b); font-weight: bold; }
 
 /* Record pattern (SP-45): the status bar's steps, the current one in gold */
 /* gaps without Bootstrap gap utilities */

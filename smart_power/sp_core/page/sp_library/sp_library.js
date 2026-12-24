@@ -670,7 +670,9 @@ class SPLibrary {
 		dialog.show();
 	}
 
-	// to WhatsApp, Drive, mail or any app of the device, through its share sheet, the file not opened.
+	// to WhatsApp, Drive, mail or any app of the device, the file not opened: a phone's share sheet, or
+	// our window of ways on a computer (sp.send_file; its share sheet opened WhatsApp's Windows program,
+	// which stayed on its first screen, Eng. Mohamed, 24-12-2026).
 	// The file is fetched when the pointer comes over the button, so it is ready by the press; if it
 	// took too long for the browser to share it, a second press sends it. A browser that cannot share
 	// files, or refuses a file that was ready, downloads it instead.
@@ -700,6 +702,10 @@ class SPLibrary {
 			file = await this.prepare(row);
 		} finally {
 			$button.prop("disabled", false);
+		}
+		if (!sp.on_phone()) {
+			sp.send_file(file);
+			return;
 		}
 		const data = { files: [file], title: row.title };
 		if (!(navigator.canShare && navigator.canShare(data))) {

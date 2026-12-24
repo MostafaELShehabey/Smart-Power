@@ -14,6 +14,7 @@ GROUPS = (
 	"Requests & Customers",
 	"Follow-up",
 	"Quotes",
+	"Design and Pricing Tools",
 	"Stations",
 	"Purchasing",
 	"Inventory",
@@ -98,10 +99,18 @@ class TestShell(IntegrationTestCase):
 	def test_the_design_tools_show_to_the_quote_creator_only(self):
 		# T1 design tools (SP-65): the follow-up lead sees the quotes, not the tools
 		creator = make_user("sp.shell.creator@example.com", ("quote_creator",))
-		self.assertIn("Design Tools", rail(creator)["Quotes"])
-		self.assertNotIn("Template Calibration", rail(creator)["Quotes"])  # SP-183: admin only
+		self.assertIn("Design Tools", rail(creator)["Design and Pricing Tools"])
+		# SP-183: admin only
+		self.assertNotIn("Template Calibration", rail(creator)["Design and Pricing Tools"])
 		lead = make_user("sp.shell.lead@example.com", ("followup_all",))
-		self.assertNotIn("Design Tools", rail(lead)["Quotes"])
+		self.assertNotIn("Design Tools", rail(lead).get("Design and Pricing Tools", []))
+
+	def test_the_quotes_menu_holds_the_quotes_only(self):
+		# Eng. Mohamed, 24-12-2026: the tools have their own menu, and the quotes open by year and month
+		admin = make_user("sp.shell.admin@example.com", ("admin",))
+		groups = rail(admin)
+		self.assertEqual(groups["Quotes"], ["Quote Queue", "Quotes Register"])
+		self.assertIn("Chassis Calculator", groups["Design and Pricing Tools"])
 
 	def test_our_screens_open_in_our_menus(self):
 		# Eng. Mohamed, 24-12-2026: the quotes opened with ERPNext's menus in place of ours

@@ -5190,3 +5190,110 @@ Only the admin and whoever follows up the quote mark the agreed quote.,اللي 
 "The quote agreed with the customer: option {0}, version {1} of case {2}.",ده العرض المتفق عليه مع العميل: الاختيار {0}، النسخة {1} من الطلب {2}.
 The quote agreed with the customer is another version: {0} (version {1}).,العرض المتفق عليه مع العميل نسخة تانية: {0} (النسخة {1}).
 "Mark this quote as the one agreed with the customer? The contract is made from it, and the other versions stay in the history.",تعليم العرض ده كالعرض المتفق عليه مع العميل؟ العقد هيتعمل منه، وباقي النسخ هتفضل في الهيستوري.
+Quotes Register,سجل العروض
+Design and Pricing Tools,أدوات التصميم والتسعير
+List with Filters,قائمة بالفلاتر
+"Search all the years: the customer, the mobile or the quote's number",دوّر في كل السنين: اسم العميل أو الموبايل أو رقم العرض
+No quotes here.,مفيش عروض هنا.
+Quotes: {0},عدد العروض: {0}
+Add Files,إضافة ملفات
+No files on this quote yet.,لسه مفيش ملفات على العرض ده.
+"Only the quote's creator, whoever follows it up and the admin add files to it.",اللي بيضيف ملفات على العرض هو اللي عمله أو اللي بيتابعه أو الأدمن بس.
+Request Opened On,تاريخ فتح الطلب
+Quote Date,تاريخ عرض السعر
+Size,القدرة
+Contracted On,تاريخ التعاقد
+Fifth Follow-up,تاريخ المتابعة الخامسة
+First Follow-up,تاريخ المتابعة الأولى
+Follow-up No. {0},تاريخ المتابعة رقم {0}
+Fourth Follow-up,تاريخ المتابعة الرابعة
+Quote Sent On,تاريخ إرسال عرض السعر
+Second Follow-up,تاريخ المتابعة التانية
+Third Follow-up,تاريخ المتابعة التالتة
+Version {0} of the Quote,تاريخ النسخة {0} من العرض
+{0} more dates,و{0} تواريخ تانية جوه العرض
+Quote Total,إجمالي عرض السعر
+Accepted On,تاريخ قبول العرض
+"Accepted, in the projects",تم القبول، راح للتنفيذ
+"Accepted, waiting for the deposit",تم القبول، مستني الدفعة المقدمة
+All the Quotes Made for the Customer,كل العروض اللي اتعملت للعميل
+Being followed up,تحت المتابعة
+Close the Quote,قفل العرض
+"Done, to be sent",العرض جاهز، مستني الإرسال
+Followed Up,المتابعة
+Hybrid Station,محطة هايبرد
+Kind of Station,نوع النظام
+Log a Follow-up,تسجيل متابعة
+Off-Grid Station,محطة أوف جريد
+On-Grid Station,محطة أون جريد
+Only the admin opens a closed quote again.,الأدمن بس هو اللي بيفتح عرض مقفول تاني.
+Only the quote's creator and the admin say it is done.,اللي عمل العرض أو الأدمن بس هو اللي بيقول إنه خلص.
+Open It Again,إعادة فتح العرض
+Open Quotes,العروض المفتوحة
+Open this closed quote again?,نفتح العرض المقفول ده تاني؟
+Quote Done On,تاريخ الانتهاء من العرض
+Quote Finished On,تاريخ الانتهاء من العرض
+Refused,تم الرفض
+Refused On,تاريخ رفض العرض
+Say the quote is done? Whoever follows the customer up is told to go on with it.,العرض خلص؟ اللي بيتابع العميل هيوصله إشعار علشان يكمّل.
+Sending to the Customer,الإرسال للعميل
+"Sent, to be followed up",اتبعت، مستني المتابعة
+Solar Power with a Pump,طاقة شمسية + طلمبة
+The Customer Accepted,العميل وافق على العرض
+The Customer Refused or Apologised,العميل رفض أو اعتذر
+"The Files: the price analysis, the quotes and the photos",الملفات: تحليل السعر والعروض والصور
+The Folder in the Database,الفولدر في قاعدة البيانات
+The Quote Is Closed,قفل العرض
+The Quote Is Done,تم عمل العرض
+The customer apologised,العميل اعتذر
+The customer refused the quote,العميل رفض العرض
+The quote is being made,العرض بيتعمل
+The quote is done.,تم عمل العرض.
+The quote of {0} is done: {1},عرض {0} خلص: {1}
+The quote was opened again.,العرض اتفتح تاني.
+The quote's creator said it is done.,اللي عمل العرض قال إنه خلص.
+"Whoever follows the customer up or the admin marks the agreed quote first, then you can close it as accepted.",اللي بيتابع العميل أو الأدمن بيعلّم العرض المتفق عليه الأول، وبعدها تقدر تقفله بالقبول.
+Why It Was Refused,سبب الرفض
+Quote Accepted,تم القبول
+Making the Quote,عمل العرض
+Changing the Quote,تعديل العرض للعميل
+Collecting the Deposit,تحصيل الدفعة المقدمة
+Collecting the Rest,تحصيل باقي المبلغ
+Confirming the Deposit,تأكيد استلام الدفعة المقدمة
+Contract Due Within (days),ميعاد عمل العقد (أيام من قبول العميل)
+Days from the contract to the deposit; after them the customer is flagged late. 0: never.,عدد الأيام من العقد لحد تحصيل الدفعة المقدمة، وبعدها العميل بياخد علامة حمرا. صفر: من غير علامة.
+Days from the customer's acceptance to the contract; after them the customer is flagged late. 0: never.,عدد الأيام من قبول العميل لحد عمل العقد، وبعدها العميل بياخد علامة حمرا. صفر: من غير علامة.
+Deposit Due Within (days),ميعاد تحصيل الدفعة المقدمة (أيام من العقد)
+Due On,ميعاده
+Following the Customer Up,متابعة العميل
+It Was Due On,كان ميعاده
+Late Customers,العملاء المتأخرين
+Late: {0},متأخر: {0}
+Making the Contract,عمل العقد
+No late customers.,مفيش عملاء متأخرين.
+Nobody took it yet,لسه محدش استلمه
+Sending the Quote,إرسال العرض للعميل
+Show All,عرض الكل
+The Admin,الأدمن
+Waiting At,واقف عند
+Waiting On,واقف على مين
+"A copy of the quote, to change here",نسخة من العرض أعدّل فيها هنا
+Change Asked For On,تاريخ طلب التعديل
+Change No. {0} in Execution,تعديل رقم {0} أثناء التنفيذ
+Change in Execution,تعديل أثناء التنفيذ
+Changes in Execution,التعديلات أثناء التنفيذ
+Its Value,القيمة
+Make the Changed Version,عمل النسخة المعدّلة
+Only whoever works on the quote asks for a change to it.,اللي شغالين على العرض بس هم اللي بيسجلوا طلب تعديل عليه.
+Items Removed,اللي اتحذف
+The Contract Now,إجمالي العقد بعد التعديلات
+The Customer Wants a Change,العميل طلب تعديل
+The contract is made already: the change is made on the contract.,العقد اتعمل خلاص، فالتعديل بيتعمل على العقد نفسه.
+The quote is being changed,العرض بيتعدّل
+"The quote is open again, and the agreed one is marked again after the change.",العرض هيرجع مفتوح، والعرض المتفق عليه يتعلّم من جديد بعد التعديل.
+Upload the changed sheet and PDF,رفع الشيت والـ PDF بعد التعديل
+Version {0} Finished On,تاريخ الانتهاء من النسخة {0}
+Version {0} Sent On,تاريخ إرسال النسخة {0}
+What does the customer want changed?,العميل عايز يعدّل إيه؟
+Write what the customer wants changed.,اكتب العميل عايز يعدّل إيه.
+Items Added,اللي اتضاف

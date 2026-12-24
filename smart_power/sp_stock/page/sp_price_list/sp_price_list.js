@@ -899,86 +899,7 @@ class SPPriceList {
 			freeze_message: __("Making the PDF…"),
 		});
 		const bytes = Uint8Array.from(atob(made.content), (c) => c.charCodeAt(0));
-		this.send_file(new File([bytes], made.file_name, { type: "application/pdf" }));
-	}
-
-	// WhatsApp, Drive, Bluetooth or any other app (Eng. Mohamed, 22-12-2026). A phone's share sheet
-	// has them all and takes the file itself. A computer's browser may not put a file in WhatsApp or
-	// send it by Bluetooth: there the file is downloaded, WhatsApp opened, and the last step said.
-	// Each opens straight from the press, as a browser asks.
-	send_file(file) {
-		const esc = frappe.utils.escape_html;
-		const data = { files: [file], title: file.name };
-		const can_share = !!(navigator.canShare && navigator.canShare(data));
-		const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-		const share = async () => {
-			try {
-				await navigator.share(data);
-			} catch (e) {
-				if (e.name !== "AbortError") frappe.msgprint(esc(e.message));
-			}
-		};
-		const download = () => {
-			const url = URL.createObjectURL(file);
-			Object.assign(document.createElement("a"), { href: url, download: file.name }).click();
-		};
-		const by_phone = phone && can_share;
-		const whatsapp = () => {
-			if (by_phone) return share();
-			window.open("https://web.whatsapp.com/", "_blank", "noopener");
-			download();
-			say(__("The file was downloaded and WhatsApp opened: pick the chat, then drag the file into it or attach it."));
-		};
-		const drive = async () => {
-			if (by_phone) return share();
-			if (!window.showSaveFilePicker) {
-				window.open("https://drive.google.com/drive/my-drive", "_blank", "noopener");
-				download();
-				say(__("The file was downloaded and Drive opened: drag the file into the folder you want."));
-				return;
-			}
-			// the Drive's folder on the computer syncs by itself; the browser opens on it next time (id)
-			try {
-				const handle = await window.showSaveFilePicker({
-					id: "sp-drive",
-					suggestedName: file.name,
-					types: [{ description: "PDF", accept: { "application/pdf": [".pdf"] } }],
-				});
-				const out = await handle.createWritable();
-				await out.write(file);
-				await out.close();
-				say(__("Saved. If the folder is in «My Drive», it goes up to Drive by itself."));
-			} catch (e) {
-				if (e.name !== "AbortError") frappe.msgprint(esc(e.message));
-			}
-		};
-		const bluetooth = () => {
-			if (by_phone) return share();
-			download();
-			say(__("The file was downloaded: right-click it, then «Send to», then «Bluetooth device»."));
-		};
-		const dialog = new frappe.ui.Dialog({
-			title: __("Send With"),
-			fields: [{ fieldtype: "HTML", fieldname: "ways" }],
-		});
-		const $box = dialog.fields_dict.ways.$wrapper.empty();
-		$(`<p></p>`).append($("<b></b>").append($("<bdi></bdi>").text(file.name))).appendTo($box);
-		const $ways = $(`<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;"></div>`).appendTo($box);
-		const $said = $(`<div class="alert alert-info" style="margin-top: 12px;"></div>`).hide().appendTo($box);
-		const say = (text) => $said.text(text).show();
-		const ways = [
-			["💬", __("WhatsApp"), whatsapp],
-			["☁️", __("Google Drive"), drive],
-			["📶", __("Bluetooth"), bluetooth],
-		];
-		if (can_share) ways.push(["📤", __("Other Apps"), share]);
-		ways.forEach(([icon, label, press]) =>
-			$(`<button type="button" class="btn btn-default" style="padding: 14px;"></button>`)
-				.text(`${icon} ${label}`)
-				.on("click", press)
-				.appendTo($ways)
-		);
-		dialog.show();
+		sp.send_file(new File([bytes], made.file_name, { type: "application/pdf" }));
 	}
 
 	// the PDF made, then a press on «Choose Where to Save» opens the laptop's «Save as» to pick its
@@ -1029,7 +950,7 @@ class SPPriceList {
 		dialog.show();
 	}
 
-	// the PDF saved: said, with a press to open it and a press to send it (send_file)
+	// the PDF saved: said, with a press to open it and a press to send it (sp.send_file)
 	async saved_print(saved) {
 		const esc = frappe.utils.escape_html;
 		const bytes = saved.content
@@ -1050,7 +971,7 @@ class SPPriceList {
 			primary_action_label: `📤 ${__("Send")}`,
 			primary_action: () => {
 				dialog.hide();
-				this.send_file(file);
+				sp.send_file(file);
 			},
 		});
 		dialog.show();

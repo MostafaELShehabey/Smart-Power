@@ -290,3 +290,17 @@ class TestChangeOrder(IntegrationTestCase):
 				co.contract_lines(station.name)  # the site does not change the contract
 		finally:
 			frappe.set_user("Administrator")
+
+	def test_the_change_shows_with_the_customers_quote(self):
+		"""Eng. Mohamed, 24-12-2026: what was added and removed in execution, on the customer's file."""
+		from smart_power.sp_sales import quotes_register
+
+		station = self.station()
+		frappe.db.set_value("SP Case", station.case, {"status": "Won", "won_on": today()})
+		self.change(station, [(PANEL, -2, 0), (OTHER, 3, 100)])
+		shown = quotes_register.quote(station.quotation_accepted)
+		self.assertTrue(shown["project"]["can_change"])
+		[change] = shown["project"]["changes"]
+		self.assertEqual([flt(line["qty"]) for line in change["lines"]], [-2, 3])
+		self.assertEqual(flt(shown["project"]["agreed"]), 200000 - 2 * 5000 + 3 * 100)
+		self.assertIn("Change", [e["event"] for e in shown["events"]])

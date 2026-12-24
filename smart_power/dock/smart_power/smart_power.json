@@ -40,6 +40,14 @@
   {
    "added": 0,
    "hidden": 0,
+   "icon": "calculator",
+   "link_to": "Design and Pricing Tools",
+   "link_type": "Sidebar",
+   "title": "Design and Pricing Tools"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
    "icon": "zap",
    "link_to": "Stations",
    "link_type": "Sidebar",
@@ -94,7 +102,7 @@
    "title": "Admin Studio"
   }
  ],
- "modified": "2026-11-19 15:00:00.000000",
+ "modified": "2026-12-24 14:00:00.000000",
  "modified_by": "Administrator",
  "name": "smart_power",
  "owner": "Administrator",
