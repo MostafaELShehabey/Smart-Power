@@ -105,14 +105,55 @@ $(document).on("page-change", () => smart_power.shell.init());
 smart_power.menu = {
 	TRIES: 40, // sp-allow-number: times it looks for the sidebar and the dock on a fresh load
 	WAIT: 250, // sp-allow-number: ms between two looks
+	// always at hand, whichever menu is open (Eng. Mohamed, 24-12-2026)
+	HOME: "Smart Power",
+	SHORTCUTS: ["sp-price-list", "sp-library"],
 
 	init() {
 		if (!document.querySelector(".body-sidebar-container")) return;
+		this.keep_our_menus();
 		// Frappe draws the sidebar again for each menu, and moves "active" between the dock's buttons
 		if (!this.observer) this.observer = new MutationObserver(() => this.queue());
 		this.init_observer();
 		this.draw();
 		this.retry();
+	},
+
+	// A screen that one of our menus lists opens in that menu, also from an address that names ERPNext's
+	// (desk/selling/quotation, a saved link): there its menus took the place of all of ours.
+	keep_our_menus() {
+		const sidebar = frappe.app.sidebar;
+		if (!sidebar || !sidebar.shell_for_route || sidebar.sp_keeps_menus) return;
+		sidebar.sp_keeps_menus = true;
+		const ours = new Set(((frappe.boot.dock || {}).smart_power || []).map((row) => row.link_to));
+		const shell_for_route = sidebar.shell_for_route;
+		sidebar.shell_for_route = function (route) {
+			const shell = shell_for_route.call(this, route);
+			if (ours.has(shell)) return shell;
+			const own = this.canonical_shell_for(route);
+			return ours.has(own) ? own : shell;
+		};
+		sidebar.refresh(); // the page open now was placed before this
+	},
+
+	// the price list and the database, as rows; none where the open menu lists them itself
+	shortcuts() {
+		const sidebars = frappe.boot.module_sidebars || {};
+		if (frappe.app.sidebar.current_module === this.HOME || !sidebars[this.HOME]) return [];
+		return sidebars[this.HOME].items
+			.filter((item) => this.SHORTCUTS.includes(item.link_to))
+			.map((item) =>
+				$(`<a href="#" class="sp-menu" role="button"></a>`)
+					.toggleClass("active", frappe.get_route()[0] === item.link_to)
+					.append(
+						$(`<span class="dock-item-icon"></span>`).html(frappe.utils.icon(item.icon, "sm")),
+						$(`<span class="sp-menu-label sidebar-item-label"></span>`).text(__(item.label))
+					)
+					.on("click", (e) => {
+						e.preventDefault();
+						frappe.set_route(item.link_to);
+					})
+			);
 	},
 
 	// A form opened directly (a link, a refresh) gets its dock's buttons after its sidebar, and
@@ -143,7 +184,8 @@ smart_power.menu = {
 		const $buttons = $(".dock .dock-items > .dock-item");
 		if (!$sidebar.length || !$items.length || !$buttons.length) return;
 		const active = $buttons.filter(".active").attr("aria-label") || "";
-		const key = `${active}|${$buttons.length}`;
+		const page = this.SHORTCUTS.find((name) => name === frappe.get_route()[0]) || "";
+		const key = `${active}|${$buttons.length}|${page}`;
 		// already drawn for this menu, around the items Frappe drew now
 		if ($sidebar.find(".sp-menus").length && this.key === key && $items.prev(".sp-menus").length) return;
 		this.key = key;
@@ -151,6 +193,7 @@ smart_power.menu = {
 		$sidebar.find(".sp-menus").remove();
 		const $before = $(`<div class="sp-menus"></div>`);
 		const $after = $(`<div class="sp-menus"></div>`);
+		$before.append(this.shortcuts());
 		let passed = false;
 		$buttons.each((i, button) => {
 			const $button = $(button);

@@ -50,6 +50,16 @@ class TestShell(IntegrationTestCase):
 		admin = make_user("sp.shell.admin@example.com", ("admin",))
 		self.assertEqual(list(rail(admin)), list(GROUPS))
 
+	def test_the_screens_not_used_now_are_hidden_from_everyone(self):
+		# Eng. Mohamed, 24-12-2026: campaigns, importing leads and the media library
+		unused = {"Campaigns", "Import Leads", "Media Library"}
+		admin = make_user("sp.shell.admin@example.com", ("admin",))
+		marketing = make_user("sp.shell.marketing@example.com", profile_keys("SP Marketing and Quotes"))
+		for user in ("Administrator", admin, marketing):
+			items = set(rail(user)["Requests & Customers"])
+			self.assertFalse(unused & items, user)
+			self.assertLessEqual({"Cases", "Customers", "Leads"}, items, user)
+
 	def test_the_store_keeper_sees_only_home_inventory_purchasing_and_his_tasks(self):
 		# محمد جابر: main store keeper and installation technician
 		jaber = make_user("sp.shell.jaber@example.com", profile_keys("SP Store and Installations"))
@@ -92,6 +102,28 @@ class TestShell(IntegrationTestCase):
 		self.assertNotIn("Template Calibration", rail(creator)["Quotes"])  # SP-183: admin only
 		lead = make_user("sp.shell.lead@example.com", ("followup_all",))
 		self.assertNotIn("Design Tools", rail(lead)["Quotes"])
+
+	def test_our_screens_open_in_our_menus(self):
+		# Eng. Mohamed, 24-12-2026: the quotes opened with ERPNext's menus in place of ours
+		admin = make_user("sp.shell.admin@example.com", ("admin",))
+		frappe.set_user(admin)
+		try:
+			boot = frappe._dict(
+				module_sidebars=get_module_sidebars(),
+				dock=resolve_dock(),
+				canonical_shell={
+					"DocType": {"Quotation": "Selling", "Customer": "Selling", "Account": "Accounts"},
+					"Page": {"sp-library": "Smart Power"},
+				},
+			)
+			apply_to_boot(boot)
+		finally:
+			frappe.set_user("Administrator")
+		doctypes = boot.canonical_shell["DocType"]
+		self.assertEqual(doctypes["Quotation"], "Quotes")
+		self.assertEqual(doctypes["Customer"], "Requests & Customers")
+		self.assertEqual(doctypes["Account"], "Accounts")  # none of our menus lists it
+		self.assertEqual(boot.canonical_shell["Page"]["sp-library"], "Smart Power")
 
 
 class TestNewMenuAndCounts(IntegrationTestCase):

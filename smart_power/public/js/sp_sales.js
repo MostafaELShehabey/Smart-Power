@@ -177,6 +177,7 @@ sp.sales.send_quote = async function (quotation, docstatus, on_done) {
 				options: opts.formats,
 				default: opts.default,
 				reqd: 1,
+				hidden: opts.outside ? 1 : 0, // made outside the system: its own PDF goes
 			},
 			{
 				fieldname: "channel",
@@ -190,7 +191,9 @@ sp.sales.send_quote = async function (quotation, docstatus, on_done) {
 				fieldname: "note",
 				fieldtype: "HTML",
 				options: `<p class="text-muted small">${frappe.utils.escape_html(
-					docstatus === 0
+					opts.outside
+						? __("The customer gets the PDF that was uploaded with the quote. Sending freezes this version.")
+						: docstatus === 0
 						? __("Sending freezes this version: it cannot be edited afterwards.")
 						: __("A new PDF is made and logged for this send.")
 				)}</p>`,
@@ -288,6 +291,7 @@ function sp_quote_price_age_fields(price_age) {
 }
 
 async function sp_quote_share(r, channel, quotation) {
+	if (channel === "Sent outside") return; // the customer has it already: only recorded
 	const blob = await (await fetch(r.file_url, { credentials: "same-origin" })).blob();
 	const file = new File([blob], r.file_name, { type: "application/pdf" });
 	// a phone: share the PDF straight to WhatsApp (or any app the user picks)

@@ -43,18 +43,37 @@ class TestQuotationVersions(IntegrationTestCase):
 			(0, 1),
 		)
 
+	def test_an_older_agreed_version_shows_in_the_list_and_on_the_others(self):
+		# the customer chose an older quote, not the last one (Eng. Mohamed, 24-12-2026)
+		v1 = submitted(quote_for(self.case))
+		v2 = submitted(frappe.get_doc("Quotation", new_version(v1.name)))
+		shown = lambda q: frappe.db.get_value("Quotation", q.name, "sp_is_latest")  # noqa: E731
+		self.assertEqual((shown(v1), shown(v2)), (0, 1))
+		approve_version(v1.name)
+		self.assertEqual((shown(v1), shown(v2)), (1, 1))
+		self.assertEqual(frappe.db.get_value("SP Case", self.case.name, "accepted_quotation"), v1.name)
+		other = frappe.get_doc("Quotation", v2.name)
+		other.run_method("onload")
+		self.assertEqual(other.get_onload("sp_agreed"), {"name": v1.name, "version": 1})
+		self.assertTrue(other.get_onload("sp_can_agree"))
+		approve_version(v2.name)  # and back: the older one leaves the list
+		self.assertEqual((shown(v1), shown(v2)), (0, 1))
+
 	def test_draft_cannot_be_approved(self):
 		with self.assertRaises(frappe.ValidationError):
 			approve_version(quote_for(self.case).name)
 
-	def test_only_owner_creator_or_admin_approve(self):
+	def test_only_the_owner_or_the_admin_approve(self):
 		q = submitted(quote_for(self.case))
-		frappe.set_user(self.other)
-		try:
-			with self.assertRaises(frappe.PermissionError):
-				approve_version(q.name)
-		finally:
-			frappe.set_user("Administrator")
+		creator = make_user("sp.ver.creator@example.com", ("quote_creator",))
+		frappe.db.set_value("SP Case", self.case.name, "quote_creator", creator)
+		for user in (self.other, creator):  # its creator does not (Eng. Mohamed, 24-12-2026)
+			frappe.set_user(user)
+			try:
+				with self.assertRaises(frappe.PermissionError):
+					approve_version(q.name)
+			finally:
+				frappe.set_user("Administrator")
 		frappe.set_user(self.owner)
 		try:
 			approve_version(q.name)

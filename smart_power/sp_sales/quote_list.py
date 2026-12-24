@@ -2,8 +2,9 @@
 
 - sp_follow_up_owner, sp_system_type and sp_size (kW or HP) come from the case, so the list can
   show and filter them; a change on the case reaches its quotes.
-- sp_is_latest marks the newest live version of each quote (its chain of versions, sp_root): the
-  list shows only those by default, and a toggle shows every version.
+- sp_is_latest marks the newest live version of each quote (its chain of versions, sp_root), and the
+  version agreed with the customer when it is an older one: the list shows only those by default,
+  and a toggle shows every version.
 - The margin column is the cost permlevel's: the list and its export leave it out for whoever
   may not read it (the follow-up roles).
 """
@@ -58,7 +59,7 @@ def set_list_fields(doc, method=None) -> None:
 	if not values["sp_size"]:
 		values["sp_size"] = size_of(None, doc.get("sp_design_inputs"))
 	doc.update(values)
-	doc.sp_is_latest = 0 if _newer_version(doc) else 1
+	doc.sp_is_latest = 1 if doc.get("sp_is_approved") or not _newer_version(doc) else 0
 
 
 def _newer_version(doc) -> bool:
@@ -85,11 +86,11 @@ def refresh_latest(root: str | None, leaving: str | None = None) -> None:
 	versions = frappe.get_all(
 		QUOTATION,
 		{"sp_root": root, "docstatus": ("<", CANCELLED), "name": ("!=", leaving or "")},
-		["name", "sp_is_latest"],
+		["name", "sp_is_latest", "sp_is_approved"],
 		order_by="sp_version desc, creation desc",
 	)
 	for i, v in enumerate(versions):
-		latest = 1 if i == 0 else 0
+		latest = 1 if i == 0 or v.sp_is_approved else 0
 		if v.sp_is_latest != latest:
 			frappe.db.set_value(QUOTATION, v.name, "sp_is_latest", latest, update_modified=False)
 	# a cancelled version is never the latest

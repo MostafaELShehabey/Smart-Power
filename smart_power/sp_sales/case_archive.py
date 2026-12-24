@@ -3,7 +3,8 @@ folder in «عروض الأسعار», won or lost, so the quotes made on the sy
 the quotes made before it, by year and month.
 
 The folder: عروض الأسعار / <year> / <month> / <customer> - <case>, the year and month of the
-case's request. It holds:
+case's request. A case whose deposit is confirmed is a project: its folder moves by itself to
+عروض الأسعار / مشروعات (Eng. Mohamed, 24-12-2026), and back when the win is undone. It holds:
 - every PDF the customer was sent, each send of each version;
 - every file attached to the case, to its quote versions and to its calls: the Excel sheets,
   the price analysis, the photos, the voice notes;
@@ -31,7 +32,9 @@ from smart_power.sp_core.setup.role_catalogue import COST_ROLES
 CASE, QUOTE, SEND_LOG = "SP Case", "Quotation", "SP Quote Send Log"
 CALL, STATION = "SP Call Log", "SP Station"
 ROOT_FOLDER = "solar/عروض أسعار"
-CLOSED = ("Won", "Lost")
+WON, LOST = "Won", "Lost"
+CLOSED = (WON, LOST)
+PROJECTS = "مشروعات"  # the won cases' folders, first in «عروض الأسعار»
 QUOTE_KIND, CASE_FILE_KIND, PLAIN_KIND = "Price Quote", "Case File", "File"
 MONTHS = (
 	"يناير",
@@ -136,40 +139,55 @@ def project_folder(station: str) -> str:
 
 
 def folder_of(case) -> str | None:
-	"""عروض الأسعار / year / month / customer - case, made as needed; the last one closed."""
+	"""عروض الأسعار / year / month / customer - case, or عروض الأسعار / مشروعات / customer - case for
+	a won one, made as needed; the last one closed."""
 	root = frappe.db.get_value(lib.SECTION, {"local_folder": ROOT_FOLDER})
 	if not root:
 		return None
-	opened = getdate(case.creation)
-	year = _section(root, str(opened.year), opened.year)
-	month = _section(year, MONTHS[opened.month - 1], opened.month)
 	name = "{0} - {1}".format(_customer(case), case.name).replace("/", "-")
-	folder = _case_folder(root, case, name) or _section(month, name, 0, restricted=True)
+	folder = _case_folder(root, case, name) or _section(_above(root, case), name, 0, restricted=True)
 	# who sees it and which of its files goes by the case (library.case_view, 22-12-2026)
 	if frappe.db.get_value(lib.SECTION, folder, "case") != case.name:
 		frappe.db.set_value(lib.SECTION, folder, "case", case.name)
 	return folder
 
 
+def _above(root: str, case) -> str:
+	"""The folder a case's folder is in: the projects' when it is won, else its month's."""
+	if case.status == WON:
+		return _section(root, PROJECTS, 0)
+	opened = getdate(case.creation)
+	year = _section(root, str(opened.year), opened.year)
+	return _section(year, MONTHS[opened.month - 1], opened.month)
+
+
 def _case_folder(root: str, case, name: str) -> str | None:
 	"""The folder the case has already, by its case number: named again when the customer's name
-	changed since, so the case keeps one folder."""
+	changed since, and moved when the case was won or its win undone, so the case keeps one folder."""
 	tail = " - {0}".format(case.name).replace("/", "-")
 	under = "{0}/".format(frappe.db.get_value(lib.SECTION, root, "local_folder"))  # ROOT_FOLDER
 	rows = frappe.get_all(
 		lib.SECTION,
 		{"restricted": 1, "section_name": ("like", "%" + tail), "local_folder": ("like", under + "%")},
-		["name", "section_name", "local_folder"],
+		["name", "section_name", "local_folder", "parent_section"],
 		order_by="creation asc",
 	)
 	found = next((r for r in rows if r.section_name.endswith(tail)), None)
 	if not found:
 		return None
-	if found.section_name != name:
-		above = found.local_folder.rsplit("/", 1)[0]
-		frappe.db.set_value(
-			lib.SECTION, found.name, {"section_name": name, "local_folder": f"{above}/{name}"}
-		)
+	projects = frappe.db.get_value(lib.SECTION, {"parent_section": root, "section_name": PROJECTS})
+	above = found.parent_section
+	if (case.status == WON) != (above == projects):
+		above = _above(root, case)
+	if found.section_name != name or above != found.parent_section:
+		path = "{0}/{1}".format(frappe.db.get_value(lib.SECTION, above, "local_folder"), name)
+		values = {"section_name": name, "parent_section": above, "local_folder": path}
+		frappe.db.set_value(lib.SECTION, found.name, values)
+		# the folders made inside it follow it
+		inside = {"local_folder": ("like", f"{found.local_folder}/%")}
+		for row in frappe.get_all(lib.SECTION, inside, ["name", "local_folder"]):
+			moved = path + row.local_folder[len(found.local_folder) :]
+			frappe.db.set_value(lib.SECTION, row.name, "local_folder", moved)
 	return found.name
 
 

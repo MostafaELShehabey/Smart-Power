@@ -834,6 +834,28 @@ def tree() -> dict:
 	}
 
 
+def agreed_files(names: list[str], all_sections: dict) -> set[str]:
+	"""The files of the quote agreed with the customer, in the customers' folders among these
+	sections (Eng. Mohamed, 24-12-2026): the sheet and the PDF uploaded for it, and each PDF of it the
+	system sent (its title holds the quote's number, case_archive)."""
+	folders = {all_sections[n].get("case"): n for n in names if all_sections[n].get("case")}
+	if not folders:
+		return set()
+	out, agreed = set(), {}
+	for q in frappe.get_all(
+		"Quotation",
+		{"sp_case": ("in", list(folders)), "sp_is_approved": 1, "docstatus": 1},
+		["name", "sp_case", "sp_outside_sheet", "sp_outside_pdf"],
+	):
+		out |= {f for f in (q.sp_outside_sheet, q.sp_outside_pdf) if f}
+		agreed[folders[q.sp_case]] = q.name
+	quotes = {"section": ("in", list(agreed) or [""]), "kind": "Price Quote"}
+	for r in frappe.get_all(FILE, quotes, ["name", "section", "title"]):
+		if agreed[r.section] in cstr(r.title):
+			out.add(r.name)
+	return out
+
+
 @frappe.whitelist()
 def files(section: str | None = None, search: str | None = None, kind: str | None = None) -> list[dict]:
 	"""The latest version of the files of a section and the sections inside it (every section the
@@ -861,6 +883,11 @@ def files(section: str | None = None, search: str | None = None, kind: str | Non
 		if by_item:
 			or_filters["name"] = ("in", list(by_item))
 	rows = frappe.get_all(FILE, filters, FILE_FIELDS, or_filters=or_filters, order_by="title asc")
+	# the agreed quote's files show even when a newer version of the same name took their place
+	agreed = agreed_files(seen, all_sections)
+	older = {**filters, "is_latest": 0, "name": ("in", list(agreed) or [""])}
+	rows += frappe.get_all(FILE, older, FILE_FIELDS, or_filters=or_filters)
+	rows.sort(key=lambda r: (cstr(r.title).lower(), -cint(r.is_latest)))
 	shown = file_seer(all_sections=all_sections)
 	rows = [r for r in rows if shown(r)]
 	versions: dict = {}
@@ -883,7 +910,13 @@ def files(section: str | None = None, search: str | None = None, kind: str | Non
 	for link in frappe.get_all("SP Library File Item", on_page, ["parent"]):
 		tied[link.parent] = tied.get(link.parent, 0) + 1
 	return [
-		{**_row(r, names, versions), "thumb": thumbs.get(r.file), "items": tied.get(r.name, 0)} for r in rows
+		{
+			**_row(r, names, versions),
+			"thumb": thumbs.get(r.file),
+			"items": tied.get(r.name, 0),
+			"agreed": r.name in agreed,
+		}
+		for r in rows
 	]
 
 

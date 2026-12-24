@@ -25,10 +25,16 @@ frappe.ui.form.on("Quotation", {
 		const API = "smart_power.sp_sales.quotation";
 		const option = frm.doc.sp_option_label || "A";
 		const args = [option, frm.doc.sp_version, frm.doc.sp_case];
-		const approved = __("Option {0}, version {1} of case {2}: the approved version.", args); // sp-allow-number: placeholders
+		const approved = __("The quote agreed with the customer: option {0}, version {1} of case {2}.", args); // sp-allow-number: placeholders
 		const plain = __("Option {0}, version {1} of case {2}.", args); // sp-allow-number: placeholders
 		const note = frm.doc.sp_is_approved ? approved : plain;
 		frm.set_intro(note, frm.doc.sp_is_approved ? "green" : "blue");
+		// another version is the agreed one: said on every other version, with a link to it (24-12-2026)
+		const agreed = frm.doc.__onload?.sp_agreed;
+		if (agreed) {
+			const link = `<a href="${frappe.utils.get_form_link("Quotation", agreed.name)}">${frappe.utils.escape_html(agreed.name)}</a>`;
+			frm.set_intro(__("The quote agreed with the customer is another version: {0} (version {1}).", [link, agreed.version]), "orange");
+		}
 		if (frm.doc.sp_needs_repricing) {
 			frm.set_intro(
 				__("Needs repricing: {0}. Make a new version at today's prices.", [
@@ -79,6 +85,11 @@ frappe.ui.form.on("Quotation", {
 			);
 		}
 
+		// a quote made outside the system: its sheet and its PDF, for who may open each (24-12-2026)
+		const outside = frm.doc.__onload?.sp_outside_files || {};
+		if (outside.sp_outside_sheet) frm.add_custom_button(__("Analysis Sheet"), () => window.open(outside.sp_outside_sheet));
+		if (outside.sp_outside_pdf) frm.add_custom_button(__("Customer's PDF"), () => window.open(outside.sp_outside_pdf));
+
 		frm.add_custom_button(__("Quote Builder"), () => frappe.set_route("sp-quote-builder", frm.doc.name));
 
 		frm.add_custom_button(__("New Option"), () =>
@@ -125,8 +136,14 @@ frappe.ui.form.on("Quotation", {
 			});
 		}
 
-		// a sent version's primary button marks it won (SP-45); an expired one keeps this button
-		const approvable = frm.doc.docstatus === 1 && !frm.doc.sp_is_approved && !frm.doc.sp_needs_repricing;
+		// a sent version's primary button marks it agreed (SP-45); any other sent version, an older one
+		// too, has this button. The admin and who follows up the quote only (24-12-2026)
+		const approvable =
+			frm.doc.__onload?.sp_can_agree &&
+			!frm.doc.__onload?.sp_repricing?.can_honor &&
+			frm.doc.docstatus === 1 &&
+			!frm.doc.sp_is_approved &&
+			!frm.doc.sp_needs_repricing;
 		if (approvable && frm.doc.sp_status !== "Sent") {
 			frm.add_custom_button(__("Approve Version"), () => sp_quote_approve(frm));
 		}
@@ -166,7 +183,7 @@ function sp_quote_repricing_buttons(frm) {
 }
 
 function sp_quote_approve(frm) {
-	frappe.confirm(__("Mark this version as the one the customer accepted?"), async () => {
+	frappe.confirm(__("Mark this quote as the one agreed with the customer? The contract is made from it, and the other versions stay in the history."), async () => {
 		await frappe.call({
 			method: "smart_power.sp_sales.quotation.approve_version",
 			args: { quotation: frm.doc.name },
@@ -185,7 +202,7 @@ sp.form.register_primary(
 		Draft: { label: __("Send quote"), action: sp_quote_send },
 		Sent: { label: __("Approve Version"), action: sp_quote_approve },
 	},
-	(frm) => frm.doc.sp_case
+	(frm) => frm.doc.sp_case && (frm.doc.sp_status !== "Sent" || frm.doc.__onload?.sp_can_agree)
 );
 
 const SP_QC_API = "smart_power.sp_quotes.quote_calc";

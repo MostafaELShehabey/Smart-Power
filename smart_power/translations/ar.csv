@@ -122,7 +122,7 @@ Applies To,يُطبق على
 Apply,تطبيق
 Approve,موافقة
 Approve the custody settlement of {0}: {1},وافق على تسوية عهدة {0}: {1}
-Approve Version,اعتماد النسخة
+Approve Version,تعليم كالعرض المتفق عليه
 Approve {0}? Every expense posts to its center.,الموافقة على {0}؟ كل مصروف يُرحّل إلى مركزه.
 Approve {0}? {1} expense(s) go back to the holder.,الموافقة على {0}؟ {1} مصروف يعود لصاحب العهدة.
 Approve: {0}?,اعتماد: {0}؟
@@ -5122,3 +5122,68 @@ Other Apps,برامج تانية
 The file was downloaded and Drive opened: drag the file into the folder you want.,الملف اتحمّل والدرايف اتفتح: اسحب الملف في الفولدر اللي انت عايزه.
 "Saved. If the folder is in «My Drive», it goes up to Drive by itself.",اتحفظ. لو الفولدر جوه «My Drive» هيترفع على الدرايف لوحده.
 "The file was downloaded: right-click it, then «Send to», then «Bluetooth device».",الملف اتحمّل: دوس عليه كليك يمين وبعدين «Send to» وبعدين «Bluetooth device».
+Only the quote creators and the admin add a quote made outside the system.,رفع عرض معمول بره السيستم لعاملين العروض والأدمن بس.
+{0} is not one of the types: {1}.,{0} مش من الأنواع دي: {1}.
+"The sheet could not be opened. Open it in Excel, save it as .xlsx with no password, then upload it.",الشيت مش بيتفتح. افتحه في الإكسل واحفظه .xlsx من غير باسورد، وبعدين ارفعه.
+"No price analysis was found in this sheet: it needs one table with the item, the quantity, the cost price and the sale price. If it has one, open it in Excel, save it, then upload it again.",مالقيتش تحليل سعر في الشيت ده: لازم يكون فيه جدول واحد فيه البند والكمية وسعر التكلفة وسعر البيع. لو موجود، افتح الشيت في الإكسل واحفظه وارفعه تاني.
+The sheet was not read,الشيت ماتقراش
+Choose which price analysis of the sheet this quote is.,اختار أنهي تحليل سعر من الشيت هو العرض ده.
+Enter the quote's total.,اكتب إجمالي العرض.
+"Check the quote's total against the customer's PDF, then confirm it.",راجع إجمالي العرض على ملف الـ PDF بتاع العميل، وبعدين أكّده.
+Added from a sheet made outside the system.,اتضاف من شيت معمول بره السيستم.
+Case {0} is for another customer.,الطلب {0} لعميل تاني.
+Case {0} is {1}; it takes no new version.,الطلب {0} {1}، ومابيقبلش إصدار جديد.
+Choose who follows the customer up.,اختار مين هيتابع العميل.
+Rounding,فرق تقريب
+Add a Quote Made Outside,رفع عرض من بره السيستم
+Read the Sheet,اقرا الشيت
+Pick the Excel sheet and the customer's PDF.,اختار شيت الإكسل وملف الـ PDF بتاع العميل.
+Reading the sheet…,بيقرا الشيت…
+The price analysis sheet (Excel),شيت تحليل السعر (إكسل)
+The customer's quote (PDF),عرض السعر بتاع العميل (PDF)
+Nothing is saved until you look over what was read.,مافيش حاجة بتتحفظ غير لما تراجع اللي اتقرا.
+{0} was not uploaded. Try again.,{0} ماترفعش. جرّب تاني.
+Look Over the Quote,راجع العرض
+The sheet has more than one price analysis: which one is this quote?,الشيت فيه أكتر من تحليل سعر: أنهي واحد هو العرض ده؟
+the total in the PDF,الإجمالي اللي في الـ PDF
+Where the quote goes,العرض ده لـ
+How the customer came,العميل جه إزاي
+The quote's date,تاريخ العرض
+Needed before the quote is sent.,لازم تتحدد قبل إرسال العرض.
+The total in the customer's PDF,الإجمالي في ملف الـ PDF
+I checked the total against the PDF and it is right,راجعت الإجمالي على الـ PDF وهو صح
+Save as a Draft,احفظ مسودة
+Saving the quote…,بيحفظ العرض…
+Quote {0} saved as a draft: {1},العرض {0} اتحفظ مسودة: {1}
+Line in the sheet,البند في الشيت
+Item in the price list,البند في لستة الأسعار
+Not in the price list,مش في لستة الأسعار
+Choose this item,اختار البند ده
+"Alternatives: on the quote, outside its total",عروض بديلة: مع العرض وبره الإجمالي
+"Cost {0}, lines' total {1}.",التكلفة {0}، وإجمالي البنود {1}.
+The lines of the sheet make {0} and the total is {1}: the difference is {2}. Check that every line was read.,بنود الشيت مجموعها {0} والإجمالي {1}: الفرق {2}. راجع إن كل البنود اتقرت.
+This total was not found in the PDF: is it the same quote?,الإجمالي ده مش موجود في الـ PDF: هو نفس العرض؟
+"The PDF's text cannot be read, so the total was not compared with it.",كلام الـ PDF مابيتقريش، فالإجمالي ماتقارنش بيه.
+"{0} lines are not in the price list by the same name: pick their item, or leave them as written.",{0} بنود مش في لستة الأسعار بنفس الاسم: اختار البند بتاعها، أو سيبها زي ما هي مكتوبة.
+A new version of {0} ({1}),إصدار جديد من {0} ({1})
+On the open request {0},على الطلب المفتوح {0}
+A new request,طلب جديد
+The sheet has no mobile: write it.,الشيت مافيهوش موبايل: اكتبه.
+This customer is already on the system.,العميل ده موجود على السيستم.
+A new customer: they are added with the quote.,عميل جديد: هيتضاف مع العرض.
+"They have an open request: for a change to the same quote, choose it.",ليه طلب مفتوح: لو ده تعديل على نفس العرض اختاره.
+They have {0} open requests with a colleague.,ليه {0} طلبات مفتوحة مع زميل.
+Analysis Sheet,شيت التحليل
+Customer's PDF,عرض السعر PDF
+The customer gets the PDF that was uploaded with the quote. Sending freezes this version.,العميل بيوصله ملف الـ PDF اللي اترفع مع العرض. وبعد الإرسال الإصدار ده مابيتعدلش.
+Sent outside,اتبعت من بره السيستم
+Item {0} not found.,البند {0} مش موجود.
+Pick the File,اختار الملف
+The sheet's lines,بنود الشيت
+"These lines have an error instead of a number in the sheet, and were not read: {0}. Fix them in Excel and upload it again.",البنود دي فيها خطأ بدل الرقم في الشيت وماتقرتش: {0}. صلّحها في الإكسل وارفعه تاني.
+The customer's PDF is no longer in the database. Upload the quote again.,ملف الـ PDF بتاع العميل مش موجود في قاعدة البيانات. ارفع العرض تاني.
+Agreed Quote,العرض المتفق عليه
+Only the admin and whoever follows up the quote mark the agreed quote.,اللي بيعلّم العرض المتفق عليه هو الأدمن أو اللي بيتابع العرض بس.
+"The quote agreed with the customer: option {0}, version {1} of case {2}.",ده العرض المتفق عليه مع العميل: الاختيار {0}، النسخة {1} من الطلب {2}.
+The quote agreed with the customer is another version: {0} (version {1}).,العرض المتفق عليه مع العميل نسخة تانية: {0} (النسخة {1}).
+"Mark this quote as the one agreed with the customer? The contract is made from it, and the other versions stay in the history.",تعليم العرض ده كالعرض المتفق عليه مع العميل؟ العقد هيتعمل منه، وباقي النسخ هتفضل في الهيستوري.

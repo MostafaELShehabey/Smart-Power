@@ -265,6 +265,11 @@ def followup_owners() -> list[dict]:
 	co-followers (10-12-2026: whoever takes the request picks any colleague; one picked gets the
 	follow-up role). `lead` marks the follow-up lead (SP Followup All, كاميليا), marketing's default."""
 	frappe.has_permission(CASE, "create", throw=True)
+	return team()
+
+
+def team() -> list[dict]:
+	"""The enabled system users: [{name, full_name, lead}]."""
 	leads = set(_users_with(FOLLOWUP_ALL_ROLE))
 	owners = frappe.get_all(
 		"User",
