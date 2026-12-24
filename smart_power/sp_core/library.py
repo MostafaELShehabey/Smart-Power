@@ -476,12 +476,20 @@ def _check_admin() -> None:
 
 
 def _team() -> list:
-	return frappe.get_all(
+	"""The staff in the admin's order (Staff Order in the settings), the rest by the alphabet."""
+	team = frappe.get_all(
 		"User",
 		filters={"user_type": "System User", "enabled": 1, "name": ("not in", NOT_TEAM)},
 		fields=["name", "full_name"],
 		order_by="full_name asc",
 	)
+	order = cstr(frappe.db.get_single_value("Smart Power Settings", "staff_order")).split("\n")
+	order = [name.strip() for name in order if name.strip()]
+
+	def place(user):
+		return next((n for n, name in enumerate(order) if cstr(user.full_name).startswith(name)), len(order))
+
+	return sorted(team, key=place)
 
 
 def _in_quotes(name: str, all_sections: dict) -> bool:

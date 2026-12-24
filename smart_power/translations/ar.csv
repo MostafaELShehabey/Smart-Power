@@ -5295,3 +5295,5 @@ Version {0} Sent On,تاريخ إرسال النسخة {0}
 What does the customer want changed?,العميل عايز يعدّل إيه؟
 Write what the customer wants changed.,اكتب العميل عايز يعدّل إيه.
 Items Added,اللي اتضاف
+Staff Order,ترتيب الموظفين
+"The staff in this order in a folder's permissions, a name on each line as the user's name starts. Who is not here comes after them, by the alphabet.","ترتيب الموظفين في نافذة صلاحيات الفولدر: اسم في كل سطر زي ما بيبدأ اسم المستخدم. واللي مش مكتوب هنا بييجي بعدهم بالحروف الأبجدية."

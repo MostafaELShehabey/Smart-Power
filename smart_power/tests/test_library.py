@@ -356,6 +356,19 @@ class TestLibrary(IntegrationTestCase):
 		frappe.set_user(self.designer)  # anyone but the admin is refused
 		self.assertRaises(frappe.PermissionError, lib.folder_access, folder)
 
+	def test_the_staff_are_in_the_admins_order(self):
+		folder = make_section("Settings", self.main).name
+		for user, name in (
+			(self.designer, "_B Two"),
+			(self.camelia, "_A Three"),
+			(self.accountant, "_C One"),
+		):
+			frappe.db.set_value("User", user, "full_name", name)
+		frappe.db.set_single_value("Smart Power Settings", "staff_order", "_C\n _B \n\n")
+		shown = [p["user"] for p in lib.folder_access(folder)["people"]]
+		self.assertEqual(shown[:2], [self.accountant, self.designer])
+		self.assertIn(self.camelia, shown[2:])  # not in the order: after them
+
 	def test_a_folder_for_the_admin_only_is_closed_to_the_database_manager_too(self):
 		amira = make_user("sp.lib.amira@example.com", ("database_manager",))
 		notes = make_section("Notes", self.main).name
