@@ -42,7 +42,8 @@ def validate(doc, method=None) -> None:
 	check_case(doc)
 	if not doc.get("sp_quote_creator"):
 		doc.sp_quote_creator = frappe.db.get_value(CASE, doc.sp_case, "quote_creator")
-	if doc.get("_action") == "submit":
+	# a quote made outside the system keeps the date and the validity its PDF says
+	if doc.get("_action") == "submit" and not doc.get("sp_outside_pdf"):
 		# sending a version: it is dated today and valid for Quote Validity (days) from today
 		doc.transaction_date = today()
 		doc.valid_till = None

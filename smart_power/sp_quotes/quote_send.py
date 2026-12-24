@@ -8,7 +8,8 @@ and writes a Quote Send Log row. The first send of the case moves it to "Sent to
 stops the 24 h quote clock (SP-48); the requester and the follow-up owner are told, and the
 follow-up owner gets a call task due after Follow-up Call After (days). A margin outside its
 range is listed for the admin and never stops the send. The browser then shares the PDF to
-WhatsApp (Web Share API on a phone; a download plus WhatsApp Web on a computer).
+WhatsApp (Web Share API on a phone; a download plus WhatsApp Web on a computer). A quote made
+outside the system (outside_quote) goes out as its own PDF, and nothing is printed.
 """
 
 import frappe
@@ -30,7 +31,9 @@ from smart_power.sp_core.services.settings import get_value
 from smart_power.sp_sales import case_archive
 
 CASE, LOG, TASK = "SP Case", "SP Quote Send Log", "SP Task"
-CHANNELS = ("WhatsApp", "In person", "Other")
+# «اتبعت من بره السيستم»: the customer has it already, from the user's own phone
+SENT_OUTSIDE = "Sent outside"
+CHANNELS = ("WhatsApp", "In person", SENT_OUTSIDE, "Other")
 QUOTE_REQUEST, DRAFT_CASE, SENT_CASE = "Quote request", "Draft", "Sent to customer"
 CLOSED = ("Won", "Lost")
 CALL_TASK, REQUEST_TASK, TASK_OPEN = "Follow-up Call", "Quote Request", "Open"
@@ -72,6 +75,8 @@ def send_options(quotation: str) -> dict:
 	return {
 		"formats": formats,
 		"default": default_print_format(),
+		# a quote made outside the system is sent as the PDF it was made with
+		"outside": bool(doc.get("sp_outside_pdf")),
 		"channels": list(CHANNELS),
 		# stale prices: a reason at Warn, no send at Block (SP-63)
 		"price_age": send_check(frappe.get_doc("Quotation", quotation)),
@@ -127,6 +132,7 @@ def send_quote(
 ) -> dict:
 	"""Send a version. `reason`: why it goes out with stale prices of a Warn category (SP-63)."""
 	from smart_power.rules.sales import price_age_hit
+	from smart_power.sp_quotes.outside_quote import customer_pdf
 	from smart_power.sp_quotes.price_age import check_before_send
 
 	doc = frappe.get_doc("Quotation", quotation)
@@ -145,10 +151,14 @@ def send_quote(
 		doc.check_permission("submit")
 		doc.submit()  # the version is frozen: dated today, valid from today (SP-54)
 
-	# the print works on its own copy: before_print strips the cost and the hidden lines from the
-	# quote it is given, for a sender who may not see them, and the margin is checked below (BUG-37)
-	printed = frappe.get_doc("Quotation", doc.name)
-	pdf = frappe.get_print("Quotation", doc.name, print_format, doc=printed, as_pdf=True)
+	pdf = customer_pdf(doc)
+	if pdf:
+		print_format = None  # made outside the system: the customer gets that PDF
+	else:
+		# the print works on its own copy: before_print strips the cost and the hidden lines from the
+		# quote it is given, for a sender who may not see them, and the margin is checked below (BUG-37)
+		printed = frappe.get_doc("Quotation", doc.name)
+		pdf = frappe.get_print("Quotation", doc.name, print_format, doc=printed, as_pdf=True)
 	sends = frappe.db.count(LOG, {"quotation": doc.name})
 	file = frappe.get_doc(
 		{

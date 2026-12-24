@@ -79,6 +79,11 @@ frappe.ui.form.on("Quotation", {
 			);
 		}
 
+		// a quote made outside the system: its sheet and its PDF, for who may open each (24-12-2026)
+		const outside = frm.doc.__onload?.sp_outside_files || {};
+		if (outside.sp_outside_sheet) frm.add_custom_button(__("Analysis Sheet"), () => window.open(outside.sp_outside_sheet));
+		if (outside.sp_outside_pdf) frm.add_custom_button(__("Customer's PDF"), () => window.open(outside.sp_outside_pdf));
+
 		frm.add_custom_button(__("Quote Builder"), () => frappe.set_route("sp-quote-builder", frm.doc.name));
 
 		frm.add_custom_button(__("New Option"), () =>

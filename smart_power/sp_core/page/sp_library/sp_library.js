@@ -24,6 +24,7 @@ const SP_LIB_FOLDER_KINDS = {
 };
 const SP_LIB_UPLOADS_AT_ONCE = 3; // sp-allow-number: files a folder import sends at the same time
 const SP_LIB_UPLOAD_QUIET_S = 120; // sp-allow-number: seconds a file may send nothing more before it is given up
+const SP_LIB_QUOTES = "solar/عروض أسعار"; // the main folder of the customers' quotes (case_archive.ROOT_FOLDER)
 const SP_LIB_SKIPPED = /^(desktop\.ini|thumbs\.db)$|^~\$/i; // the system's own files, never uploaded
 // a file shown small beside its title, by what it is (Eng. Mohamed, 21-12-2026): a picture or a video's
 // first second, else a badge in the colour of its kind
@@ -306,6 +307,12 @@ class SPLibrary {
 		if (this.section && this.data.is_manager) {
 			$(`<button class="btn btn-default btn-sm sp-lib-drop-here">🗑 ${__("Delete This Folder")}</button>`)
 				.on("click", () => this.remove_folder(this.by_name[this.section]))
+				.appendTo(this.$crumbs);
+		}
+		// in «عروض الأسعار»: the same window as the quotes list's (Eng. Mohamed, 24-12-2026)
+		if (this.section && this.folder_of(this.section)?.startsWith(SP_LIB_QUOTES) && sp.outside_quote.allowed()) {
+			$(`<button class="btn btn-default btn-sm">📄 ${__("Add a Quote Made Outside")}</button>`)
+				.on("click", () => sp.outside_quote.open())
 				.appendTo(this.$crumbs);
 		}
 		if (this.section && this.data.is_admin) {

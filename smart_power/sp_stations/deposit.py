@@ -302,6 +302,7 @@ def review_task(station) -> str:
 
 def mark_won(case: str, so) -> None:
 	"""The case Won, its approved version Approved, the case's other versions Superseded."""
+	from smart_power.sp_sales import case_archive
 	from smart_power.sp_sales.quotation import refresh_status
 
 	approved = so.items[0].prevdoc_docname if so.items else None
@@ -317,6 +318,8 @@ def mark_won(case: str, so) -> None:
 		doc = frappe.get_doc(CASE, case)
 		doc.db_set({"status": "Won", "won_on": today()})
 		doc.add_comment("Info", _("Won: the deposit was confirmed."))
+		# its folder moves to the projects' (db_set runs no hook of the case)
+		case_archive.queue(case)
 
 
 # --- 8. notifications --------------------------------------------------------------------------------

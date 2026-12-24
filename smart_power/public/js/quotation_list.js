@@ -46,6 +46,9 @@
 	const erpnext_onload = settings.onload;
 	settings.onload = function (listview) {
 		if (erpnext_onload) erpnext_onload(listview);
+		if (sp.outside_quote.allowed()) {
+			listview.page.add_inner_button(__("Add a Quote Made Outside"), () => sp.outside_quote.open());
+		}
 		listview.sp_versions_button = listview.page.add_inner_button(__("All Versions"), () => sp_q_toggle_versions(listview));
 		if (frappe.model.can_create("Quotation")) {
 			listview.page.add_action_item(__("Duplicate for Customer"), () => {

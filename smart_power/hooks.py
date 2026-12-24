@@ -64,6 +64,8 @@ app_include_js = [
 	_fresh("/assets/smart_power/js/sp_list.js"),
 	_fresh("/assets/smart_power/js/sp_form.js"),
 	_fresh("/assets/smart_power/js/sp_sales.js"),
+	# «رفع عرض من بره السيستم»: from the quotes list and the database (24-12-2026)
+	_fresh("/assets/smart_power/js/sp_outside_quote.js"),
 	# Site photos tagged usable for marketing, on the site log and the station (SP-96, SP-53)
 	_fresh("/assets/smart_power/js/sp_site.js"),
 ]
@@ -314,6 +316,8 @@ doc_events = {
 			"smart_power.rules.sales.margin_onload",
 			# Reprice, and honoring the old price, on a version that needs repricing (SP-170)
 			"smart_power.sp_quotes.repricing.quote_onload",
+			# the sheet and the PDF of a quote made outside the system, for who may open them
+			"smart_power.sp_quotes.outside_quote.quote_onload",
 			# inverter against motor, depth against pipe length: a banner on a draft (SP-169)
 			"smart_power.rules.technical.technical_onload",
 		],

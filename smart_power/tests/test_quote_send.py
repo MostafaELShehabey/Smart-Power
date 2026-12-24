@@ -148,7 +148,7 @@ class TestQuoteSend(IntegrationTestCase):
 		options = send_options(self.quote.name)
 		self.assertEqual(options["default"], "SP Quotation")
 		self.assertIn("SP Quotation", options["formats"])
-		self.assertEqual(options["channels"], ["WhatsApp", "In person", "Other"])
+		self.assertEqual(options["channels"], ["WhatsApp", "In person", "Sent outside", "Other"])
 
 	def test_update_items_cannot_change_a_sent_version(self):
 		# found in the browser check: ERPNext's "Update Items" edits a submitted quote's lines
