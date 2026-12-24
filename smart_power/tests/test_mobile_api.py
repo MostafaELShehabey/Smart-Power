@@ -1,6 +1,7 @@
 """Mobile API v1 (SP-148): sign-in and tokens, a station's site view with no money and only for
 the people on it, the rate limit, stable error codes, sync, tasks and the form schema."""
 
+import time
 from unittest.mock import patch
 
 import frappe
@@ -72,7 +73,11 @@ class TestMobileAPI(IntegrationTestCase):
 	def test_the_next_call_past_the_limit_gets_429(self):
 		self.as_user(self.mostafa)
 		limit = common.RATE_DEFAULT
-		results = [stations.mine() for _ in range(limit + 30)]  # 150 in a minute
+		# the clock held still: 150 calls that cross into the next minute start a new count, and the
+		# test failed now and then (CI, 24-12-2026)
+		with patch.object(common, "time") as clock:
+			clock.time.return_value = time.time()
+			results = [stations.mine() for _ in range(limit + 30)]  # 150 in a minute
 		self.assertIsInstance(results[limit - 1], list)
 		self.assertEqual(results[limit]["error"]["code"], "RATE_LIMITED")
 		self.assertEqual(frappe.local.response.http_status_code, 429)
