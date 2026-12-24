@@ -303,7 +303,7 @@ def review_task(station) -> str:
 def mark_won(case: str, so) -> None:
 	"""The case Won, its approved version Approved, the case's other versions Superseded."""
 	from smart_power.sp_sales import case_archive
-	from smart_power.sp_sales.quotation import refresh_status
+	from smart_power.sp_sales.quotation import refresh_status, show_agreed
 
 	approved = so.items[0].prevdoc_docname if so.items else None
 	if approved:
@@ -313,6 +313,7 @@ def mark_won(case: str, so) -> None:
 		if name != approved:
 			frappe.db.set_value(QUOTE, name, {"sp_superseded": 1, "sp_is_approved": 0}, update_modified=False)
 		refresh_status(name)
+	show_agreed(case)
 	if frappe.db.get_value(CASE, case, "status") != "Won":
 		# the deposit is the decision: no workflow step is skipped by hand, the money decided it
 		doc = frappe.get_doc(CASE, case)

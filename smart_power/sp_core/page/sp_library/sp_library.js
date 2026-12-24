@@ -461,6 +461,8 @@ class SPLibrary {
 					})
 					.appendTo($title);
 			}
+			// the quote agreed with the customer, among all the versions in the folder (24-12-2026)
+			if (row.agreed) $title.append(` <span class="indicator-pill green">${__("Agreed Quote")}</span>`);
 			// the brand and model under the title when there are any: the columns were empty for most files
 			const made = [row.brand, row.model].filter(Boolean).join(" · ");
 			if (made) $('<div class="sp-lib-where"></div>').append($("<bdi></bdi>").text(made)).appendTo($title);

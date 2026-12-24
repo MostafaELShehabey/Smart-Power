@@ -198,12 +198,24 @@ class TestRepricing(IntegrationTestCase):
 	def test_warn_is_for_the_admin_only(self):
 		set_rule(OLD_PRICE_RULE, "Warn")
 		quote = self.flagged()
-		frappe.set_user(self.creator)
+		frappe.set_user(self.owner)
 		try:
 			with self.assertRaises(frappe.ValidationError):
 				approve_version(quote.name, reason="عميل قديم")
 		finally:
 			frappe.set_user("Administrator")
+
+	def test_an_expired_older_version_is_agreed_by_the_admin_with_a_reason(self):
+		# the customer came back to it after its validity (Eng. Mohamed, 24-12-2026)
+		quote = self.sent()
+		frappe.db.set_value("Quotation", quote.name, "valid_till", ago(1))
+		with self.assertRaises(frappe.ValidationError):
+			approve_version(quote.name, reason="رجع للعرض القديم")  # Block
+		set_rule(OLD_PRICE_RULE, "Warn")
+		with self.assertRaises(frappe.ValidationError):
+			approve_version(quote.name)
+		approve_version(quote.name, reason="رجع للعرض القديم")
+		self.assertEqual(self.flag(quote), (0, "Approved"))
 
 	def test_reprice_makes_a_new_version_at_todays_prices(self):
 		quote = self.flagged()

@@ -243,6 +243,20 @@ class TestOutsideQuote(IntegrationTestCase):
 		self.assertEqual(choice["header"]["date"], "2026-12-20")
 		self.assertEqual(shown["system_type"], by_code("System Type", "PUMP"))
 
+	def test_the_agreed_quotes_files_are_marked_among_the_versions(self):
+		quote, _made = self.create()
+		frappe.db.set_value("Quotation", quote.name, {"docstatus": 1, "sp_is_approved": 1})
+		section = frappe.db.get_value(lib.FILE, quote.sp_outside_pdf, "section")
+		# a newer version of the same name takes its place, and it still shows
+		frappe.db.set_value(lib.FILE, quote.sp_outside_pdf, "is_latest", 0)
+		marked = {r["name"]: r["agreed"] for r in lib.files(section=section)}
+		self.assertTrue(marked[quote.sp_outside_pdf])
+		self.assertTrue(marked[quote.sp_outside_sheet])
+		frappe.db.set_value("Quotation", quote.name, "sp_is_approved", 0)
+		marked = {r["name"]: r["agreed"] for r in lib.files(section=section)}
+		self.assertNotIn(quote.sp_outside_pdf, marked)
+		self.assertFalse(marked[quote.sp_outside_sheet])
+
 
 class TestProjectsFolder(IntegrationTestCase):
 	def test_a_won_cases_folder_moves_to_the_projects_and_back(self):

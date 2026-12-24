@@ -303,7 +303,7 @@ def _options(doc) -> list[dict]:
 		QUOTATION,
 		{"sp_case": doc.sp_case, "docstatus": ("<", CANCELLED), "sp_is_latest": 1},
 		["name", "sp_option_label", "sp_version", "rounded_total", "grand_total", "sp_status"],
-		order_by="sp_option_label asc",
+		order_by="sp_option_label asc, sp_version asc",
 	)
 	return [
 		{

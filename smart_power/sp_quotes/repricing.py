@@ -211,8 +211,14 @@ def can_reprice(doc) -> bool:
 
 
 def quote_onload(doc, method=None) -> None:
-	"""Quotation onload: what the form offers on a version that needs repricing."""
-	if not doc.get("sp_case") or not doc.get("sp_needs_repricing"):
+	"""Quotation onload: what the form offers on a version that needs repricing or expired."""
+	expired = (
+		doc.docstatus == 1
+		and not doc.get("sp_is_approved")
+		and doc.get("valid_till")
+		and getdate(doc.valid_till) < getdate(today())
+	)
+	if not doc.get("sp_case") or not (doc.get("sp_needs_repricing") or expired):
 		return
 	level = effective_level(registry()[OLD_PRICE_RULE], get_rule_setting(OLD_PRICE_RULE))
 	doc.set_onload(

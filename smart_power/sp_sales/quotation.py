@@ -337,14 +337,15 @@ def approve_version(quotation: str, reason: str | None = None) -> str:
 	)
 	if not _can_approve(case):
 		frappe.throw(
-			_("Only the case's followers, its quote creator or the admin can approve a version."),
+			_("Only the admin and whoever follows up the quote mark the agreed quote."),
 			frappe.PermissionError,
 		)
 	if case.status in CLOSED_STATUSES:
 		frappe.throw(
 			_("Case {0} is {1}; its approved version cannot change.").format(doc.sp_case, _(case.status))
 		)
-	honored = doc.get("sp_needs_repricing")  # approved at its old prices: the daily check stops (SP-170)
+	# approved at its old prices: the daily check stops (SP-170)
+	honored = doc.get("sp_needs_repricing") or _expired(doc)
 	check_can_approve(doc, reason)
 	for other in frappe.get_all(
 		"Quotation", {"sp_case": doc.sp_case, "sp_is_approved": 1, "name": ("!=", doc.name)}, pluck="name"
@@ -354,24 +355,52 @@ def approve_version(quotation: str, reason: str | None = None) -> str:
 	doc.db_set({"sp_is_approved": 1, "sp_needs_repricing": 0, "sp_old_price_honored": 1 if honored else 0})
 	refresh_status(doc.name)
 	frappe.db.set_value(CASE, doc.sp_case, "accepted_quotation", doc.name)
+	show_agreed(doc.sp_case)
 	touch(doc.sp_case)
 	return doc.name
 
 
+def _expired(doc) -> bool:
+	return bool(doc.get("valid_till") and getdate(doc.valid_till) < getdate(today()))
+
+
 def check_can_approve(doc, reason: str | None = None) -> None:
 	"""An expired version, or one that needs repricing, is not approved: make a new version. The
-	old-price rule's level decides whether the admin may honor a flagged version (SP-170)."""
+	old-price rule's level decides whether the admin may honor it with a reason (SP-170): the
+	customer may come back to an older version after its validity (Eng. Mohamed, 24-12-2026)."""
+	if _expired(doc) and not doc.get("sp_needs_repricing"):
+		doc.sp_needs_repricing = 1  # not saved: what the rule reads
+		doc.sp_repricing_note = _("expired on {0}").format(frappe.format(doc.valid_till, "Date"))
 	if doc.get("sp_needs_repricing"):
 		from smart_power.sp_quotes.repricing import honor_old_price
 
 		honor_old_price(doc, reason)
+
+
+def show_agreed(case: str) -> None:
+	"""The agreed version of a case stays in the quotes list beside the newest one."""
+	from smart_power.sp_sales.quote_list import refresh_latest
+
+	of_case = {"sp_case": case, "sp_root": ("is", "set")}
+	for root in set(frappe.get_all("Quotation", of_case, pluck="sp_root")):
+		refresh_latest(root)
+
+
+def agreed_onload(doc, method=None) -> None:
+	"""Quotation onload: whether this user marks the agreed quote, and which one it is (the other
+	versions of the customer say so too)."""
+	if not doc.get("sp_case"):
 		return
-	if doc.get("valid_till") and getdate(doc.valid_till) < getdate(today()):
-		frappe.throw(
-			_("This version expired on {0}. Make a new version.").format(
-				frappe.format(doc.valid_till, "Date")
-			)
-		)
+	case = frappe.db.get_value(
+		CASE, doc.sp_case, ["name", "status", "follow_up_owner", "accepted_quotation"], as_dict=True
+	)
+	if not case:
+		return
+	doc.set_onload("sp_can_agree", _can_approve(case) and case.status not in CLOSED_STATUSES)
+	agreed = case.accepted_quotation
+	if agreed and agreed != doc.name:
+		version = frappe.db.get_value("Quotation", agreed, "sp_version")
+		doc.set_onload("sp_agreed", {"name": agreed, "version": version})
 
 
 def mark_needs_repricing(quotation: str, note: str) -> None:
@@ -381,9 +410,11 @@ def mark_needs_repricing(quotation: str, note: str) -> None:
 
 
 def _can_approve(case) -> bool:
+	"""The admin and who follows up the quote (its owner or a co-follower), not its creator
+	(Eng. Mohamed, 24-12-2026)."""
 	user = frappe.session.user
 	if user == "Administrator" or set(APPROVE_ROLES) & set(frappe.get_roles(user)):
 		return True
 	from smart_power.sp_sales.followers import is_follower
 
-	return user == case.quote_creator or is_follower(case.name, user)  # a co-follower too
+	return is_follower(case.name, user)

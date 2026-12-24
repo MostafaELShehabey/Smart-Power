@@ -17,7 +17,7 @@
 	};
 	const LATEST = "sp_is_latest";
 
-	settings.add_fields = [...new Set([...(settings.add_fields || []), "sp_status", LATEST, "sp_version"])];
+	settings.add_fields = [...new Set([...(settings.add_fields || []), "sp_status", LATEST, "sp_version", "sp_is_approved"])];
 
 	// the first time the list opens: the latest versions, and a quote creator's own quotes
 	const creator =
@@ -37,6 +37,8 @@
 
 	const erpnext_indicator = settings.get_indicator;
 	settings.get_indicator = function (doc) {
+		// the quote agreed with the customer stands out among its versions (24-12-2026)
+		if (cint(doc.sp_is_approved)) return [__("Agreed Quote"), "green", "sp_is_approved,=,1"];
 		if (doc.sp_status) {
 			return [__(doc.sp_status), SP_Q_COLORS[doc.sp_status] || "gray", `sp_status,=,${doc.sp_status}`];
 		}

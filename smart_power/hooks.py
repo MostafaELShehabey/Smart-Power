@@ -316,6 +316,8 @@ doc_events = {
 			"smart_power.rules.sales.margin_onload",
 			# Reprice, and honoring the old price, on a version that needs repricing (SP-170)
 			"smart_power.sp_quotes.repricing.quote_onload",
+			# which version was agreed with the customer, and who may mark it (24-12-2026)
+			"smart_power.sp_sales.quotation.agreed_onload",
 			# the sheet and the PDF of a quote made outside the system, for who may open them
 			"smart_power.sp_quotes.outside_quote.quote_onload",
 			# inverter against motor, depth against pipe length: a banner on a draft (SP-169)
