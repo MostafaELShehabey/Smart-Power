@@ -107,9 +107,11 @@ class TestQuoteQueue(IntegrationTestCase):
 			self.new.save()
 		self.assertNotIn(self.new.name, [r.name for r in get_queue("All")])
 
-	def test_page_roles(self):
-		roles = {r.role for r in frappe.get_doc("Page", "sp-quote-queue").roles}
-		self.assertEqual(roles, {"SP Quote Creator", "SP Followup All", "SP Admin", "System Manager"})
+	def test_the_queue_is_the_top_of_the_register(self):
+		# Eng. Mohamed, 24-12-2026: one screen; whoever opened the queue opens the register
+		self.assertFalse(frappe.db.exists("Page", "sp-quote-queue"))
+		roles = {r.role for r in frappe.get_doc("Page", "sp-quotes-register").roles}
+		self.assertLessEqual({"SP Quote Creator", "SP Followup All", "SP Admin", "System Manager"}, roles)
 
 
 class TestQueueColumns(IntegrationTestCase):

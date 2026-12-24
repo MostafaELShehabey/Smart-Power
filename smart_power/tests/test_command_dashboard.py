@@ -109,7 +109,9 @@ class TestCommandDashboard(IntegrationTestCase):
 			"SP Case", late, "creation", add_to_date(now_datetime(), hours=-LATE_HOURS), update_modified=False
 		)
 		over = card(self.build(), "over_24h")
-		self.assertEqual((over["route"], over["route_options"]), (["sp-quote-queue"], {"view": "Overdue"}))
+		self.assertEqual(
+			(over["route"], over["route_options"]), (["sp-quotes-register"], {"view": "Overdue"})
+		)
 		overdue = {r["name"] for r in get_queue("Overdue")}
 		self.assertIn(late, overdue)
 		self.assertNotIn(fresh, overdue)

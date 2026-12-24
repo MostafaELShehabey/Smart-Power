@@ -109,7 +109,7 @@ class TestShell(IntegrationTestCase):
 		# Eng. Mohamed, 24-12-2026: the tools have their own menu, and the quotes open by year and month
 		admin = make_user("sp.shell.admin@example.com", ("admin",))
 		groups = rail(admin)
-		self.assertEqual(groups["Quotes"], ["Quote Queue", "Quotes Register"])
+		self.assertEqual(groups["Quotes"], ["Quotes Register"])
 		self.assertIn("Chassis Calculator", groups["Design and Pricing Tools"])
 
 	def test_our_screens_open_in_our_menus(self):

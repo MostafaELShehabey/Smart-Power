@@ -127,7 +127,7 @@ def requests_waiting(user: str) -> dict:
 		"value": count,
 		"indicator": RED if count and limit and oldest >= limit else (ORANGE if count else GREEN),
 		"note": _("Oldest: {0} h").format(oldest) if count else "",
-		"route": ["sp-quote-queue"],
+		"route": ["sp-quotes-register"],
 	}
 
 

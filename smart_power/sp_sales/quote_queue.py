@@ -1,4 +1,5 @@
-"""Q3 quote request queue (SP-48): open requests, oldest first, with their quote clock.
+"""Q3 quote request queue (SP-48): open requests, oldest first, with their quote clock. Its rows are the
+top of «سجل العروض» (quotes_register; Eng. Mohamed, 24-12-2026: one screen, not two).
 
 Every quote creator sees every open request here, so nobody takes one already taken: a
 taken request shows who took it, and Take is off (SP-48). Outside the queue the SP-35 case
@@ -8,7 +9,7 @@ Anyone else gets the rows the case rule lets them see.
 
 import frappe
 from frappe import _
-from frappe.utils import get_fullname
+from frappe.utils import get_fullname, getdate
 
 from smart_power.sp_sales.quote_clock import OVERDUE, amber_seconds_left, clock
 from smart_power.sp_sales.quote_request import (
@@ -75,7 +76,7 @@ def get_queue(view: str = ALL) -> list[dict]:
 		# ask for data, ask for a survey, start the quote: the request's quote creator (or anyone
 		# who may take it) and the admin
 		row["can_act"] = is_admin or (is_creator and row.quote_creator in (None, "", frappe.session.user))
-		row.pop("creation", None)
+		row["opened"] = str(getdate(row.pop("creation")))
 	if view == OVERDUE_VIEW:  # past the quote clock now (AD1's "requests over 24 h", SP-138)
 		rows = [row for row in rows if row["state"] == OVERDUE]
 	return rows
