@@ -50,6 +50,16 @@ class TestShell(IntegrationTestCase):
 		admin = make_user("sp.shell.admin@example.com", ("admin",))
 		self.assertEqual(list(rail(admin)), list(GROUPS))
 
+	def test_the_screens_not_used_now_are_hidden_from_everyone(self):
+		# Eng. Mohamed, 24-12-2026: campaigns, importing leads and the media library
+		unused = {"Campaigns", "Import Leads", "Media Library"}
+		admin = make_user("sp.shell.admin@example.com", ("admin",))
+		marketing = make_user("sp.shell.marketing@example.com", profile_keys("SP Marketing and Quotes"))
+		for user in ("Administrator", admin, marketing):
+			items = set(rail(user)["Requests & Customers"])
+			self.assertFalse(unused & items, user)
+			self.assertLessEqual({"Cases", "Customers", "Leads"}, items, user)
+
 	def test_the_store_keeper_sees_only_home_inventory_purchasing_and_his_tasks(self):
 		# محمد جابر: main store keeper and installation technician
 		jaber = make_user("sp.shell.jaber@example.com", profile_keys("SP Store and Installations"))

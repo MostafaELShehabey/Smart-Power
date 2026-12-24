@@ -105,16 +105,28 @@ ITEM_ROLES = {
 	("Quotes", "Template Calibration"): ADMIN,  # SP-183, it shows costs
 }
 
+# (group, item label) hidden from everyone, the admin too: screens the company does not use now
+# (Eng. Mohamed, 24-12-2026). The screens and their data stay; take a line out to show it again.
+HIDDEN_ITEMS = (
+	("Requests & Customers", "Campaigns"),
+	("Requests & Customers", "Import Leads"),
+	("Requests & Customers", "Media Library"),
+)
+
 
 def _allowed(roles, user_roles: set) -> bool:
 	return roles is EVERYONE or bool(set(roles) & user_roles)
+
+
+def _hidden_in(group: str) -> set[str]:
+	return {label for g, label in HIDDEN_ITEMS if g == group}
 
 
 def visible_groups(user: str | None = None) -> dict[str, set]:
 	"""{group: the item labels hidden in it} for each group the user works in."""
 	user = user or frappe.session.user
 	if user == "Administrator":
-		return {group: set() for group in GROUP_ROLES}
+		return {group: _hidden_in(group) for group in GROUP_ROLES}
 	return groups_for_roles(set(frappe.get_roles(user)))
 
 
@@ -153,6 +165,7 @@ def groups_for_roles(roles: set) -> dict[str, set]:
 			for (g, label), item_roles in ITEM_ROLES.items()
 			if g == group and not _allowed(item_roles, roles) and links.get((g, label)) not in reads
 		}
+		| _hidden_in(group)
 		for group, group_roles in GROUP_ROLES.items()
 		if _allowed(group_roles, roles) or group in opened
 	}
