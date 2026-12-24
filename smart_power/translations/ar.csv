@@ -183,10 +183,10 @@ Brand,الماركة
 Brand Order,ترتيب الماركات
 Brand Priority,أولوية الماركات
 Brand priority,أولوية الماركة
-BTB,BTB
-BTB (Companies),BTB (الشركات)
-BTC,BTC
-BTC (Individuals),BTC (الأفراد)
+BTB,BTB (سعر الشركات)
+BTB (Companies),BTB (سعر الشركات)
+BTC,BTC (سعر العميل النهائي)
+BTC (Individuals),BTC (سعر العميل النهائي)
 Budget,الميزانية
 Bulk confirmation,تأكيد جماعي
 By,بواسطة
@@ -1268,7 +1268,7 @@ Owner,المسؤول
 Owner History,سجل المسؤولين
 Owner Name,اسم المالك
 Owners,المسؤولون
-P1 Cost,تكلفة P1
+P1 Cost,P1 (سعر سمارت باور)
 P1 price,سعر P1
 Page,صفحة
 Paid,المدفوع
