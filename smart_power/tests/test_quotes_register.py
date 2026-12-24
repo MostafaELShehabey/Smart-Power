@@ -1,4 +1,4 @@
-"""«سجل العروض», the quotes by year and month, and each quote's files (Eng. Mohamed, 24-12-2026)."""
+"""«عروض الأسعار», the quotes by year and month, and each quote's files (Eng. Mohamed, 24-12-2026)."""
 
 import json
 

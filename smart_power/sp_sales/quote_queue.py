@@ -1,5 +1,5 @@
 """Q3 quote request queue (SP-48): open requests, oldest first, with their quote clock. Its rows are the
-top of «سجل العروض» (quotes_register; Eng. Mohamed, 24-12-2026: one screen, not two).
+top of «عروض الأسعار» (quotes_register; Eng. Mohamed, 24-12-2026: one screen, not two).
 
 Every quote creator sees every open request here, so nobody takes one already taken: a
 taken request shows who took it, and Take is off (SP-48). Outside the queue the SP-35 case

@@ -15,7 +15,7 @@
    "indent": 0,
    "is_default_module": 0,
    "keep_closed": 0,
-   "label": "Quotes Register",
+   "label": "Quotes",
    "link_to": "sp-quotes-register",
    "link_type": "Page",
    "open_in_new_tab": 0,
@@ -31,7 +31,7 @@
    "indent": 0,
    "is_default_module": 0,
    "keep_closed": 0,
-   "label": "Quotations",
+   "label": "All Quotations",
    "link_to": "Quotation",
    "link_type": "DocType",
    "open_in_new_tab": 0,
@@ -39,7 +39,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-24 20:00:00.000000",
+ "modified": "2026-12-24 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Quotes",
  "name": "Quotes",

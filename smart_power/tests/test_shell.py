@@ -9,9 +9,8 @@ from smart_power.shell import apply_to_boot, get_counts, get_new_menu
 from smart_power.sp_core.setup.role_catalogue import PROFILES
 from smart_power.tests.utils import make_user
 
-GROUPS = (
+GROUPS = (  # «الطلبات والعملاء» is in the quotes for whoever has them (shell.IN_MENU)
 	"Smart Power",
-	"Requests & Customers",
 	"Follow-up",
 	"Quotes",
 	"Design and Pricing Tools",
@@ -57,9 +56,14 @@ class TestShell(IntegrationTestCase):
 		admin = make_user("sp.shell.admin@example.com", ("admin",))
 		marketing = make_user("sp.shell.marketing@example.com", profile_keys("SP Marketing and Quotes"))
 		for user in ("Administrator", admin, marketing):
-			items = set(rail(user)["Requests & Customers"])
-			self.assertFalse(unused & items, user)
-			self.assertLessEqual({"Cases", "Customers", "Leads"}, items, user)
+			groups = rail(user)
+			self.assertIn("Quotes", groups, user)
+			self.assertNotIn("Requests & Customers", groups, user)  # the quotes have its work
+		# محمد حسين takes requests and has no quotes menu: he keeps it
+		hussein = make_user("sp.shell.hussein@example.com", profile_keys("SP Showroom and Winch"))
+		items = set(rail(hussein)["Requests & Customers"])
+		self.assertFalse(unused & items)
+		self.assertLessEqual({"Cases", "Customers", "Leads"}, items)
 
 	def test_the_store_keeper_sees_only_home_inventory_purchasing_and_his_tasks(self):
 		# محمد جابر: main store keeper and installation technician
@@ -72,7 +76,7 @@ class TestShell(IntegrationTestCase):
 	def test_the_call_centre_has_no_admin_or_stock_groups(self):
 		camelia = make_user("sp.shell.camelia@example.com", profile_keys("SP Call Center"))
 		groups = rail(camelia)
-		self.assertIn("Requests & Customers", groups)
+		self.assertIn("Quotes", groups)  # the requests and the customers are there
 		self.assertIn("Follow-up", groups)
 		self.assertFalse({"Admin Studio", "Inventory", "Purchasing", "Finance"} & set(groups))
 
@@ -109,7 +113,14 @@ class TestShell(IntegrationTestCase):
 		# Eng. Mohamed, 24-12-2026: the tools have their own menu, and the quotes open by year and month
 		admin = make_user("sp.shell.admin@example.com", ("admin",))
 		groups = rail(admin)
-		self.assertEqual(groups["Quotes"], ["Quotes Register"])
+		# one screen, named as its menu: the menu opens it with nothing under it (sp_shell.js)
+		self.assertEqual(groups["Quotes"], ["Quotes"])
+		frappe.local.lang = "ar"
+		try:
+			arabic = rail(admin)["Quotes"]
+		finally:
+			frappe.local.lang = "en"
+		self.assertEqual(arabic, ["عروض الأسعار"])
 		self.assertIn("Chassis Calculator", groups["Design and Pricing Tools"])
 
 	def test_our_screens_open_in_our_menus(self):
@@ -130,7 +141,7 @@ class TestShell(IntegrationTestCase):
 			frappe.set_user("Administrator")
 		doctypes = boot.canonical_shell["DocType"]
 		self.assertEqual(doctypes["Quotation"], "Quotes")
-		self.assertEqual(doctypes["Customer"], "Requests & Customers")
+		self.assertEqual(doctypes["Customer"], "Quotes")
 		self.assertEqual(doctypes["Account"], "Accounts")  # none of our menus lists it
 		self.assertEqual(boot.canonical_shell["Page"]["sp-library"], "Smart Power")
 

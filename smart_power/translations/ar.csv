@@ -5190,7 +5190,6 @@ Only the admin and whoever follows up the quote mark the agreed quote.,اللي 
 "The quote agreed with the customer: option {0}, version {1} of case {2}.",ده العرض المتفق عليه مع العميل: الاختيار {0}، النسخة {1} من الطلب {2}.
 The quote agreed with the customer is another version: {0} (version {1}).,العرض المتفق عليه مع العميل نسخة تانية: {0} (النسخة {1}).
 "Mark this quote as the one agreed with the customer? The contract is made from it, and the other versions stay in the history.",تعليم العرض ده كالعرض المتفق عليه مع العميل؟ العقد هيتعمل منه، وباقي النسخ هتفضل في الهيستوري.
-Quotes Register,سجل العروض
 Design and Pricing Tools,أدوات التصميم والتسعير
 List with Filters,قائمة بالفلاتر
 "Search all the years: the customer, the mobile or the quote's number",دوّر في كل السنين: اسم العميل أو الموبايل أو رقم العرض
@@ -5303,3 +5302,5 @@ Late Requests,الطلبات المتأخرة
 "New Requests, No Quote Made Yet",طلبات جديدة لسه ماتعملهاش عرض سعر
 Requests: {0},الطلبات: {0}
 What Does It Need?,ناقصه إيه؟
+All Quotations,كل عروض الأسعار
+All Requests,كل الطلبات

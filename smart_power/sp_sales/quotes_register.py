@@ -1,4 +1,4 @@
-"""«سجل العروض», the quotes by year and month (Eng. Mohamed, 24-12-2026): the customers' requests that have
+"""«عروض الأسعار», the quotes by year and month (Eng. Mohamed, 24-12-2026): the customers' requests that have
 no quote yet, to be taken and quoted; then the open quotes, of every year; in a year its months with every quote, open and closed together by their day, the newest first; a quote opens on the
 customer's file: the price analysis, the quotes, the photos and whatever was uploaded.
 

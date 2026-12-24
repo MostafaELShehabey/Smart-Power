@@ -4,7 +4,7 @@
  "doctype": "Page",
  "icon": "calendar",
  "idx": 0,
- "modified": "2026-12-24 14:00:00.000000",
+ "modified": "2026-12-24 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Sales",
  "name": "sp-quotes-register",
@@ -31,5 +31,5 @@
   }
  ],
  "standard": "Yes",
- "title": "Quotes Register"
+ "title": "Quotes"
 }

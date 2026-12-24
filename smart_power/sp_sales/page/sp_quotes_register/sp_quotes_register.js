@@ -1,4 +1,4 @@
-// «سجل العروض» (Quotes Register, Eng. Mohamed, 24-12-2026): the customers' requests that have no quote
+// «عروض الأسعار» (the quotes register, Eng. Mohamed, 24-12-2026): the customers' requests that have no quote
 // yet, to be taken and quoted, and the open quotes under them; then the quotes of
 // each year by the month they were opened in, the newest first, the closed ones too. A quote opens on
 // the customer's file: its steps, the price analysis sheet, the quotes, the photos, whatever was
@@ -75,10 +75,16 @@ const SP_QR_WAY = [
 	["followed", "Followed Up"],
 	["closed", "The Quote Is Closed"],
 ];
+const SP_QR_LISTS = [
+	["Customer", "Customers"],
+	["Lead", "Leads"],
+	["SP Case", "All Requests"],
+	["Quotation", "All Quotations", { sp_is_latest: 1 }],
+];
 const SP_QR_FOLLOW_UPS = ["First Follow-up", "Second Follow-up", "Third Follow-up", "Fourth Follow-up", "Fifth Follow-up"];
 
 frappe.pages[SP_QR].on_page_load = function (wrapper) {
-	const page = frappe.ui.make_app_page({ parent: wrapper, title: __("Quotes Register"), single_column: true });
+	const page = frappe.ui.make_app_page({ parent: wrapper, title: __("Quotes"), single_column: true });
 	wrapper.sp_quotes_register = new SPQuotesRegister(page);
 };
 
@@ -150,13 +156,19 @@ class SPQuotesRegister {
 
 	async show_year(year) {
 		this.page.clear_inner_toolbar();
-		this.page.set_title(__("Quotes Register"));
+		this.page.set_title(__("Quotes"));
+		if ((frappe.boot.page_info || {})["sp-quote-request"]) {
+			this.page.add_inner_button(__("New Quote Request"), () => frappe.set_route("sp-quote-request"));
+		}
 		if (sp.outside_quote.allowed()) {
 			this.page.add_inner_button(__("Add a Quote Made Outside"), () => sp.outside_quote.open());
 		}
-		this.page.add_inner_button(__("List with Filters"), () =>
-			frappe.set_route("List", "Quotation", "List", { sp_is_latest: 1 })
-		);
+		// what the requests' and customers' menu opened, and the quotes as a list with filters
+		SP_QR_LISTS.forEach(([doctype, label, filters]) => {
+			if (!frappe.model.can_read(doctype)) return;
+			const open = () => frappe.set_route("List", doctype, "List", filters || {});
+			this.page.add_inner_button(__(label), open, __("Lists"));
+		});
 		this.$body.empty();
 		const $search = $(`<input type="search" class="form-control">`)
 			.attr("placeholder", __("Search all the years: the customer, the mobile or the quote's number"))

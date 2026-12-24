@@ -119,9 +119,15 @@ HIDDEN_ITEMS = (
 	("Requests & Customers", "Campaigns"),
 	("Requests & Customers", "Import Leads"),
 	("Requests & Customers", "Media Library"),
-	# the quotes open from their register, by year and month; its button opens this list
-	("Quotes", "Quotations"),
+	# «عروض الأسعار» is one screen, the quotes by year and month; its button opens this list. Not named
+	# «عروض الأسعار» too: an item is hidden by its Arabic name as well
+	("Quotes", "All Quotations"),
 )
+
+
+# {menu: the menu that has its work} (Eng. Mohamed, 24-12-2026): the requests are the top of «عروض الأسعار»
+# and the customers open from its lists, so «الطلبات والعملاء» shows only to whoever has no quotes menu
+IN_MENU = {"Requests & Customers": "Quotes"}
 
 
 def _allowed(roles, user_roles: set) -> bool:
@@ -132,11 +138,15 @@ def _hidden_in(group: str) -> set[str]:
 	return {label for g, label in HIDDEN_ITEMS if g == group}
 
 
+def _without_repeats(groups: dict[str, set]) -> dict[str, set]:
+	return {g: labels for g, labels in groups.items() if IN_MENU.get(g) not in groups}
+
+
 def visible_groups(user: str | None = None) -> dict[str, set]:
 	"""{group: the item labels hidden in it} for each group the user works in."""
 	user = user or frappe.session.user
 	if user == "Administrator":
-		return {group: _hidden_in(group) for group in GROUP_ROLES}
+		return _without_repeats({group: _hidden_in(group) for group in GROUP_ROLES})
 	return groups_for_roles(set(frappe.get_roles(user)))
 
 
@@ -169,7 +179,7 @@ def groups_for_roles(roles: set) -> dict[str, set]:
 			for i in items
 			if i.get("link_type") == "DocType"
 		}
-	return {
+	shown = {
 		group: {
 			label
 			for (g, label), item_roles in ITEM_ROLES.items()
@@ -179,6 +189,7 @@ def groups_for_roles(roles: set) -> dict[str, set]:
 		for group, group_roles in GROUP_ROLES.items()
 		if _allowed(group_roles, roles) or group in opened
 	}
+	return _without_repeats(shown)
 
 
 def apply_to_boot(bootinfo) -> None:
@@ -188,6 +199,9 @@ def apply_to_boot(bootinfo) -> None:
 	hidden = set(GROUP_ROLES) - set(visible)
 	sidebars = bootinfo.get("module_sidebars") or {}
 	listed = {group: list((sidebars.get(group) or {}).get("items") or []) for group in visible}
+	for group, instead in IN_MENU.items():  # its screens open in the menu that has its work
+		if group in hidden and instead in listed:
+			listed[instead] += (sidebars.get(group) or {}).get("items") or []
 	for group in hidden:
 		sidebars.pop(group, None)
 	for group, labels in visible.items():
