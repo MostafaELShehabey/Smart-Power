@@ -1,6 +1,10 @@
 // G2 Home (SP-38): my numbers and my queue. The cards are the ones my roles' work needs
 // (smart_power.dashboards.cards); a click opens the list with the same filter. Below, my queue:
 // the inbox's open tasks and my to-dos, soonest first (smart_power.dashboards.queue).
+// First of all, the late customers (Eng. Mohamed, 24-12-2026): where each one stands, on whom it waits
+// and the day it was due (smart_power.sp_sales.late).
+
+const SP_HOME_LATE_ROWS = 10; // sp-allow-number: the rows shown before «Show All», a screen size
 
 frappe.pages["sp-home"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({ parent: wrapper, title: __("Home"), single_column: true });
@@ -15,6 +19,7 @@ class SPHome {
 	constructor(page) {
 		this.page = page;
 		this.page.set_secondary_action(__("Refresh"), () => this.refresh());
+		this.$late = $('<div class="sp-home-late"></div>').appendTo(this.page.main);
 		this.$cards = $('<div class="sp-home-cards"></div>').appendTo(this.page.main);
 		$(`<h5 class="mt-4 mb-2">${frappe.utils.escape_html(__("My queue"))}</h5>`).appendTo(this.page.main);
 		this.$queue = $('<div class="sp-home-queue"></div>').appendTo(this.page.main);
@@ -23,8 +28,64 @@ class SPHome {
 	}
 
 	refresh() {
+		this.load_late();
 		this.load_cards();
 		this.load_queue();
+	}
+
+	async load_late() {
+		const { message: rows } = await frappe.call("smart_power.sp_sales.late.late_customers");
+		this.late = rows;
+		this.draw_late();
+	}
+
+	// step: only the customers late at it; all: every row, not the first ones only
+	draw_late(step, all) {
+		const rows = this.late;
+		this.$late.empty();
+		if (!rows) return; // this user's work has no customers
+		$(`<h5 class="mt-2 mb-2"></h5>`)
+			.text(rows.length ? `🚩 ${__("Late Customers")} (${rows.length})` : `✔ ${__("No late customers.")}`)
+			.appendTo(this.$late);
+		if (!rows.length) return;
+		const $steps = $(`<div class="sp-home-late-steps"></div>`).appendTo(this.$late);
+		const button = (text, key) =>
+			$(`<button type="button" class="btn btn-default btn-sm"></button>`)
+				.toggleClass("active", key === step)
+				.text(text)
+				.on("click", () => this.draw_late(key))
+				.appendTo($steps);
+		button(`${__("All")} (${rows.length})`);
+		const counts = {};
+		rows.forEach((r) => (counts[r.label] = (counts[r.label] || 0) + 1));
+		Object.keys(counts).forEach((label) => button(`${label} (${counts[label]})`, label));
+		const $table = $(`<table class="table table-hover"><thead><tr></tr></thead><tbody></tbody></table>`);
+		["Customer", "Waiting At", "Waiting On", "It Was Due On"].forEach((h) =>
+			$("<th></th>").text(__(h)).appendTo($table.find("thead tr"))
+		);
+		const found = rows.filter((r) => !step || r.label === step);
+		(all ? found : found.slice(0, SP_HOME_LATE_ROWS)).forEach((r) => {
+			const $tr = $(`<tr role="button"></tr>`).on("click", () => this.open_late(r)).appendTo($table.find("tbody"));
+			$("<td></td>").append("🚩 ", $("<b></b>").text(r.customer)).appendTo($tr);
+			$("<td></td>").text(r.label).appendTo($tr);
+			$("<td></td>").text(r.who).appendTo($tr);
+			$("<td></td>")
+				.append($(`<bdi dir="ltr"></bdi>`).text(frappe.datetime.str_to_user(r.due)))
+				.appendTo($tr);
+		});
+		$(`<div class="frappe-card sp-home-late-table"></div>`).append($table).appendTo(this.$late);
+		if (!all && found.length > SP_HOME_LATE_ROWS) {
+			$(`<button type="button" class="btn btn-default btn-sm mt-2"></button>`)
+				.text(`${__("Show All")} (${found.length})`)
+				.on("click", () => this.draw_late(step, true))
+				.appendTo(this.$late);
+		}
+	}
+
+	open_late(r) {
+		if (r.station) return frappe.set_route("Form", "SP Station", r.station);
+		if (r.quote) return frappe.set_route("sp-quotes-register", "quote", r.quote);
+		frappe.set_route("Form", "SP Case", r.case);
 	}
 
 	async load_cards() {

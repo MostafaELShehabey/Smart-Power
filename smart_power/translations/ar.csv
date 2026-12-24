@@ -5253,3 +5253,24 @@ The quote's creator said it is done.,اللي عمل العرض قال إنه خ
 Why It Was Refused,سبب الرفض
 Quote Accepted,تم القبول
 Making the Quote,عمل العرض
+Changing the Quote,تعديل العرض للعميل
+Collecting the Deposit,تحصيل الدفعة المقدمة
+Collecting the Rest,تحصيل باقي المبلغ
+Confirming the Deposit,تأكيد استلام الدفعة المقدمة
+Contract Due Within (days),ميعاد عمل العقد (أيام من قبول العميل)
+Days from the contract to the deposit; after them the customer is flagged late. 0: never.,عدد الأيام من العقد لحد تحصيل الدفعة المقدمة، وبعدها العميل بياخد علامة حمرا. صفر: من غير علامة.
+Days from the customer's acceptance to the contract; after them the customer is flagged late. 0: never.,عدد الأيام من قبول العميل لحد عمل العقد، وبعدها العميل بياخد علامة حمرا. صفر: من غير علامة.
+Deposit Due Within (days),ميعاد تحصيل الدفعة المقدمة (أيام من العقد)
+Due On,ميعاده
+Following the Customer Up,متابعة العميل
+It Was Due On,كان ميعاده
+Late Customers,العملاء المتأخرين
+Late: {0},متأخر: {0}
+Making the Contract,عمل العقد
+No late customers.,مفيش عملاء متأخرين.
+Nobody took it yet,لسه محدش استلمه
+Sending the Quote,إرسال العرض للعميل
+Show All,عرض الكل
+The Admin,الأدمن
+Waiting At,واقف عند
+Waiting On,واقف على مين

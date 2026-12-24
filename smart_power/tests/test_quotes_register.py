@@ -158,7 +158,8 @@ class TestQuotesRegister(IntegrationTestCase):
 		self.assertNotIn(closed.name, shown)
 		month = next(m for m in quotes_register.register(year=2025)["months"] if m["month"] == 9)
 		names = [q["name"] for q in month["quotes"]]
-		self.assertLess(names.index(still_open.name), names.index(closed.name))  # the open one first
+		# open and closed together, by their day, the newest first
+		self.assertLess(names.index(closed.name), names.index(still_open.name))
 		seen = quotes_register.quote(closed.name)
 		self.assertEqual((seen["step"], seen["refused"]["note"]), ("Lost", "price"))
 		self.assertFalse(seen["can_close"])

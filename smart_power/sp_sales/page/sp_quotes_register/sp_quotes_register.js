@@ -102,7 +102,9 @@ class SPQuotesRegister {
 			.sp-qr-dates span { color: var(--text-muted); }
 			.sp-qr-dates bdi { font-weight: bold; }
 			.sp-qr-years .sp-qr-open { border: 2px solid #f2a23a; }
-			.sp-qr-closed td { opacity: 0.6; } /* sp-allow-number: dimmed */
+			.sp-qr-late { color: #c0392b; font-size: 12px; font-weight: bold; margin-top: 4px; }
+			.sp-qr-now { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 12px; }
+			.sp-qr-now.late { border: 2px solid #c0392b; color: #c0392b; font-weight: bold; }
 			.sp-qr-step { color: var(--text-muted); font-size: 12px; margin-top: 4px; }
 			.sp-qr-way { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
 			.sp-qr-way div { flex: 1; min-width: 140px; text-align: center; padding: 10px; border-radius: 8px; font-weight: bold;
@@ -188,7 +190,8 @@ class SPQuotesRegister {
 		const $head = $(`<button type="button" class="sp-qr-month-head"></button>`).appendTo($month);
 		const $sign = $("<span></span>").appendTo($head);
 		$("<span></span>").text(`${__(SP_QR_MONTHS[m.month - 1])} ${m.year}`).appendTo($head);
-		$(`<span class="sp-qr-count"></span>`).text(__("Quotes: {0}", [m.quotes.length])).appendTo($head);
+		const late = m.quotes.filter((q) => q.now && q.now.late).length;
+		$(`<span class="sp-qr-count"></span>`).text(`${late ? `🚩 ${__("Late: {0}", [late])} · ` : ""}${__("Quotes: {0}", [m.quotes.length])}`).appendTo($head);
 		const $table = this.quotes_table(m.quotes).appendTo($month);
 		const fold = (shown) => {
 			$sign.text(shown ? "▾" : "◂");
@@ -206,19 +209,20 @@ class SPQuotesRegister {
 		const heads = ["Customer", "Dates", "Kind of Station", "Quote Total", "Status", "Follow-up Owner", "Customer's File"];
 		const $table = this.table(heads);
 		quotes.forEach((q) => {
-			const $tr = $(`<tr class="sp-qr-row"></tr>`).toggleClass("sp-qr-closed", !!q.closing).appendTo($table.find("tbody"));
+			const $tr = $(`<tr class="sp-qr-row"></tr>`).appendTo($table.find("tbody"));
 			const $open = $(`<a href="#"></a>`)
 				.text(q.customer || q.name)
 				.on("click", (e) => e.preventDefault());
-			this.cell($tr).append($("<b></b>").append($open));
+			this.cell($tr).append(q.now && q.now.late ? "🚩 " : "", $("<b></b>").append($open));
 			this.cell($tr).append(this.dates(q.events, SP_QR_DATES));
 			const $kind = this.cell($tr, q.system);
 			if (q.size) $(`<div class="sp-qr-step"></div>`).append($(`<bdi dir="ltr"></bdi>`).text(q.size)).appendTo($kind);
 			this.cell($tr, format_currency(q.total), true);
-			this.cell($tr).append(
+			const $status = this.cell($tr).append(
 				this.status(q),
 				q.closing === "Lost" ? "" : $(`<div class="sp-qr-step"></div>`).text(__(SP_QR_STEPS[q.step]))
 			);
+			if (q.now && q.now.late) $(`<div class="sp-qr-late"></div>`).append(this.now_text(q.now)).appendTo($status);
 			this.cell($tr, q.owner);
 			$(`<button type="button" class="btn btn-default btn-sm"></button>`)
 				.text(`📁 ${__("Customer's File")}`)
@@ -359,12 +363,30 @@ class SPQuotesRegister {
 				.text(`${q.done[part] ? (last && q.closing === "Lost" ? "✖ " : "✔ ") : ""}${__(last ? SP_QR_STEPS[q.closing] : label)}`)
 				.appendTo($way);
 		});
+		if (q.now) {
+			$(`<div class="sp-qr-now"></div>`)
+				.toggleClass("late", q.now.late)
+				.append(this.now_text(q.now))
+				.appendTo(this.$body);
+		}
 		if (q.refused) {
 			$(`<div class="mb-2"></div>`)
 				.append($("<b></b>").text(`${__("Why It Was Refused")}: `))
 				.append($("<bdi></bdi>").text([q.refused.reason, q.refused.note].filter(Boolean).join(" - ")))
 				.appendTo(this.$body);
 		}
+	}
+
+	// the step the customer waits at, on whom, and its day
+	now_text(now) {
+		const $text = $("<span></span>").text(`${now.late ? "🚩 " : ""}${__("Waiting At")}: ${now.label} - ${now.who}`);
+		if (now.due) {
+			$text.append(
+				` - ${now.late ? __("It Was Due On") : __("Due On")}: `,
+				$(`<bdi dir="ltr"></bdi>`).text(frappe.datetime.str_to_user(now.due))
+			);
+		}
+		return $text;
 	}
 
 	heading(text) {

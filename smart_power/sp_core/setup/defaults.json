@@ -367,6 +367,8 @@
 		"quote_due_hours": {"value": 24, "_source": "decision 70 (24h quote, warning only)"},
 		"quote_amber_hours": {"value": 18, "_source": "SP-48: amber at 18 h, red after 24 h"},
 		"followup_delay_days": {"value": 1, "_source": "Miro team table: follow-up task the day after the quote"},
+		"contract_due_days": {"value": 2, "_source": "proposed 24-12-2026 for the late flag; Eng. Mohamed to confirm"},
+		"deposit_due_days": {"value": 3, "_source": "proposed 24-12-2026 for the late flag; Eng. Mohamed to confirm"},
 		"followup_discount_max_pct": {"value": 2, "_source": "decisions 47 and 66: follow-up owner 1-2% on the total"},
 		"creator_discount_max_pct": {"value": 4, "_source": "decision 47: quote creator approves up to 4%"},
 		"chassis_iron_markup_pct": {"value": 25, "_source": "decision 77 'initially 25%'; open question: x1.2 in the Ali El-Shafei sheets"},

@@ -124,3 +124,4 @@ smart_power.patches.library_notes_admin_only
 smart_power.patches.library_catalogue_kinds
 smart_power.patches.design_tools_menu
 smart_power.patches.quote_closing
+smart_power.patches.late_flag_days

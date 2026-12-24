@@ -1,5 +1,5 @@
 """«سجل العروض», the quotes by year and month (Eng. Mohamed, 24-12-2026): the open ones first, of every
-year; in a year its months, the newest first, with every quote, closed ones too; a quote opens on the
+year; in a year its months with every quote, open and closed together by their day, the newest first; a quote opens on the
 customer's file: the price analysis, the quotes, the photos and whatever was uploaded.
 
     register(year, search)      the open quotes, or a year's; a search looks in every year
@@ -34,6 +34,7 @@ from frappe.utils import cint, cstr, get_datetime, getdate, now_datetime
 from smart_power.sp_core import library as lib
 from smart_power.sp_core.setup.role_catalogue import COST_ROLES
 from smart_power.sp_sales import case_archive
+from smart_power.sp_sales.late import positions
 
 QUOTATION, CASE = "Quotation", "SP Case"
 CANCELLED = DocStatus.cancelled()
@@ -80,8 +81,7 @@ def register(year: int | str | None = None, search: str | None = None) -> dict:
 	shown = rows if search else [r for r in rows if r.opened.year == year] if year else still_open
 	_progress(shown)
 	months: dict = {}
-	# in a month the open ones come first
-	for r in sorted(shown, key=lambda r: bool(r.closing)):
+	for r in shown:  # open and closed together, by their day, the newest first
 		months.setdefault((r.opened.year, r.opened.month), []).append(_shown(r))
 	return {
 		"open": len(still_open),
@@ -185,6 +185,7 @@ def _progress(rows: list) -> None:
 	for c in frappe.get_all(case_archive.CALL, called, ["case", "call_time"], order_by="call_time asc"):
 		calls.setdefault(c.case, []).append(c.call_time)
 		add(of_case[c.case], FOLLOW_UP, c.call_time, len(calls[c.case]))
+	at = positions(list(of_case))
 	for r in rows:
 		r.events = [
 			{"event": event, "number": n, "date": str(day)} for day, _order, n, event in sorted(days[r.name])
@@ -194,6 +195,7 @@ def _progress(rows: list) -> None:
 		followed = bool(since) and any(
 			get_datetime(c) >= get_datetime(since) for c in calls.get(r.sp_case, [])
 		)
+		r.now = at.get(r.sp_case)  # the step it waits at, on whom, and whether it is late
 		r.done = {
 			"made": bool(r.sp_ready_on or since),
 			"sent": bool(since),
@@ -220,6 +222,7 @@ def _shown(r) -> dict:
 		"opened": str(r.opened),
 		"events": r.events,
 		"step": r.step,
+		"now": r.now,
 		"done": r.done,
 		"closing": r.closing,
 		"creator": _name(r.sp_quote_creator),
