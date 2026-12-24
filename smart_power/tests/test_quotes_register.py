@@ -14,6 +14,24 @@ from smart_power.tests.test_quotation_case import case_for_test_customer, quote_
 from smart_power.tests.utils import make_user
 
 
+def page_of(content: bytes, kind: str) -> bytes:
+	"""A small PDF or picture that holds the content."""
+	import io
+
+	from PIL import Image
+	from pypdf import PdfWriter
+
+	stream = io.BytesIO()
+	if kind == "jpg":
+		Image.new("RGB", (8, 8)).save(stream, "JPEG", comment=content)
+		return stream.getvalue()
+	writer = PdfWriter()
+	writer.add_blank_page(width=72, height=72)
+	writer.add_metadata({"/Title": content.hex()})
+	writer.write(stream)
+	return stream.getvalue()
+
+
 class TestQuotesRegister(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
@@ -45,6 +63,10 @@ class TestQuotesRegister(IntegrationTestCase):
 		return {q["name"]: (m["year"], m["month"]) for m in data["months"] for q in m["quotes"]}
 
 	def upload(self, name: str, content: bytes) -> str:
+		if name.endswith(
+			(".pdf", ".jpg")
+		):  # the upload reads these: a real one, the same for the same content
+			content = page_of(content, name.rsplit(".", 1)[-1])
 		doc = {"doctype": "File", "file_name": name, "content": content, "is_private": 1}
 		return frappe.get_doc(doc).insert(ignore_permissions=True).file_url
 
@@ -138,7 +160,7 @@ class TestQuotesRegister(IntegrationTestCase):
 		wanted = [
 			("Request", 0, "2025-06-28"),
 			("Quote", 1, "2025-07-01"),
-			("Sent", 0, "2025-07-05"),
+			("Sent", 1, "2025-07-05"),  # the version sent
 			("Follow-up", 1, "2025-07-07"),
 			("Follow-up", 2, "2025-07-09"),
 			("Lost", 0, "2025-07-20"),
