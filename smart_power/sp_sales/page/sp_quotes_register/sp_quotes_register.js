@@ -81,6 +81,18 @@ const SP_QR_LISTS = [
 	["SP Case", "All Requests"],
 	["Quotation", "All Quotations", { sp_is_latest: 1 }],
 ];
+// what is typed and what is written, in one spelling (as search_key on the server): أحمد finds احمد
+const sp_qr_key = (text) =>
+	String(text || "")
+		.replace(/[أإآٱ]/g, "ا")
+		.replace(/ة/g, "ه")
+		.replace(/[ىئ]/g, "ي")
+		.replace(/ؤ/g, "و")
+		.replace(/[ـً-ْٰ]/g, "")
+		.replace(/[٠-٩]/g, (digit) => "٠١٢٣٤٥٦٧٨٩".indexOf(digit))
+		.replace(/\s+/g, " ")
+		.trim()
+		.toLowerCase();
 const SP_QR_FOLLOW_UPS = ["First Follow-up", "Second Follow-up", "Third Follow-up", "Fourth Follow-up", "Fifth Follow-up"];
 
 frappe.pages[SP_QR].on_page_load = function (wrapper) {
@@ -101,23 +113,30 @@ class SPQuotesRegister {
 		this.page = page;
 		this.search = "";
 		this.folded = {}; // the months the user opened or closed, kept while the page is open
+		this.looks = {}; // what is searched for in a tab or in one group of it, kept the same way
 		$(`<style>
 			.sp-qr-years { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 			.sp-qr-years .btn { font-weight: bold; }
+			.sp-qr-look { width: 260px; max-width: 100%; }
+			.sp-qr-years .sp-qr-look { margin-inline-start: auto; }
 			.sp-qr-years .btn.btn-default.active { background: #1f4678; color: #fff; }
 			.sp-qr-month { border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 10px; overflow-x: auto; }
-			.sp-qr-month-head { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; padding: 12px 16px;
-				font-weight: bold; color: #1f4678; background: var(--subtle-fg); border-inline-start: 4px solid #f2a23a; }
-			.sp-qr-month-head .sp-qr-count { margin-inline-start: auto; color: var(--text-muted); font-size: 12px; }
+			.sp-qr-month-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-inline-end: 12px;
+				background: var(--subtle-fg); border-inline-start: 4px solid #f2a23a; }
+			.sp-qr-fold { display: flex; flex: 1; align-items: center; gap: 10px; border: 0; padding: 12px 16px;
+				font-weight: bold; color: #1f4678; background: none; text-align: start; }
+			.sp-qr-fold .sp-qr-count { margin-inline-start: auto; color: var(--text-muted); font-size: 12px; }
 			.sp-qr table { margin: 0; }
 			.sp-qr table th { white-space: nowrap; }
 			.sp-qr table td { vertical-align: middle; }
 			.sp-qr table td .btn { white-space: nowrap; }
+			.sp-qr table .indicator-pill { white-space: nowrap; }
 			.sp-qr-row { cursor: pointer; }
 			.sp-qr-dates { white-space: nowrap; font-size: 12px; line-height: 1.7; } /* sp-allow-number: the space between two lines */
 			.sp-qr-dates span { color: var(--text-muted); }
 			.sp-qr-dates bdi { font-weight: bold; }
-			.sp-qr-actions { display: flex; gap: 6px; justify-content: flex-end; }
+			.sp-qr-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+			.sp-qr-step bdi[dir="ltr"] { white-space: nowrap; }
 			.sp-qr-missing { display: flex; flex-wrap: wrap; gap: 4px; }
 			.sp-qr-years .sp-qr-open { border: 2px solid #f2a23a; }
 			.sp-qr-late { color: #c0392b; font-size: 12px; font-weight: bold; margin-top: 4px; }
@@ -190,6 +209,8 @@ class SPQuotesRegister {
 
 	draw_year($list, data) {
 		if (this.overdue) this.only_overdue(data);
+		this.groups = [];
+		this.tab = `tab-${data.year || "open"}`;
 		const late_count = data.months.reduce((n, m) => n + m.quotes.length, data.requests.length);
 		if (!this.search) {
 			const $years = $(`<div class="sp-qr-years"></div>`).appendTo($list);
@@ -211,15 +232,59 @@ class SPQuotesRegister {
 					.appendTo($years);
 			}
 			data.years.forEach((y) => tab(`${y.year} (${y.count})`, y.year === data.year, String(y.year)));
+			// beside the tabs: in the open one only (Eng. Mohamed, 26-12-2026)
+			this.look_box(this.tab, data.year || __("Open Quotes")).appendTo($years);
 		}
+		this.$none = $(`<div class="text-muted p-4"></div>`).text(__("No quotes here.")).hide().appendTo($list);
 		if (data.requests.length) this.draw_requests($list, data.requests);
 		if (!data.months.length) {
-			if (data.requests.length) return;
+			if (data.requests.length) return this.look();
 			$(`<div class="text-muted p-4"></div>`).text(__("No quotes here.")).appendTo($list);
 			return;
 		}
 		// the open quotes are all in sight; a year opens on its last month
 		data.months.forEach((m, i) => this.draw_month($list, m, !!this.search || !data.year || i === 0, data.year));
+		this.look();
+	}
+
+	// a search in one tab, or in one month of it: only its own rows, as they are typed
+	look_box(key, name) {
+		const $box = $(`<input type="search" class="form-control input-sm sp-qr-look">`)
+			.attr("placeholder", `🔍 ${__("Search in {0} only", [name])}`)
+			.val(this.looks[key] || "")
+			.on("input", () => {
+				this.looks[key] = $box.val();
+				this.look();
+			});
+		return $box;
+	}
+
+	look() {
+		if (this.search) return; // the search in all the years shows whatever it found
+		const all = sp_qr_key(this.looks[this.tab]);
+		let any = false;
+		this.groups.forEach((g) => {
+			const own = sp_qr_key(this.looks[g.key]);
+			let found = 0;
+			g.$table.find("tbody tr").each((i, tr) => {
+				const text = $(tr).data("look");
+				const shown = text.includes(all) && text.includes(own);
+				$(tr).toggle(shown);
+				if (shown) found += 1;
+			});
+			const looking = !!(all || own);
+			g.$count.text(looking ? __("Found {0} of {1}", [found, g.rows]) : g.count);
+			const kept = !all || !!own || found > 0;
+			any = any || kept;
+			g.$group.toggle(kept); // the tab's search leaves out the months without any
+			g.fold(looking || g.open());
+		});
+		this.$none.toggle(!any && this.groups.length > 0);
+	}
+
+	// what a row is found by
+	found_by($tr, ...texts) {
+		$tr.data("look", sp_qr_key(texts.filter(Boolean).join(" | ")));
 	}
 
 	// past their hours and not sent yet: requests, and quotes still being made
@@ -236,7 +301,7 @@ class SPQuotesRegister {
 		this.draw_group(
 			$list,
 			`${year || "open"}-${m.year}-${m.month}`,
-			`${__(SP_QR_MONTHS[m.month - 1])} ${m.year}`,
+			["", `${__(SP_QR_MONTHS[m.month - 1])} ${m.year}`],
 			`${late ? `🚩 ${__("Late: {0}", [late])} · ` : ""}${__("Quotes: {0}", [m.quotes.length])}`,
 			this.quotes_table(m.quotes),
 			open_first
@@ -248,7 +313,7 @@ class SPQuotesRegister {
 		this.draw_group(
 			$list,
 			"requests",
-			`📥 ${__("New Requests, No Quote Made Yet")}`,
+			["📥 ", __("New Requests, No Quote Made Yet")],
 			`${late ? `🚩 ${__("Late: {0}", [late])} · ` : ""}${__("Requests: {0}", [requests.length])}`,
 			this.requests_table(requests),
 			true
@@ -256,20 +321,25 @@ class SPQuotesRegister {
 	}
 
 	// a table under a heading that opens and closes it
-	draw_group($list, key, title, count, $table, open_first) {
-		const open = this.search ? true : this.folded[key] ?? open_first;
+	draw_group($list, key, [sign, title], count, $table, open_first) {
+		const open = () => (this.search ? true : this.folded[key] ?? open_first);
 		const $month = $(`<div class="sp-qr-month"></div>`).appendTo($list);
-		const $head = $(`<button type="button" class="sp-qr-month-head"></button>`).appendTo($month);
+		const $bar = $(`<div class="sp-qr-month-head"></div>`).appendTo($month);
+		const $head = $(`<button type="button" class="sp-qr-fold"></button>`).appendTo($bar);
 		const $sign = $("<span></span>").appendTo($head);
-		$("<span></span>").text(title).appendTo($head);
-		$(`<span class="sp-qr-count"></span>`).text(count).appendTo($head);
+		$("<span></span>").text(`${sign}${title}`).appendTo($head);
+		const $count = $(`<span class="sp-qr-count"></span>`).text(count).appendTo($head);
+		const short = key === "requests" ? __("the new requests") : title;
+		if (!this.search) this.look_box(key, short).appendTo($bar);
 		$table.appendTo($month);
 		const fold = (shown) => {
 			$sign.text(shown ? "▾" : "◂");
 			$head.attr("aria-expanded", String(shown));
 			$table.toggle(shown);
 		};
-		fold(open);
+		fold(open());
+		const rows = $table.find("tbody tr").length;
+		this.groups.push({ key, $group: $month, $table, $count, count, rows, fold, open });
 		$head.on("click", () => {
 			this.folded[key] = $head.attr("aria-expanded") !== "true";
 			fold(this.folded[key]);
@@ -278,7 +348,7 @@ class SPQuotesRegister {
 
 	// what came in and has no quote: who took it, what it lacks, and the start of its quote
 	requests_table(requests) {
-		const heads = ["Customer", "Dates", "Kind of Station", "Missing Fields", "Status", "Follow-up Owner", ""];
+		const heads = ["Customer", "Dates", "Kind of Station", "Missing Fields", "Status", "Who Did What", ""];
 		const $table = this.table(heads);
 		requests.forEach((r) => {
 			const late = r.state === SP_QR_OVERDUE;
@@ -310,12 +380,15 @@ class SPQuotesRegister {
 			const $status = this.cell($tr);
 			if (r.taken_by) {
 				this.pill("The quote is being made", "blue").appendTo($status);
-				this.small($status, `${__("Quote Creator")}: ${r.taken_by}`);
 			} else this.pill("Nobody took it yet", late ? "red" : "orange").appendTo($status);
-			const $owner = this.cell($tr, r.follow_up_owner_name);
-			if (r.requested_by_name && r.requested_by_name !== r.follow_up_owner_name) {
-				this.small($owner, `${__("Requested By")}: ${r.requested_by_name}`);
-			}
+			this.cell($tr).append(
+				this.people([
+					["Request Opened By", r.requested_by_name],
+					["Quote Made By", r.taken_by || __("Not made yet")],
+					["Followed Up By", r.follow_up_owner_name],
+				])
+			);
+			this.found_by($tr, r.customer_name, r.name, r.mobile, r.system_type, r.requested_by_name, r.taken_by, r.follow_up_owner_name);
 			this.request_actions($(`<div class="sp-qr-actions"></div>`).appendTo(this.cell($tr)), r);
 			if (r.can_open) {
 				$tr.addClass("sp-qr-row").on("click", () => frappe.set_route("Form", "SP Case", r.name));
@@ -405,8 +478,20 @@ class SPQuotesRegister {
 		$(`<div class="sp-qr-step"></div>`).append($text).appendTo($cell);
 	}
 
+	// who opened the request, who made the quote and who follows it up, a line each (Eng. Mohamed, 26-12-2026)
+	people(lines) {
+		const $people = $(`<div class="sp-qr-dates"></div>`);
+		lines.forEach(([label, name]) => {
+			if (!name) return;
+			$("<div></div>")
+				.append($("<span></span>").text(`${__(label)}: `), $("<bdi></bdi>").text(name))
+				.appendTo($people);
+		});
+		return $people;
+	}
+
 	quotes_table(quotes) {
-		const heads = ["Customer", "Dates", "Kind of Station", "Quote Total", "Status", "Follow-up Owner", "Customer's File"];
+		const heads = ["Customer", "Dates", "Kind of Station", "Quote Total", "Status", "Who Did What", "Customer's File"];
 		const $table = this.table(heads);
 		quotes.forEach((q) => {
 			const $tr = $(`<tr class="sp-qr-row"></tr>`).appendTo($table.find("tbody"));
@@ -423,7 +508,14 @@ class SPQuotesRegister {
 				q.closing === "Lost" ? "" : $(`<div class="sp-qr-step"></div>`).text(__(SP_QR_STEPS[q.step]))
 			);
 			if (q.now && q.now.late) $(`<div class="sp-qr-late"></div>`).append(this.now_text(q.now)).appendTo($status);
-			this.cell($tr, q.owner);
+			this.cell($tr).append(
+				this.people([
+					["Request Opened By", q.opener],
+					["Quote Made By", q.creator],
+					["Followed Up By", q.owner],
+				])
+			);
+			this.found_by($tr, q.customer, q.name, q.mobile, q.system, q.size, q.opener, q.creator, q.owner);
 			$(`<button type="button" class="btn btn-default btn-sm"></button>`)
 				.text(`📁 ${__("Customer's File")}`)
 				.appendTo(this.cell($tr));
@@ -657,8 +749,9 @@ class SPQuotesRegister {
 			["Kind of Station", q.system],
 			["Size", q.size],
 			["Quote", q.name],
-			["Quote Creator", q.creator],
-			["Follow-up Owner", q.owner],
+			["Request Opened By", q.opener],
+			["Quote Made By", q.creator],
+			["Followed Up By", q.owner],
 		].forEach(([label, value]) => {
 			if (!value) return;
 			$("<div></div>")

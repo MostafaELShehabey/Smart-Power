@@ -5304,3 +5304,23 @@ Requests: {0},الطلبات: {0}
 What Does It Need?,ناقصه إيه؟
 All Quotations,كل عروض الأسعار
 All Requests,كل الطلبات
+Search in {0} only,دوّر في {0} بس
+Found {0} of {1},لقينا {0} من {1}
+Who Did What,مين عمل إيه
+Request Opened By,فتح الطلب
+Quote Made By,عمل العرض
+Followed Up By,بيتابع
+Not made yet,لسه ماتعملش
+the new requests,الطلبات الجديدة
+"The customer's folder, whole",فولدر العميل كله (الأكتر استخدامًا)
+Pick the Customer's Folder,اختار فولدر العميل
+Or the two files only,أو الملفين بس
+{0} files,{0} ملف
+It is not in the folder: pick it below.,مش موجود في الفولدر: اختاره من تحت.
+Uploaded with the quote to the customer's file:,هيترفع مع العرض في ملف العميل:
+It has the cost: whoever opens the customer's PDFs would see it,فيه التكلفة: علّم عليه بس لو عادي يشوفها اللي بيفتح ملفات PDF بتاعت العميل
+Uploading the Customer's Folder,جاري رفع فولدر العميل
+{0} of {1} files. Keep the page open.,{0} من {1} ملف. سيب الصفحة مفتوحة.
+The customer's folder was uploaded: {0} files,فولدر العميل اترفع: {0} ملف
+Files of the folder that were not uploaded,ملفات من الفولدر ماترفعتش
+The quote is saved. Add these from «Add Files» in the customer's file:,العرض اتحفظ. ضيف دول من «إضافة ملفات» في ملف العميل:

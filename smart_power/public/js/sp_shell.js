@@ -105,9 +105,12 @@ $(document).on("page-change", () => smart_power.shell.init());
 smart_power.menu = {
 	TRIES: 40, // sp-allow-number: times it looks for the sidebar and the dock on a fresh load
 	WAIT: 250, // sp-allow-number: ms between two looks
-	// always at hand, whichever menu is open (Eng. Mohamed, 24-12-2026)
+	// The program's own menu is not one to open (Eng. Mohamed, 26-12-2026: nothing inside something): its
+	// screens are rows of their own, always at hand. Its search, tasks and notifications are the rows on
+	// top of the list already, and the profile is in the user's menu at the bottom.
 	HOME: "Smart Power",
-	SHORTCUTS: ["sp-price-list", "sp-library"],
+	SHORTCUTS: ["sp-home", "sp-price-list", "sp-library"],
+	LAST: ["sp-help"], // under the menus
 
 	init() {
 		if (!document.querySelector(".body-sidebar-container")) return;
@@ -136,12 +139,12 @@ smart_power.menu = {
 		sidebar.refresh(); // the page open now was placed before this
 	},
 
-	// the price list and the database, as rows; none where the open menu lists them itself
-	shortcuts() {
-		const sidebars = frappe.boot.module_sidebars || {};
-		if (frappe.app.sidebar.current_module === this.HOME || !sidebars[this.HOME]) return [];
-		return sidebars[this.HOME].items
-			.filter((item) => this.SHORTCUTS.includes(item.link_to))
+	// these screens of the program's own menu, as rows
+	shortcuts(screens) {
+		const { items = [] } = (frappe.boot.module_sidebars || {})[this.HOME] || {};
+		return screens
+			.map((screen) => items.find((item) => item.link_to === screen))
+			.filter(Boolean)
 			.map((item) =>
 				$(`<a href="#" class="sp-menu" role="button"></a>`)
 					.toggleClass("active", frappe.get_route()[0] === item.link_to)
@@ -151,7 +154,8 @@ smart_power.menu = {
 					)
 					.on("click", (e) => {
 						e.preventDefault();
-						frappe.set_route(item.link_to);
+						// with the menu in the address: the page alone would stay in the menu open now
+						frappe.set_route(`/desk/${frappe.router.slug(this.HOME)}/${item.link_to}`);
 					})
 			);
 	},
@@ -196,7 +200,7 @@ smart_power.menu = {
 		const $buttons = $(".dock .dock-items > .dock-item");
 		if (!$sidebar.length || !$items.length || !$buttons.length) return;
 		const active = $buttons.filter(".active").attr("aria-label") || "";
-		const page = this.SHORTCUTS.find((name) => name === frappe.get_route()[0]) || "";
+		const page = [...this.SHORTCUTS, ...this.LAST].find((name) => name === frappe.get_route()[0]) || "";
 		const key = `${active}|${$buttons.length}|${page}`;
 		// already drawn for this menu, around the items Frappe drew now
 		if ($sidebar.find(".sp-menus").length && this.key === key && $items.prev(".sp-menus").length) return;
@@ -205,14 +209,16 @@ smart_power.menu = {
 		$sidebar.find(".sp-menus").remove();
 		const $before = $(`<div class="sp-menus"></div>`);
 		const $after = $(`<div class="sp-menus"></div>`);
-		$before.append(this.shortcuts());
+		$before.append(this.shortcuts(this.SHORTCUTS));
 		let passed = false;
 		$buttons.each((i, button) => {
 			const $button = $(button);
 			const is_active = $button.hasClass("active");
 			const label = $button.find(".dock-item-label").text();
 			const screen = this.own_screen(label.trim());
-			if (is_active) $items.css("display", screen ? "none" : "");
+			const home = label.trim() === __(this.HOME);
+			if (is_active) $items.css("display", screen || home ? "none" : "");
+			if (home) return; // its screens are the rows above
 			const $row = $(`<a href="#" class="sp-menu${is_active ? " active" : ""}" role="button"></a>`)
 				.append(
 					$button.find(".dock-item-icon").clone(),
@@ -226,6 +232,7 @@ smart_power.menu = {
 			(passed ? $after : $before).append($row);
 			if (is_active) passed = true;
 		});
+		(passed ? $after : $before).append(this.shortcuts(this.LAST));
 		$items.before($before).after($after);
 		this.add_actions($sidebar);
 		$("body").addClass("sp-one-menu");

@@ -1,7 +1,8 @@
 // «رفع عرض من بره السيستم» (Eng. Mohamed, 24-12-2026): a quote made outside, from its price analysis
 // sheet and the customer's PDF (smart_power.sp_quotes.outside_quote). The same window from the quotes
-// list and from «عروض الأسعار» in the database: pick the two files, look over what was read, then the
-// draft is made. Nothing is saved before that.
+// list and from «عروض الأسعار» in the database: pick the customer's folder of the device, whole (what is
+// used most; Eng. Mohamed, 26-12-2026), or the two files alone; look over what was read, then the draft is
+// made. Nothing is saved before that. The rest of the folder goes to the customer's folder after it.
 //
 //     sp.outside_quote.allowed()   whether the user adds one
 //     sp.outside_quote.open()      the window
@@ -13,23 +14,56 @@ frappe.provide("sp.outside_quote");
 	const SHEET = ".xlsx,.xlsm";
 	const PDF = ".pdf";
 	const NEW = "";
+	const SKIPPED = /^(desktop\.ini|thumbs\.db|\.ds_store)$|^~\$/i; // the system's own files, never uploaded
+	const AT_ONCE = 3; // sp-allow-number: files uploaded together
+	const ANALYSIS = /تحليل/;
+	const OFFER = /عرض|مقايسة/;
+	const NOT_OFFER = /تحليل|كتالوج|قواعد|شهاد|datasheet|data sheet|catalog|curve/i;
 	const esc = (v) => frappe.utils.escape_html(String(v ?? ""));
 	const money = (v) => format_number(v, null, 0);
 	const num = (v) => flt(v).toLocaleString("en-US", { maximumFractionDigits: 3 }); // sp-allow-number: decimals
 
 	sp.outside_quote.allowed = () => ROLES.some((r) => frappe.user.has_role(r));
 
+	const ends = (file, types) => types.split(",").some((type) => file.name.toLowerCase().endsWith(type));
+	// a file of a folder by its place in it: «صور الموقع/1.jpg»
+	const place = (file) => (file.webkitRelativePath || file.name).split("/").slice(file.webkitRelativePath ? 1 : 0).join("/");
+	// «تحليل سعر أحمد - …» and «عرض سعر أحمد - …» are of one quote: the same name after its first words
+	const quote_name = (file) =>
+		file.name
+			.replace(/\.[^.]+$/, "")
+			.replace(/^\s*(مقايسة و)?(تحليل|عرض)\s+(ال)?سعر\s*-?\s*/, "")
+			.trim();
+
+	// the folder's sheets or PDFs, the likeliest first: named as one, not deep in the folder, the newest
+	function likeliest(files, score) {
+		const at = (file) => score(file) * 10 - place(file).split("/").length; // sp-allow-number: the name counts more than the depth
+		return [...files].sort((a, b) => at(b) - at(a) || b.lastModified - a.lastModified);
+	}
+	const sheets_of = (files) => likeliest(files.filter((f) => ends(f, SHEET)), (f) => (ANALYSIS.test(f.name) ? 1 : 0));
+	const pdfs_of = (files, sheet) =>
+		likeliest(files.filter((f) => ends(f, PDF)), (f) => {
+			if (NOT_OFFER.test(f.name)) return -1;
+			const same = sheet && quote_name(sheet) === quote_name(f);
+			return (OFFER.test(f.name) ? 1 : 0) + (same ? 1 : 0);
+		});
+
 	sp.outside_quote.open = function () {
+		const picked = { sheet: null, pdf: null, name: "", files: [], ticks: {} };
 		const dialog = new frappe.ui.Dialog({
 			title: __("Add a Quote Made Outside"),
 			fields: [{ fieldname: "files", fieldtype: "HTML" }],
 			primary_action_label: __("Read the Sheet"),
 			primary_action: async () => {
-				const [sheet, pdf] = ["sheet", "pdf"].map((n) => dialog.$wrapper.find(`input[name=${n}]`)[0].files[0]);
+				const { sheet, pdf } = picked;
 				if (!sheet || !pdf) {
 					frappe.msgprint(__("Pick the Excel sheet and the customer's PDF."));
 					return;
 				}
+				const rest = $box
+					.find("[data-file]:checked")
+					.toArray()
+					.map((box) => picked.files[cint(box.dataset.file)]);
 				dialog.disable_primary_action();
 				try {
 					const urls = { sheet: await upload(sheet), pdf: await upload(pdf) };
@@ -40,7 +74,7 @@ frappe.provide("sp.outside_quote");
 						freeze_message: __("Reading the sheet…"),
 					});
 					dialog.hide();
-					review(urls, message);
+					review(urls, message, { name: picked.name, rest });
 				} catch (e) {
 					// a refused call has shown its own message; an upload that failed has not
 					if (e instanceof Error) frappe.msgprint(esc(e.message));
@@ -53,21 +87,143 @@ frappe.provide("sp.outside_quote");
 		const row = (name, label, accept) => `<div class="form-group"><div>${label}</div>
 			<label class="btn btn-default btn-sm">📎 ${__("Pick the File")}
 				<input type="file" name="${name}" accept="${accept}" style="display: none"></label>
-			<span class="small" data-picked="${name}"></span></div>`;
-		dialog.fields_dict.files.$wrapper.html(
-			row("sheet", __("The price analysis sheet (Excel)"), SHEET) +
+			<bdi class="small" data-picked="${name}"></bdi></div>`;
+		const $box = dialog.fields_dict.files.$wrapper;
+		$box.html(
+			`<div class="frappe-card p-3 mb-3" style="border: 2px solid #f2a23a">
+				<div class="mb-2"><b>${__("The customer's folder, whole")}</b></div>
+				<label class="btn btn-primary">📁 ${__("Pick the Customer's Folder")}
+					<input type="file" name="folder" webkitdirectory multiple style="display: none"></label>
+				<div data-folder></div>
+			</div>
+			<div class="mb-2"><b>${__("Or the two files only")}</b></div>` +
+				row("sheet", __("The price analysis sheet (Excel)"), SHEET) +
 				row("pdf", __("The customer's quote (PDF)"), PDF) +
 				`<p class="text-muted small">${__("Nothing is saved until you look over what was read.")}</p>`
 		);
-		dialog.$wrapper.find("input[type=file]").on("change", function () {
-			dialog.$wrapper.find(`[data-picked=${this.name}]`).text(this.files[0] ? this.files[0].name : "");
+		const show_picked = () =>
+			["sheet", "pdf"].forEach((n) => $box.find(`[data-picked=${n}]`).text(picked[n] ? picked[n].name : ""));
+
+		$box.find("input[name=sheet], input[name=pdf]").on("change", function () {
+			if (!this.files[0]) return;
+			picked[this.name] = this.files[0];
+			show_picked();
+			draw_folder();
 		});
+		$box.find("input[name=folder]").on("change", function () {
+			const files = Array.from(this.files).filter((f) => !SKIPPED.test(f.name));
+			if (!files.length) return;
+			picked.name = files[0].webkitRelativePath.split("/")[0];
+			picked.files = files;
+			picked.ticks = {}; // what the user ticked or not, kept when another sheet is chosen
+			picked.sheet = sheets_of(files)[0] || null;
+			picked.pdf = pdfs_of(files, picked.sheet)[0] || null;
+			show_picked();
+			draw_folder();
+			this.value = ""; // the same folder may be picked again, after a file is put in it
+		});
+
+		// what is in the folder: which sheet and which PDF the quote is, and the rest that goes with it
+		function draw_folder() {
+			const $folder = $box.find("[data-folder]").empty();
+			if (!picked.files.length) return;
+			$(`<div class="mt-2"></div>`)
+				.append(document.createTextNode("📁 "), $("<bdi></bdi>").text(picked.name))
+				.append(document.createTextNode(` (${__("{0} files", [picked.files.length])})`))
+				.appendTo($folder);
+			const which = (name, label, files, none) => {
+				$(`<div class="mt-2"></div>`).text(label).appendTo($folder);
+				if (!files.length) {
+					$(`<div class="text-danger small"></div>`).text(none).appendTo($folder);
+					return;
+				}
+				const $select = $(`<select class="form-control"></select>`).appendTo($folder);
+				if (!files.includes(picked[name])) $("<option value=''></option>").appendTo($select);
+				files.forEach((f, i) => $("<option></option>").val(String(i)).text(place(f)).appendTo($select));
+				$select.val(files.includes(picked[name]) ? String(files.indexOf(picked[name])) : "");
+				$select.on("change", () => {
+					picked[name] = files[$select.val()] || null;
+					show_picked();
+					draw_folder();
+				});
+			};
+			const pick_below = __("It is not in the folder: pick it below.");
+			which("sheet", __("The price analysis sheet (Excel)"), sheets_of(picked.files), pick_below);
+			which("pdf", __("The customer's quote (PDF)"), pdfs_of(picked.files, picked.sheet), pick_below);
+			const rest = picked.files.map((f, i) => [f, i]).filter(([f]) => f !== picked.sheet && f !== picked.pdf);
+			if (!rest.length) return;
+			$(`<div class="mt-3"></div>`).text(__("Uploaded with the quote to the customer's file:")).appendTo($folder);
+			const $list = $(`<div class="border rounded p-2" style="max-height: 200px; overflow-y: auto"></div>`).appendTo($folder);
+			const max = frappe.boot.max_file_size;
+			rest.forEach(([file, i]) => {
+				const large = max && file.size > max;
+				// a PDF of the analysis shows the cost to whoever opens the PDFs: only if it is chosen
+				const cost = ends(file, PDF) && ANALYSIS.test(file.name);
+				const $line = $(`<label class="d-block small mb-1"><input type="checkbox" data-file="${i}"> <bdi></bdi></label>`);
+				$line.find("bdi").text(place(file));
+				$line
+					.find("input")
+					.prop({ checked: picked.ticks[i] ?? (!large && !cost), disabled: large })
+					.on("change", (e) => (picked.ticks[i] = e.target.checked));
+				const note = large ? __("Too large for the server") : cost ? __("It has the cost: whoever opens the customer's PDFs would see it") : "";
+				if (note) $(`<span class="text-danger"></span>`).text(` - ${note}`).appendTo($line);
+				$list.append($line);
+			});
+		}
 		dialog.show();
 	};
 
-	async function upload(file) {
+	// the rest of the customer's folder, to their file; a file of a folder in it is named with that folder's
+	// name. One that is refused does not stop the others: they are said at the end
+	async function upload_rest(quotation, files) {
+		const failed = [];
+		let done = 0;
+		let next = 0;
+		let adding = Promise.resolve(); // put in the folder one after the other
+		const title = __("Uploading the Customer's Folder");
+		const one = async (file) => {
+			const url = await upload(file, place(file).split("/").join(" - "));
+			const args = {
+				name: quotation,
+				file_urls: JSON.stringify([url]),
+				doc_date: frappe.datetime.obj_to_str(new Date(file.lastModified)),
+			};
+			const add = () => frappe.call({ method: "smart_power.sp_sales.quotes_register.add_files", args });
+			const added = adding.then(add);
+			adding = added.catch(() => {});
+			await added;
+		};
+		const worker = async () => {
+			while (next < files.length) {
+				const file = files[next++];
+				try {
+					await one(file);
+				} catch {
+					failed.push(place(file));
+				}
+				done += 1;
+				frappe.show_progress(title, done, files.length, __("{0} of {1} files. Keep the page open.", [done, files.length]));
+			}
+		};
+		frappe.show_progress(title, 0, files.length, __("{0} of {1} files. Keep the page open.", [0, files.length]));
+		await Promise.all(Array.from({ length: AT_ONCE }, worker));
+		frappe.hide_progress();
+		if (!failed.length) {
+			frappe.show_alert({ message: __("The customer's folder was uploaded: {0} files", [files.length]), indicator: "green" });
+			return;
+		}
+		frappe.msgprint({
+			title: __("Files of the folder that were not uploaded"),
+			indicator: "orange",
+			message: `<p>${__("The quote is saved. Add these from «Add Files» in the customer's file:")}</p><ul>${failed
+				.map((name) => `<li><bdi>${esc(name)}</bdi></li>`)
+				.join("")}</ul>`,
+		});
+	}
+
+	async function upload(file, name = file.name) {
 		const form = new FormData();
-		form.append("file", file, file.name);
+		form.append("file", file, name);
 		form.append("is_private", 1);
 		const answer = await fetch("/api/method/upload_file", {
 			method: "POST",
@@ -80,7 +236,7 @@ frappe.provide("sp.outside_quote");
 	}
 
 	// what was read: the customer, the lines and the total, to complete and confirm
-	function review(urls, found) {
+	function review(urls, found, folder) {
 		const state = { table: null, customer: null, lines: [], alternatives: [], asked: 0 };
 		const pick = (rows, blank) => [...(blank ? [{ value: "", label: blank }] : []), ...rows];
 		const dialog = new frappe.ui.Dialog({
@@ -191,6 +347,7 @@ frappe.provide("sp.outside_quote");
 						indicator: "green",
 					});
 					frappe.set_route("Form", "Quotation", message.quotation);
+					if (folder.rest.length) upload_rest(message.quotation, folder.rest);
 				} finally {
 					dialog.enable_primary_action();
 				}
@@ -201,7 +358,7 @@ frappe.provide("sp.outside_quote");
 			state.table = found.choices.find((c) => String(c.index) === dialog.get_value("choice")) || found.choices[0];
 			const { header } = state.table;
 			dialog.set_values({
-				customer_name: header.customer_name,
+				customer_name: header.customer_name || folder.name,
 				mobile: header.mobile,
 				location: header.location,
 				date: header.date || frappe.datetime.get_today(),

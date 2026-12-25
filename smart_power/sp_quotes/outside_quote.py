@@ -443,7 +443,8 @@ def _draft(case, data):
 			"transaction_date": min(date, getdate(today())),
 			"ignore_pricing_rule": 1,
 			"sp_case": case.name,
-			"sp_quote_creator": case.quote_creator or frappe.session.user,
+			# whoever uploads a quote made it (Eng. Mohamed, 26-12-2026), on a colleague's request too
+			"sp_quote_creator": frappe.session.user,
 			"sp_scope": data.scope if data.scope in (SUPPLY, SUPPLY_INSTALL) else None,
 			"payment_terms_template": data.payment_terms_template or None,
 			**(

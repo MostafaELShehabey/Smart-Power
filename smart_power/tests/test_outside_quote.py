@@ -216,6 +216,16 @@ class TestOutsideQuote(IntegrationTestCase):
 		self.assertEqual((second.sp_root, second.sp_previous_version), (first.name, first.name))
 		self.assertTrue(frappe.db.exists("Quotation", first.name))
 
+	def test_whoever_uploads_a_quote_made_it(self):
+		"""Eng. Mohamed, 26-12-2026: on a request another colleague has taken too."""
+		first, _made = self.create()
+		self.assertEqual(first.sp_quote_creator, self.creator)
+		other = make_user("sp.outside.other@example.com", ("quote_creator",))
+		frappe.db.set_value("SP Case", first.sp_case, "quote_creator", other)
+		second, _made = self.create(case=first.sp_case)
+		self.assertEqual(second.sp_quote_creator, self.creator)
+		self.assertEqual(frappe.db.get_value("SP Case", first.sp_case, "quote_creator"), other)
+
 	def test_a_version_made_on_the_system_has_neither_file(self):
 		doc, _made = self.create()
 		copy = frappe.get_doc("Quotation", new_version(doc.name))

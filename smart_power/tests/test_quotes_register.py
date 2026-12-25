@@ -139,6 +139,18 @@ class TestQuotesRegister(IntegrationTestCase):
 		frappe.set_user(self.owner)
 		self.assertEqual(quotes_register.quote(doc.name)["files"], [])
 
+	def test_whoever_made_the_quote_adds_its_folder_each_file_of_its_day(self):
+		"""Eng. Mohamed, 26-12-2026: the customer's folder of the device is uploaded with the quote."""
+		doc = self.quote()
+		uploader = make_user("sp.qr.uploader@example.com", ("quote_creator",))
+		frappe.db.set_value("Quotation", doc.name, "sp_quote_creator", uploader)
+		frappe.set_user(uploader)
+		tag = frappe.generate_hash(length=8)
+		url = self.upload(f"photo {tag}.jpg", tag.encode())
+		(kept,) = quotes_register.add_files(doc.name, json.dumps([url]), doc_date="2026-11-03")
+		frappe.set_user("Administrator")
+		self.assertEqual(str(frappe.db.get_value(lib.FILE, kept, "doc_date")), "2026-11-03")
+
 	def test_only_the_quotes_people_add_files(self):
 		doc = self.quote()
 		other = make_user("sp.qr.other@example.com", ("quote_creator",))
@@ -206,6 +218,25 @@ class TestQuotesRegister(IntegrationTestCase):
 		self.assertNotIn(case.name, requests())
 		self.assertIn(doc.name, self.places())  # one row for the customer, not two
 		self.assertTrue(quotes_register.quote(doc.name)["can_ask"])
+
+	def test_a_row_says_who_opened_the_request_and_who_made_the_quote(self):
+		"""Eng. Mohamed, 26-12-2026."""
+		name = frappe.utils.get_fullname
+		case = case_for_test_customer(follow_up_owner=self.owner, quote_creator=self.creator)
+		frappe.db.set_value("SP Case", case.name, "requested_by", self.owner)
+		frappe.set_user(self.creator)
+		request = next(r for r in quotes_register.register()["requests"] if r["name"] == case.name)
+		self.assertEqual(
+			(request["requested_by_name"], request["taken_by"]), (name(self.owner), name(self.creator))
+		)
+		self.assertNotIn("owner", request)
+		frappe.set_user("Administrator")
+		quote_for(case)
+		rows = [q for m in quotes_register.register(search=case.name)["months"] for q in m["quotes"]]
+		self.assertEqual((rows[0]["opener"], rows[0]["creator"]), (name(self.owner), name(self.creator)))
+		# no requester written: whoever entered it
+		frappe.db.set_value("SP Case", case.name, {"requested_by": None, "owner": self.creator})
+		self.assertEqual(quotes_register.quote(rows[0]["name"])["opener"], name(self.creator))
 
 	def test_the_steps_of_a_quote(self):
 		doc = self.quote()

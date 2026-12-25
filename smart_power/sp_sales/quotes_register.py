@@ -175,7 +175,8 @@ def _closing(rows: list) -> None:
 
 
 def _progress(rows: list) -> None:
-	"""r.events: the quote's days in order, [{"event", "number", "date"}] (Eng. Mohamed, 24-12-2026): the
+	"""r.opener, r.mobile: who opened the customer's request, and the customer's mobile.
+	r.events: the quote's days in order, [{"event", "number", "date"}] (Eng. Mohamed, 24-12-2026): the
 	customer's request opened, the quote and each new version of it, its creator's «done», each send,
 	each follow-up call, each change the customer asked for, how it was closed, and the change orders of
 	its project. On one day they are in that order, one version after the other.
@@ -194,7 +195,10 @@ def _progress(rows: list) -> None:
 
 	among = {"name": ("in", list(of_case) or [""])}
 	fields = ["name", "creation", "won_on", "lost_on", "status", "intends_to_proceed_on"]
+	fields += ["requested_by", "owner", "mobile"]
+	asked_by: dict = {}
 	for c in frappe.get_all(CASE, among, fields):
+		asked_by[c.name] = c
 		add(of_case[c.name], REQUEST, c.creation)
 		add(of_case[c.name], ACCEPTED, c.intends_to_proceed_on, version=LAST)
 		add(of_case[c.name], WON, c.status == WON and c.won_on, version=LAST)
@@ -237,6 +241,8 @@ def _progress(rows: list) -> None:
 		add(of_case[c.case], FOLLOW_UP, c.call_time, len(calls[c.case]), version)
 	at = positions(list(of_case))
 	for r in rows:
+		request = asked_by.get(r.sp_case) or frappe._dict()
+		r.opener, r.mobile = request.requested_by or request.owner, request.mobile
 		r.events = [
 			{"event": event, "number": n, "date": str(day)}
 			for day, _version, _order, n, event in sorted(days[r.name])
@@ -301,6 +307,8 @@ def _shown(r) -> dict:
 		"now": r.now,
 		"done": r.done,
 		"closing": r.closing,
+		"mobile": r.mobile,
+		"opener": _name(r.opener),
 		"creator": _name(r.sp_quote_creator),
 		"owner": _name(r.sp_follow_up_owner),
 	}
@@ -593,12 +601,15 @@ def _can_add(doc) -> bool:
 
 
 @frappe.whitelist(methods=["POST"])
-def add_files(name: str, file_urls: str) -> list[str]:
+def add_files(name: str, file_urls: str, doc_date: str | None = None) -> list[str]:
 	"""The files the user has just uploaded, in the customer's folder: a photo, a price analysis sheet, a
-	PDF. The same file is not kept twice, and another of the same name is its next version."""
+	PDF. The same file is not kept twice, and another of the same name is its next version.
+	`doc_date`: the files' day, today when it is not given (a customer's folder of the device, each file
+	of its own day; Eng. Mohamed, 26-12-2026)."""
 	doc = frappe.get_doc(QUOTATION, name)
 	doc.check_permission("read")
-	if not _can_add(doc):
+	# whoever made the quote too: a quote uploaded on a colleague's request comes with its folder
+	if not _can_add(doc) and doc.get("sp_quote_creator") != frappe.session.user:
 		frappe.throw(
 			_("Only the quote's creator, whoever follows it up and the admin add files to it."),
 			frappe.PermissionError,
@@ -612,11 +623,11 @@ def add_files(name: str, file_urls: str) -> list[str]:
 		file_name = frappe.db.get_value("File", mine)
 		if not file_name:
 			frappe.throw(_("Upload the file again: it was not found."))
-		kept.append(_keep(folder, frappe.get_doc("File", file_name)))
+		kept.append(_keep(folder, frappe.get_doc("File", file_name), getdate(doc_date or None)))
 	return kept
 
 
-def _keep(folder: str, file_doc) -> str:
+def _keep(folder: str, file_doc, doc_date) -> str:
 	there = {"section": folder, "content_hash": file_doc.content_hash}
 	found = file_doc.content_hash and frappe.db.get_value(lib.FILE, there)
 	if found:
@@ -633,7 +644,7 @@ def _keep(folder: str, file_doc) -> str:
 		"section": folder,
 		"title": title,
 		"kind": lib.KINDS[0],
-		"doc_date": getdate(),
+		"doc_date": doc_date,
 		"file": file_doc.file_url,
 	}
 	return frappe.get_doc(record).insert(ignore_permissions=True).name
