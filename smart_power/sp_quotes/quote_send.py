@@ -52,7 +52,11 @@ def has_payment_terms(doc) -> bool:
 def check_payment_terms(doc) -> None:
 	"""A draft is not sent without its payment terms: it would print 100% on the quote date and
 	the contract would get no schedule (BUG-50; owner, 2026-11-30). The tests send quotes of every
-	kind, so there the check runs only where a test asks for it."""
+	kind, so there the check runs only where a test asks for it.
+	A quote made outside the system has its terms in the customer's PDF, so it is never stopped for them
+	(Eng. Mohamed, 26-12-2026): the dialog offers them, for the contract's payments."""
+	if doc.get("sp_outside_pdf"):
+		return
 	if frappe.flags.in_test and not frappe.flags.sp_check_payment_terms:
 		return
 	if doc.docstatus.is_draft() and not has_payment_terms(doc):
@@ -110,7 +114,7 @@ def check_technical(doc, reason: str | None) -> None:
 
 
 def _check_can_send(doc, case) -> None:
-	from smart_power.sp_sales.quotation import can_handle
+	from smart_power.sp_sales.quotation import can_send
 
 	if not doc.get("sp_case"):
 		frappe.throw(_("Only a quote linked to a case is sent from here."))
@@ -120,7 +124,7 @@ def _check_can_send(doc, case) -> None:
 		frappe.throw(
 			_("Case {0} is {1}; its quotes are not sent any more.").format(case.name, _(case.status))
 		)
-	if not can_handle(case):
+	if not can_send(doc, case):
 		frappe.throw(
 			_("Only the case's followers, its quote creator or the admin can send a quote."),
 			frappe.PermissionError,

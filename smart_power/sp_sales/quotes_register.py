@@ -383,7 +383,7 @@ def quote(name: str) -> dict:
 
 def _closed_by(doc, row, versions) -> dict:
 	"""What this user may do on the quote now, and why it was refused."""
-	from smart_power.sp_sales.quotation import _can_approve
+	from smart_power.sp_sales.quotation import _can_approve, can_send
 
 	if not doc.get("sp_case"):
 		return {}
@@ -396,7 +396,7 @@ def _closed_by(doc, row, versions) -> dict:
 	return {
 		"can_finish": row.step in (MAKING, REVISING) and not cint(row.docstatus) and creates,
 		# made, and waiting to go to the customer (quote_send)
-		"can_send": handles and row.step == TO_SEND and not cint(row.docstatus),
+		"can_send": can_send(doc, case) and row.step == TO_SEND and not cint(row.docstatus),
 		# what the request still needs: its data or a site survey (quote_queue)
 		"can_ask": creates and case.status in OPEN_STATUSES and not case.quote_sent_at,
 		# the next version of a quote the customer has

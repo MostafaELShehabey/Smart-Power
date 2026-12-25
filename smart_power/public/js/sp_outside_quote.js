@@ -300,7 +300,7 @@ frappe.provide("sp.outside_quote");
 					fieldtype: "Select",
 					label: __("Payment Terms"),
 					options: pick(found.payment_terms.map((t) => ({ value: t, label: t })), " "),
-					description: __("Needed before the quote is sent."),
+					description: __("They are in the customer's PDF. Pick them here too if the contract's payments are to follow them."),
 				},
 				{ fieldtype: "Column Break" },
 				{

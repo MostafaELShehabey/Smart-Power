@@ -160,7 +160,7 @@ sp.sales.send_quote = async function (quotation, docstatus, on_done) {
 	const { message: opts } = await frappe.call(`${SP_SEND_API}.send_options`, { quotation });
 	// a draft says how it is paid before it goes out (BUG-50): asked for here (Eng. Mohamed, 26-12-2026)
 	const ask_terms = opts.payment_terms === false;
-	if (ask_terms && !opts.terms.length) {
+	if (ask_terms && !opts.outside && !opts.terms.length) {
 		frappe.msgprint({
 			title: __("Payment terms"),
 			message: __("Choose the payment terms in the Quote Builder (Payment Plans step) before sending."),
@@ -188,15 +188,17 @@ sp.sales.send_quote = async function (quotation, docstatus, on_done) {
 				default: "WhatsApp",
 				reqd: 1,
 			},
-			...(ask_terms
+			...(ask_terms && opts.terms.length
 				? [
 						{
 							fieldname: "payment_terms_template",
 							fieldtype: "Select",
 							label: __("Payment Terms"),
 							options: ["", ...opts.terms],
-							description: __("As written in the customer's quote: the contract's payments follow them."),
-							reqd: 1,
+							description: opts.outside
+								? __("They are in the customer's PDF. Pick them here too if the contract's payments are to follow them.")
+								: __("The contract's payments follow them."),
+							reqd: opts.outside ? 0 : 1, // the PDF says them already (Eng. Mohamed, 26-12-2026)
 						},
 				  ]
 				: []),

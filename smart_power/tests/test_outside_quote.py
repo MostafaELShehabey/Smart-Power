@@ -241,15 +241,26 @@ class TestOutsideQuote(IntegrationTestCase):
 		seen = quotes_register.quote(doc.name)
 		self.assertEqual((seen["step"], seen["can_send"]), ("To Follow", False))
 
-	def test_the_payment_terms_are_picked_when_it_is_sent(self):
+	def test_its_maker_and_whoever_follows_up_each_send_it(self):
+		"""Eng. Mohamed, 26-12-2026; the follower was let through, then stopped by the workflow."""
+		for user in (self.creator, self.owner):
+			with self.subTest(user=user):
+				doc, _made = self.create()
+				frappe.set_user(user)
+				send_quote(doc.name, channel="Sent outside")
+				frappe.set_user("Administrator")
+				self.assertEqual(frappe.db.get_value("SP Case", doc.sp_case, "status"), "Sent to customer")
+
+	def test_the_payment_terms_never_stop_it_and_may_be_picked(self):
+		"""They are in the customer's PDF (Eng. Mohamed, 26-12-2026)."""
+		frappe.flags.sp_check_payment_terms = True
+		self.addCleanup(frappe.flags.pop, "sp_check_payment_terms", None)
+		doc, _made = self.create()
+		send_quote(doc.name, channel="Sent outside")
 		terms = frappe.get_all("Payment Terms Template", pluck="name", limit=1)
 		if not terms:
 			self.skipTest("no payment terms")
 		doc, _made = self.create()
-		frappe.flags.sp_check_payment_terms = True
-		self.addCleanup(frappe.flags.pop, "sp_check_payment_terms", None)
-		with self.assertRaises(frappe.ValidationError):
-			send_quote(doc.name, channel="Sent outside")
 		send_quote(doc.name, channel="Sent outside", payment_terms_template=terms[0])
 		doc.reload()
 		self.assertEqual((doc.docstatus, doc.payment_terms_template), (1, terms[0]))
