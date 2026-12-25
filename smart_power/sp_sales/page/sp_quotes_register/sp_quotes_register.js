@@ -88,7 +88,7 @@ const sp_qr_key = (text) =>
 		.replace(/ة/g, "ه")
 		.replace(/[ىئ]/g, "ي")
 		.replace(/ؤ/g, "و")
-		.replace(/[ـً-ْٰ]/g, "")
+		.replace(/\u0640|[\u064b-\u0652\u0670]/g, "")
 		.replace(/[٠-٩]/g, (digit) => "٠١٢٣٤٥٦٧٨٩".indexOf(digit))
 		.replace(/\s+/g, " ")
 		.trim()
