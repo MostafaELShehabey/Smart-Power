@@ -251,6 +251,25 @@ class TestOutsideQuote(IntegrationTestCase):
 				frappe.set_user("Administrator")
 				self.assertEqual(frappe.db.get_value("SP Case", doc.sp_case, "status"), "Sent to customer")
 
+	def test_one_the_customer_has_already_is_only_confirmed(self):
+		"""Eng. Mohamed, 26-12-2026: it went from his own WhatsApp before it was uploaded."""
+		from smart_power.sp_sales import quotes_register
+
+		doc, _made = self.create()
+		frappe.set_user(self.owner)
+		row = next(
+			q for m in quotes_register.register()["months"] for q in m["quotes"] if q["name"] == doc.name
+		)
+		self.assertTrue(row["can_send"])  # its buttons are in its row
+		with self.assertRaises(frappe.ValidationError):
+			send_quote(doc.name, channel="Sent outside", sent_on=add_days(today(), 1))
+		day = add_days(today(), -2)
+		send_quote(doc.name, channel="Sent outside", sent_on=day)
+		seen = quotes_register.quote(doc.name)
+		self.assertTrue(seen["done"]["sent"])
+		self.assertFalse(seen["can_send"])
+		self.assertIn(str(day), [e["date"] for e in seen["events"] if e["event"] == "Sent"])
+
 	def test_the_payment_terms_never_stop_it_and_may_be_picked(self):
 		"""They are in the customer's PDF (Eng. Mohamed, 26-12-2026)."""
 		frappe.flags.sp_check_payment_terms = True

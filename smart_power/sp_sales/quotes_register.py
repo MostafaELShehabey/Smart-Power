@@ -39,6 +39,7 @@ from frappe.utils import cint, cstr, get_datetime, getdate, now_datetime
 from smart_power.sp_core import library as lib
 from smart_power.sp_core.setup.role_catalogue import COST_ROLES
 from smart_power.sp_sales import case_archive
+from smart_power.sp_sales.followers import cases_of
 from smart_power.sp_sales.followup import RESULTS, WANTS_REVISION
 from smart_power.sp_sales.late import changing_since, positions
 from smart_power.sp_sales.quote_queue import OPEN_STATUSES, get_queue
@@ -195,7 +196,7 @@ def _progress(rows: list) -> None:
 
 	among = {"name": ("in", list(of_case) or [""])}
 	fields = ["name", "creation", "won_on", "lost_on", "status", "intends_to_proceed_on"]
-	fields += ["requested_by", "owner", "mobile"]
+	fields += ["requested_by", "owner", "mobile", "quote_creator"]
 	asked_by: dict = {}
 	for c in frappe.get_all(CASE, among, fields):
 		asked_by[c.name] = c
@@ -240,6 +241,8 @@ def _progress(rows: list) -> None:
 		calls.setdefault(c.case, []).append(c.call_time)
 		add(of_case[c.case], FOLLOW_UP, c.call_time, len(calls[c.case]), version)
 	at = positions(list(of_case))
+	user, admin = frappe.session.user, lib.is_admin()
+	followed_up = set() if admin else set(cases_of(user))
 	for r in rows:
 		request = asked_by.get(r.sp_case) or frappe._dict()
 		r.opener, r.mobile = request.requested_by or request.owner, request.mobile
@@ -271,6 +274,9 @@ def _progress(rows: list) -> None:
 			r.step = TO_SEND
 		else:
 			r.step = REVISING if r.changing else MAKING
+		# made, and waiting to go to the customer: for whom quote_send lets send it (quotation.can_send)
+		sends_it = admin or user in (r.sp_quote_creator, request.quote_creator) or r.sp_case in followed_up
+		r.can_send = bool(r.sp_case and sends_it and r.step == TO_SEND and not cint(r.docstatus))
 
 
 def _change_orders(cases: list[str]) -> list:
@@ -307,6 +313,7 @@ def _shown(r) -> dict:
 		"now": r.now,
 		"done": r.done,
 		"closing": r.closing,
+		"can_send": r.can_send,
 		"mobile": r.mobile,
 		"opener": _name(r.opener),
 		"creator": _name(r.sp_quote_creator),
@@ -383,7 +390,7 @@ def quote(name: str) -> dict:
 
 def _closed_by(doc, row, versions) -> dict:
 	"""What this user may do on the quote now, and why it was refused."""
-	from smart_power.sp_sales.quotation import _can_approve, can_send
+	from smart_power.sp_sales.quotation import _can_approve
 
 	if not doc.get("sp_case"):
 		return {}
@@ -395,8 +402,6 @@ def _closed_by(doc, row, versions) -> dict:
 	reason = case.lost_reason and frappe.get_cached_value("SP List Value", case.lost_reason, "value_ar")
 	return {
 		"can_finish": row.step in (MAKING, REVISING) and not cint(row.docstatus) and creates,
-		# made, and waiting to go to the customer (quote_send)
-		"can_send": can_send(doc, case) and row.step == TO_SEND and not cint(row.docstatus),
 		# what the request still needs: its data or a site survey (quote_queue)
 		"can_ask": creates and case.status in OPEN_STATUSES and not case.quote_sent_at,
 		# the next version of a quote the customer has

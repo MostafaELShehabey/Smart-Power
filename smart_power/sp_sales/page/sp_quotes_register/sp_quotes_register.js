@@ -523,9 +523,18 @@ class SPQuotesRegister {
 				])
 			);
 			this.found_by($tr, q.customer, q.name, q.mobile, q.system, q.size, q.opener, q.creator, q.owner);
-			$(`<button type="button" class="btn btn-default btn-sm"></button>`)
-				.text(`📁 ${__("Customer's File")}`)
-				.appendTo(this.cell($tr));
+			const $actions = $(`<div class="sp-qr-actions"></div>`).appendTo(this.cell($tr));
+			const button = (text, kind) =>
+				$(`<button type="button" class="btn btn-sm ${kind}"></button>`).text(text).appendTo($actions);
+			if (q.can_send) {
+				const send = (already) => (e) => {
+					e.stopPropagation(); // not the row's own click
+					sp.sales.send_quote(q.name, 0, () => this.again(), already);
+				};
+				button(`📤 ${__("Send to Customer")}`, "btn-primary").on("click", send(false));
+				button(`✔ ${__("Sent to the Customer")}`, "btn-default").on("click", send(true));
+			}
+			button(`📁 ${__("Customer's File")}`, "btn-default"); // the row opens it
 			$tr.on("click", () => frappe.set_route(SP_QR, SP_QR_QUOTE, q.name));
 		});
 		return $table;
@@ -614,8 +623,9 @@ class SPQuotesRegister {
 			button(__("The Quote Is Done"), press.made);
 		}
 		if (q.can_send) {
-			press.sent = () => sp.sales.send_quote(q.name, 0, again);
-			button(`📤 ${__("Send to Customer")}`, press.sent).addClass("btn-primary");
+			press.sent = () => this.ask_sent(q, again);
+			button(`📤 ${__("Send to Customer")}`, () => sp.sales.send_quote(q.name, 0, again)).addClass("btn-primary");
+			button(`✔ ${__("Sent to the Customer")}`, () => sp.sales.send_quote(q.name, 0, again, true));
 		}
 		if (q.can_ask) button(__("What Does It Need?"), () => this.ask_for(q.case));
 		if (q.can_follow && frappe.model.can_create("SP Call Log")) {
@@ -644,6 +654,19 @@ class SPQuotesRegister {
 		this.draw_files(q.files);
 		this.heading(__("All the Quotes Made for the Customer"));
 		this.draw_versions(q);
+		// just uploaded: the customer may have it already
+		if (sp.outside_quote.just_saved === q.name) {
+			sp.outside_quote.just_saved = null;
+			if (q.can_send) this.ask_sent(q, again);
+		}
+	}
+
+	// it went from the user's own WhatsApp before, or it goes now (Eng. Mohamed, 26-12-2026)
+	ask_sent(q, again) {
+		this.choose(__("Does the customer have this quote already?"), [
+			[`✔ ${__("Yes, it was sent to the customer")}`, () => sp.sales.send_quote(q.name, 0, again, true)],
+			[`📤 ${__("Not yet, send it now")}`, () => sp.sales.send_quote(q.name, 0, again)],
+		]);
 	}
 
 	ask(question, method, q) {

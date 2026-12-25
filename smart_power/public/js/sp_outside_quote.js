@@ -209,6 +209,7 @@ frappe.provide("sp.outside_quote");
 		frappe.show_progress(title, 0, files.length, __("{0} of {1} files. Keep the page open.", [0, files.length]));
 		await Promise.all(Array.from({ length: AT_ONCE }, worker));
 		frappe.hide_progress();
+		sp.outside_quote.just_saved = quotation;
 		$(document).trigger("sp_quote_files", [quotation]);
 		if (!failed.length) {
 			frappe.show_alert({ message: __("The customer's folder was uploaded: {0} files", [files.length]), indicator: "green" });
@@ -348,7 +349,9 @@ frappe.provide("sp.outside_quote");
 						message: __("Quote {0} is saved and ready to send: {1}", [message.quotation, money(message.total)]),
 						indicator: "green",
 					});
-					// the customer's file, where it is sent from
+					// the customer's file, where it is sent from: it asks whether the customer has the quote
+					// already, once the folder is uploaded
+					if (!folder.rest.length) sp.outside_quote.just_saved = message.quotation;
 					if ((frappe.boot.page_info || {})[REGISTER]) frappe.set_route(REGISTER, "quote", message.quotation);
 					else frappe.set_route("Form", "Quotation", message.quotation);
 					if (folder.rest.length) upload_rest(message.quotation, folder.rest);
