@@ -158,8 +158,9 @@ const SP_SEND_API = "smart_power.sp_quotes.quote_send";
 
 sp.sales.send_quote = async function (quotation, docstatus, on_done) {
 	const { message: opts } = await frappe.call(`${SP_SEND_API}.send_options`, { quotation });
-	if (opts.payment_terms === false) {
-		// a draft says how it is paid before it goes out (BUG-50)
+	// a draft says how it is paid before it goes out (BUG-50): asked for here (Eng. Mohamed, 26-12-2026)
+	const ask_terms = opts.payment_terms === false;
+	if (ask_terms && !opts.terms.length) {
 		frappe.msgprint({
 			title: __("Payment terms"),
 			message: __("Choose the payment terms in the Quote Builder (Payment Plans step) before sending."),
@@ -187,6 +188,18 @@ sp.sales.send_quote = async function (quotation, docstatus, on_done) {
 				default: "WhatsApp",
 				reqd: 1,
 			},
+			...(ask_terms
+				? [
+						{
+							fieldname: "payment_terms_template",
+							fieldtype: "Select",
+							label: __("Payment Terms"),
+							options: ["", ...opts.terms],
+							description: __("As written in the customer's quote: the contract's payments follow them."),
+							reqd: 1,
+						},
+				  ]
+				: []),
 			{
 				fieldname: "note",
 				fieldtype: "HTML",

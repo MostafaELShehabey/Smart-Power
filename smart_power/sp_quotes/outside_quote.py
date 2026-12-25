@@ -326,6 +326,8 @@ def create(sheet: str, pdf: str, data: dict | str) -> dict:
 	alternative_items, customer_name, mobile, location, date, system_type, scope, channel,
 	follow_up_owner, payment_terms_template, total and confirmed (the user looked at a total that is
 	not the lines' or not in the PDF), and case for a new version of an open case."""
+	from smart_power.sp_sales.quotes_register import mark_ready
+
 	check_may_add()
 	frappe.has_permission(QUOTATION, "create", throw=True)
 	data = frappe._dict(frappe.parse_json(data) or {})
@@ -359,6 +361,7 @@ def create(sheet: str, pdf: str, data: dict | str) -> dict:
 		update_modified=False,
 	)
 	doc.add_comment("Info", _("Added from a sheet made outside the system."))
+	mark_ready(doc, case)  # it is made already: next is its sending
 	return {
 		"quotation": doc.name,
 		"case": case.name,

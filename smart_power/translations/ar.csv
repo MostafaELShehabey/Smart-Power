@@ -5155,9 +5155,7 @@ The quote's date,تاريخ العرض
 Needed before the quote is sent.,لازم تتحدد قبل إرسال العرض.
 The total in the customer's PDF,الإجمالي في ملف الـ PDF
 I checked the total against the PDF and it is right,راجعت الإجمالي على الـ PDF وهو صح
-Save as a Draft,احفظ مسودة
 Saving the quote…,بيحفظ العرض…
-Quote {0} saved as a draft: {1},العرض {0} اتحفظ مسودة: {1}
 Line in the sheet,البند في الشيت
 Item in the price list,البند في لستة الأسعار
 Not in the price list,مش في لستة الأسعار
@@ -5324,3 +5322,8 @@ Uploading the Customer's Folder,جاري رفع فولدر العميل
 The customer's folder was uploaded: {0} files,فولدر العميل اترفع: {0} ملف
 Files of the folder that were not uploaded,ملفات من الفولدر ماترفعتش
 The quote is saved. Add these from «Add Files» in the customer's file:,العرض اتحفظ. ضيف دول من «إضافة ملفات» في ملف العميل:
+Save the Quote,حفظ العرض
+Quote {0} is saved and ready to send: {1},العرض {0} اتحفظ وجاهز للإرسال: {1}
+Ready to Send,اتعمل وجاهز للإرسال
+Not sent yet,لسه ماتبعتش
+As written in the customer's quote: the contract's payments follow them.,زي المكتوب في عرض العميل: دفعات العقد بتمشي عليها.

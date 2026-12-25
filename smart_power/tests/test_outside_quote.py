@@ -216,6 +216,45 @@ class TestOutsideQuote(IntegrationTestCase):
 		self.assertEqual((second.sp_root, second.sp_previous_version), (first.name, first.name))
 		self.assertTrue(frappe.db.exists("Quotation", first.name))
 
+	def test_an_uploaded_quote_is_made_and_waits_for_its_sending(self):
+		"""Eng. Mohamed, 26-12-2026."""
+		from smart_power.patches.outside_quotes_made import execute
+		from smart_power.sp_sales import quotes_register
+
+		doc, _made = self.create()
+		for user in (self.creator, self.owner):  # both may send it
+			frappe.set_user(user)
+			seen = quotes_register.quote(doc.name)
+			self.assertEqual(
+				(seen["step"], seen["now"]["stage"], seen["can_send"]), ("To Send", "Send", True)
+			)
+			self.assertFalse(seen["can_finish"])
+		frappe.set_user("Administrator")
+		told = {"for_user": self.owner, "document_name": doc.sp_case}
+		self.assertTrue(frappe.db.exists("Notification Log", told))
+		# one uploaded before this
+		frappe.db.set_value("Quotation", doc.name, "sp_ready_on", None)
+		self.assertEqual(quotes_register.quote(doc.name)["step"], "Making")
+		execute()
+		self.assertEqual(quotes_register.quote(doc.name)["step"], "To Send")
+		send_quote(doc.name, channel="Sent outside")
+		seen = quotes_register.quote(doc.name)
+		self.assertEqual((seen["step"], seen["can_send"]), ("To Follow", False))
+
+	def test_the_payment_terms_are_picked_when_it_is_sent(self):
+		terms = frappe.get_all("Payment Terms Template", pluck="name", limit=1)
+		if not terms:
+			self.skipTest("no payment terms")
+		doc, _made = self.create()
+		frappe.flags.sp_check_payment_terms = True
+		self.addCleanup(frappe.flags.pop, "sp_check_payment_terms", None)
+		with self.assertRaises(frappe.ValidationError):
+			send_quote(doc.name, channel="Sent outside")
+		send_quote(doc.name, channel="Sent outside", payment_terms_template=terms[0])
+		doc.reload()
+		self.assertEqual((doc.docstatus, doc.payment_terms_template), (1, terms[0]))
+		self.assertTrue(doc.payment_schedule)
+
 	def test_whoever_uploads_a_quote_made_it(self):
 		"""Eng. Mohamed, 26-12-2026: on a request another colleague has taken too."""
 		first, _made = self.create()

@@ -148,6 +148,8 @@ class SPQuotesRegister {
 				border: 1px solid var(--border-color); color: var(--text-muted); }
 			.sp-qr-way .done { background: #1f4678; color: #fff; }
 			.sp-qr-way .now { border: 2px solid #f2a23a; color: #1f4678; }
+			.sp-qr-way .press { cursor: pointer; }
+			.sp-qr-way .press:hover { background: #f2a23a; color: #1f4678; }
 			.sp-qr-way .refused { background: #c0392b; color: #fff; }
 			.sp-qr-heading { font-weight: bold; color: #1f4678; margin: 20px 0 8px; }
 			.sp-qr-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; }
@@ -156,6 +158,11 @@ class SPQuotesRegister {
 			.sp-qr-thumb img { width: 64px; height: 48px; object-fit: cover; border-radius: 4px; }
 		</style>`).appendTo(page.main);
 		this.$body = $(`<div class="sp-qr"></div>`).appendTo(page.main);
+		// the customer's folder of the device is uploaded while its quote is open here
+		$(document).on("sp_quote_files", (e, name) => {
+			const [page_name, , quote] = frappe.get_route();
+			if (page_name === SP_QR && quote === name) this.show_quote(name);
+		});
 	}
 
 	show() {
@@ -505,7 +512,7 @@ class SPQuotesRegister {
 			this.cell($tr, format_currency(q.total), true);
 			const $status = this.cell($tr).append(
 				this.status(q),
-				q.closing === "Lost" ? "" : $(`<div class="sp-qr-step"></div>`).text(__(SP_QR_STEPS[q.step]))
+				q.closing === "Lost" || (q.status === "Draft" && !q.agreed) ? "" : $(`<div class="sp-qr-step"></div>`).text(__(SP_QR_STEPS[q.step]))
 			);
 			if (q.now && q.now.late) $(`<div class="sp-qr-late"></div>`).append(this.now_text(q.now)).appendTo($status);
 			this.cell($tr).append(
@@ -571,6 +578,11 @@ class SPQuotesRegister {
 	status(q) {
 		const closed = { Accepted: ["Quote Accepted", "green"], Won: ["Quote Accepted", "green"], Lost: ["Refused", "red"] }[q.closing];
 		if (closed) return $(`<span class="indicator-pill ${closed[1]}"></span>`).text(__(closed[0]));
+		if (q.status === "Draft" && !q.agreed) {
+			// «draft» said nothing of where it is (Eng. Mohamed, 26-12-2026)
+			if (q.step === "To Send") return this.pill("Ready to Send", "blue");
+			return this.pill(SP_QR_STEPS[q.step] || "Not sent yet", "orange");
+		}
 		const text = q.agreed ? __("Agreed Quote") : __(q.status || "");
 		const colour = q.agreed ? "green" : SP_QR_COLOURS[q.status] || "gray";
 		return $(`<span class="indicator-pill ${colour}"></span>`).text(text);
@@ -595,12 +607,20 @@ class SPQuotesRegister {
 				frappe.set_route("sp-library");
 			});
 		}
+		// what each step of the way does when it is pressed: the step the quote is at, and those open to it
+		const press = (this.presses = {});
 		if (q.can_finish) {
-			button(__("The Quote Is Done"), () => this.ask(__("Say the quote is done? Whoever follows the customer up is told to go on with it."), "finish", q));
+			press.made = () => this.ask(__("Say the quote is done? Whoever follows the customer up is told to go on with it."), "finish", q);
+			button(__("The Quote Is Done"), press.made);
+		}
+		if (q.can_send) {
+			press.sent = () => sp.sales.send_quote(q.name, 0, again);
+			button(`📤 ${__("Send to Customer")}`, press.sent).addClass("btn-primary");
 		}
 		if (q.can_ask) button(__("What Does It Need?"), () => this.ask_for(q.case));
 		if (q.can_follow && frappe.model.can_create("SP Call Log")) {
-			button(__("Log a Follow-up"), () => sp.sales.log_call_dialog(q.case, again));
+			press.followed = () => sp.sales.log_call_dialog(q.case, again);
+			button(__("Log a Follow-up"), press.followed);
 		}
 		if (q.can_change && frappe.model.can_create("SP Call Log")) {
 			button(__("The Customer Wants a Change"), () => this.ask_change(q, again));
@@ -609,7 +629,10 @@ class SPQuotesRegister {
 		if (q.project && q.project.can_change) {
 			button(__("Change in Execution"), () => frappe.new_doc("SP Change Order", { station: q.project.station }));
 		}
-		if (q.can_close) button(__("Close the Quote"), () => this.close_quote(q, again));
+		if (q.can_close) {
+			press.closed = () => this.close_quote(q, again);
+			button(__("Close the Quote"), press.closed);
+		}
 		if (q.can_reopen) button(__("Open It Again"), () => this.ask(__("Open this closed quote again?"), "reopen", q));
 		this.$body.empty();
 		this.draw_way(q);
@@ -705,12 +728,20 @@ class SPQuotesRegister {
 		SP_QR_WAY.forEach(([part, name]) => {
 			const label = part === "made" && (q.changing || q.version > 1) ? "Changing the Quote" : name;
 			const last = part === "closed" && q.closing;
-			$("<div></div>")
+			const press = !q.done[part] && this.presses[part];
+			const $part = $("<div></div>")
 				.toggleClass("done", q.done[part])
 				.toggleClass("now", !!now && now[0] === part)
 				.toggleClass("refused", q.closing === "Lost" && part === "closed")
 				.text(`${q.done[part] ? (last && q.closing === "Lost" ? "✖ " : "✔ ") : ""}${__(last ? SP_QR_STEPS[q.closing] : label)}`)
 				.appendTo($way);
+			if (press) {
+				$part
+					.addClass("press")
+					.attr({ role: "button", tabindex: 0 })
+					.on("click", press)
+					.on("keydown", (e) => e.key === "Enter" && press());
+			}
 		});
 		if (q.now) {
 			$(`<div class="sp-qr-now"></div>`)

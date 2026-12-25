@@ -127,3 +127,4 @@ smart_power.patches.quote_closing
 smart_power.patches.late_flag_days
 smart_power.patches.staff_order
 smart_power.patches.one_quotes_screen
+smart_power.patches.outside_quotes_made

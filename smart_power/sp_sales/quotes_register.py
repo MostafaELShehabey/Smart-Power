@@ -395,6 +395,8 @@ def _closed_by(doc, row, versions) -> dict:
 	reason = case.lost_reason and frappe.get_cached_value("SP List Value", case.lost_reason, "value_ar")
 	return {
 		"can_finish": row.step in (MAKING, REVISING) and not cint(row.docstatus) and creates,
+		# made, and waiting to go to the customer (quote_send)
+		"can_send": handles and row.step == TO_SEND and not cint(row.docstatus),
 		# what the request still needs: its data or a site survey (quote_queue)
 		"can_ask": creates and case.status in OPEN_STATUSES and not case.quote_sent_at,
 		# the next version of a quote the customer has
@@ -516,9 +518,6 @@ def _type(name: str | None) -> str:
 @frappe.whitelist(methods=["POST"])
 def finish(name: str) -> str:
 	"""«تم»: the quote's creator has done it. Whoever follows the customer up is told."""
-	from smart_power.notify import send
-	from smart_power.sp_sales.followers import followers
-
 	doc = frappe.get_doc(QUOTATION, name)
 	doc.check_permission("read")
 	case = doc.get("sp_case") and frappe.get_doc(CASE, doc.sp_case)
@@ -526,8 +525,18 @@ def finish(name: str) -> str:
 		frappe.throw(_("Only the quote's creator and the admin say it is done."), frappe.PermissionError)
 	if case.status in case_archive.CLOSED:
 		frappe.throw(_("Case {0} is {1}.").format(case.name, _(case.status)))
+	mark_ready(doc, case)
+	return doc.name
+
+
+def mark_ready(doc, case) -> None:
+	"""The quote is made, and waits for its sending. One made outside the system is made when it is
+	uploaded (Eng. Mohamed, 26-12-2026; outside_quote)."""
+	from smart_power.notify import send
+	from smart_power.sp_sales.followers import followers
+
 	if doc.get("sp_ready_on"):
-		return doc.name
+		return
 	doc.db_set("sp_ready_on", now_datetime(), update_modified=False)
 	doc.add_comment("Info", _("The quote is done."))
 	send(
@@ -538,7 +547,6 @@ def finish(name: str) -> str:
 		lambda: _("The quote of {0} is done: {1}").format(case.customer_name or case.customer, doc.name),
 		from_user=frappe.session.user,
 	)
-	return doc.name
 
 
 @frappe.whitelist(methods=["POST"])

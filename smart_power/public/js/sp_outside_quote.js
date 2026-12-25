@@ -14,6 +14,7 @@ frappe.provide("sp.outside_quote");
 	const SHEET = ".xlsx,.xlsm";
 	const PDF = ".pdf";
 	const NEW = "";
+	const REGISTER = "sp-quotes-register";
 	const SKIPPED = /^(desktop\.ini|thumbs\.db|\.ds_store)$|^~\$/i; // the system's own files, never uploaded
 	const AT_ONCE = 3; // sp-allow-number: files uploaded together
 	const ANALYSIS = /تحليل/;
@@ -208,6 +209,7 @@ frappe.provide("sp.outside_quote");
 		frappe.show_progress(title, 0, files.length, __("{0} of {1} files. Keep the page open.", [0, files.length]));
 		await Promise.all(Array.from({ length: AT_ONCE }, worker));
 		frappe.hide_progress();
+		$(document).trigger("sp_quote_files", [quotation]);
 		if (!failed.length) {
 			frappe.show_alert({ message: __("The customer's folder was uploaded: {0} files", [files.length]), indicator: "green" });
 			return;
@@ -316,7 +318,7 @@ frappe.provide("sp.outside_quote");
 				{ fieldtype: "Section Break", label: __("The sheet's lines") },
 				{ fieldname: "lines", fieldtype: "HTML" },
 			],
-			primary_action_label: __("Save as a Draft"),
+			primary_action_label: __("Save the Quote"),
 			primary_action: async (values) => {
 				if (!values.case && !values.system_type) return frappe.msgprint(__("Choose the system type first."));
 				if (!values.case && !values.follow_up_owner) return frappe.msgprint(__("Choose who follows the customer up."));
@@ -343,10 +345,12 @@ frappe.provide("sp.outside_quote");
 					});
 					dialog.hide();
 					frappe.show_alert({
-						message: __("Quote {0} saved as a draft: {1}", [message.quotation, money(message.total)]),
+						message: __("Quote {0} is saved and ready to send: {1}", [message.quotation, money(message.total)]),
 						indicator: "green",
 					});
-					frappe.set_route("Form", "Quotation", message.quotation);
+					// the customer's file, where it is sent from
+					if ((frappe.boot.page_info || {})[REGISTER]) frappe.set_route(REGISTER, "quote", message.quotation);
+					else frappe.set_route("Form", "Quotation", message.quotation);
 					if (folder.rest.length) upload_rest(message.quotation, folder.rest);
 				} finally {
 					dialog.enable_primary_action();

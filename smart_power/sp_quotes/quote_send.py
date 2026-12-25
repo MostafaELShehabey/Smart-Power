@@ -84,6 +84,7 @@ def send_options(quotation: str) -> dict:
 		"technical": technical_check(frappe.get_doc("Quotation", quotation)),
 		# a draft without payment terms is not sent (BUG-50)
 		"payment_terms": not doc.docstatus.is_draft() or has_payment_terms(doc),
+		"terms": frappe.get_all("Payment Terms Template", pluck="name", order_by="name asc"),
 	}
 
 
@@ -128,9 +129,14 @@ def _check_can_send(doc, case) -> None:
 
 @frappe.whitelist(methods=["POST"])
 def send_quote(
-	quotation: str, print_format: str | None = None, channel: str = "WhatsApp", reason: str | None = None
+	quotation: str,
+	print_format: str | None = None,
+	channel: str = "WhatsApp",
+	reason: str | None = None,
+	payment_terms_template: str | None = None,
 ) -> dict:
-	"""Send a version. `reason`: why it goes out with stale prices of a Warn category (SP-63)."""
+	"""Send a version. `reason`: why it goes out with stale prices of a Warn category (SP-63).
+	`payment_terms_template`: for a draft that has none yet, picked in the send dialog."""
 	from smart_power.rules.sales import price_age_hit
 	from smart_power.sp_quotes.outside_quote import customer_pdf
 	from smart_power.sp_quotes.price_age import check_before_send
@@ -138,6 +144,8 @@ def send_quote(
 	doc = frappe.get_doc("Quotation", quotation)
 	case = frappe.get_doc(CASE, doc.sp_case) if doc.get("sp_case") else frappe._dict()
 	_check_can_send(doc, case)
+	if payment_terms_template and doc.docstatus.is_draft() and not has_payment_terms(doc):
+		doc.payment_terms_template = payment_terms_template  # its schedule is made as it is submitted
 	check_payment_terms(doc)
 	check_before_send(doc, price_age_hit(doc), reason)
 	check_technical(doc, reason)
