@@ -78,6 +78,11 @@ def _seed() -> list[dict]:
 		return json.load(f)
 
 
+def seed_transitions(name: str) -> list[dict]:
+	"""The steps a shipped workflow has now: for a patch that brings a site's own one up to them."""
+	return [step for data in _seed() if data["name"] == name for step in data["transitions"]]
+
+
 def seed_workflows() -> list[str]:
 	"""The SP workflows that do not exist yet. One the admin has is theirs from then on."""
 	made = []
