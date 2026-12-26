@@ -13,8 +13,9 @@ GROUPS = (  # «الطلبات والعملاء» is in the quotes for whoever h
 	"Smart Power",
 	"Follow-up",
 	"Quotes",
-	"Design and Pricing Tools",
 	"Stations",
+	"Suppliers File",
+	"Design and Pricing Tools",
 	"Purchasing",
 	"Inventory",
 	"Winch",
@@ -72,6 +73,13 @@ class TestShell(IntegrationTestCase):
 		self.assertEqual(set(groups), {"Smart Power", "Purchasing", "Inventory"})
 		self.assertIn("My Tasks", groups["Smart Power"])
 		self.assertIn("Receive Goods", groups["Purchasing"])
+
+	def test_the_suppliers_have_their_own_menu(self):
+		# Eng. Mohamed, 26-12-2026: apart from the purchase orders and the receipts
+		admin = rail(make_user("sp.shell.admin@example.com", ("admin",)))
+		self.assertEqual(admin["Suppliers File"], ["Suppliers", "Supplier Ledger"])
+		self.assertFalse({"Suppliers", "Supplier Ledger"} & set(admin["Purchasing"]))
+		self.assertIn("Executed Projects", admin["Stations"])
 
 	def test_the_call_centre_has_no_admin_or_stock_groups(self):
 		camelia = make_user("sp.shell.camelia@example.com", profile_keys("SP Call Center"))

@@ -196,8 +196,9 @@ body .es-button[data-variant="solid"] {
  * and name, and the open menu's items under it (smart_power.menu in sp_shell.js). */
 body.sp-one-menu .dock { display: none !important; }
 body.sp-one-menu .body-sidebar .sidebar-header { display: none; }
-body.sp-one-menu .body-sidebar .standard-items-band > .navbar-modal-search-mobile,
-body.sp-one-menu .body-sidebar .standard-items-band > .sidebar-notification { display: block !important; }
+body.sp-one-menu .body-sidebar .standard-items-band > .navbar-modal-search-mobile { display: block !important; }
+/* the notifications are in «المهام والمتابعة» (26-12-2026) */
+body.sp-one-menu .body-sidebar .standard-items-band > .sidebar-notification { display: none !important; }
 body.sp-one-menu .body-sidebar .dropdown-navbar-user { display: flex !important; }
 body.sp-one-menu .body-sidebar-top { flex: 0 0 auto !important; min-height: 0; }
 .sp-menus { display: flex; flex-direction: column; gap: 2px; padding: 0 8px; }
@@ -214,8 +215,30 @@ body.sp-one-menu .body-sidebar-top { flex: 0 0 auto !important; min-height: 0; }
 .sp-menu.active { background: var(--sp-navy); color: #fff; margin-bottom: 4px; }
 .sp-menu.active:hover { color: #fff; }
 .sp-menu .dock-item-icon { display: inline-flex; }
-.body-sidebar-container:not(.expanded) .sp-menu-label { display: none; }
-.sp-menu-tasks .item-anchor { position: relative; }
+.sp-menu { position: relative; }
+.sp-menu-arrow { display: inline-flex; margin-inline-start: auto; opacity: 0.7; transition: transform 0.15s; }
+.sp-menu[aria-expanded="true"] .sp-menu-arrow { transform: rotate(180deg); }
+.sp-menu.active .sp-menu-arrow { --icon-stroke: #fff; color: #fff; }
+.sp-menu-items {
+	display: flex;
+	flex-direction: column;
+	margin-block-end: 6px;
+	margin-inline-start: 16px;
+	padding-inline-start: 8px;
+	border-inline-start: 2px solid var(--sp-gold);
+}
+.sp-menu-item { padding: 5px 8px; border-radius: 6px; color: var(--ink-gray-7); }
+.sp-menu-item:hover { background: var(--surface-gray-2); color: var(--ink-gray-9); text-decoration: none; }
+.sp-menu-item.active { background: var(--sp-gold-soft); color: var(--sp-navy); font-weight: 600; }
+.sp-menu-section { padding: 8px 8px 2px; font-size: var(--text-xs, 12px); color: var(--ink-gray-5); }
+.body-sidebar-container:not(.expanded) .sp-menu-label,
+.body-sidebar-container:not(.expanded) .sp-menu-arrow,
+.body-sidebar-container:not(.expanded) .sp-menu-items { display: none; }
+/* «المهام والمتابعة»: the tabs on top of its screens */
+.sp-work-tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 15px 12px; }
+.sp-work-tabs .btn { position: relative; }
+.sp-work-tabs .btn.btn-default.active { background: var(--sp-navy); color: #fff; }
+.sp-work-tabs .sp-dock-count { position: static; margin-inline-start: 6px; }
 
 /* Home (SP-38): the number cards */
 .sp-home-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
@@ -224,6 +247,8 @@ body.sp-one-menu .body-sidebar-top { flex: 0 0 auto !important; min-height: 0; }
 .sp-home-card.indicator-border-orange { border-inline-start-color: var(--orange-500, #f97316); }
 .sp-home-card.indicator-border-green { border-inline-start-color: var(--green-500, #16a34a); }
 .sp-home-card-value { font-size: 1.4em; font-weight: 600; margin: 6px 0 2px; }
+.sp-home-money { margin-bottom: 24px; }
+.sp-home-money h5 { font-weight: bold; }
 /* the late customers, above the cards */
 .sp-home-late { margin-bottom: 20px; }
 .sp-home-late h5 { font-weight: bold; }

@@ -5353,3 +5353,21 @@ Send by WhatsApp,إرسال بالواتساب
 "The file is downloaded and WhatsApp opens, then:",الملف هينزل على الجهاز والواتساب هيفتح، وبعدها:
 The chat opens with the message written: press Send. Whoever has the link opens the file for {0} days.,الشات هيفتح والرسالة مكتوبة: دوس إرسال. أي حد معاه اللينك يقدر يفتح الملف لمدة {0} أيام.
 "Pick the name in WhatsApp: the message is written, press Send. Whoever has the link opens the file for {0} days.",اختار الاسم في الواتساب: الرسالة هتبقى مكتوبة، ودوس إرسال. أي حد معاه اللينك يقدر يفتح الملف لمدة {0} أيام.
+Tasks and Follow-up,المهام والمتابعة
+Suppliers File,ملف الموردين
+Executed Projects,المشروعات المنفذة
+SP Executed Projects,المشروعات المنفذة
+Execution Status,الموقف التنفيذي
+Financial Status,الموقف المالي
+Paid in Full,خالص
+Still Owing,باقي عليه
+Finished in Year,اتنفذت في سنة
+The Projects Under Way Too,والمشروعات الجارية كمان
+Team Tasks,مهام الفريق
+Only the admin sees the team's tasks.,مهام الفريق بيشوفها الأدمن بس.
+Nothing waiting for the team.,مفيش مهام مستنية عند الفريق.
+The first {0} of {1}: pick a name to see their tasks.,أول {0} من {1}: اختار اسم علشان تشوف مهامه.
+The Company's Money,الموقف المالي للشركة
+All the Details,كل التفاصيل
+Call Log,سجل المكالمات
+Suppliers,الموردين

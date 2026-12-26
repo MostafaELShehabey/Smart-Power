@@ -22,9 +22,12 @@ APP = "smart_power"
 ADMIN = ("SP Admin", "System Manager")
 EVERYONE = None
 
-# group (Sidebar title) → the roles that see it; EVERYONE for all desk users
+# group (Sidebar title) → the roles that see it; EVERYONE for all desk users. In the order of the menu
+# (Eng. Mohamed, 26-12-2026), as the dock has them; sp_shell.js puts the rows of the first group on top
 GROUP_ROLES = {
 	"Smart Power": EVERYONE,
+	"Follow-up": ("SP Customer Followup", "SP Followup All", "SP Collection Officer", *ADMIN),
+	"Quotes": ("SP Quote Creator", "SP System Designer", "SP Followup All", "SP Pricing Manager", *ADMIN),
 	"Requests & Customers": (
 		"SP Lead Intake",
 		"SP Customer Followup",
@@ -32,16 +35,6 @@ GROUP_ROLES = {
 		"SP Marketing Agent",
 		"SP Quote Creator",
 		"SP Showroom Sales",
-		*ADMIN,
-	),
-	"Follow-up": ("SP Customer Followup", "SP Followup All", "SP Collection Officer", *ADMIN),
-	"Quotes": ("SP Quote Creator", "SP System Designer", "SP Followup All", "SP Pricing Manager", *ADMIN),
-	# the calculation tools apart from the quotes, until each is reviewed (Eng. Mohamed, 24-12-2026)
-	"Design and Pricing Tools": (
-		"SP Quote Creator",
-		"SP System Designer",
-		"SP Followup All",
-		"SP Pricing Manager",
 		*ADMIN,
 	),
 	"Stations": (
@@ -53,6 +46,16 @@ GROUP_ROLES = {
 		"SP Followup All",
 		"SP Accountant",
 		"SP Regulatory Compliance",
+		*ADMIN,
+	),
+	# whoever deals with the suppliers, apart from the buying itself (Eng. Mohamed, 26-12-2026)
+	"Suppliers File": ("SP Purchase Officer", "SP Supplier Accounts", *ADMIN),
+	# the calculation tools apart from the quotes, until each is reviewed (Eng. Mohamed, 24-12-2026)
+	"Design and Pricing Tools": (
+		"SP Quote Creator",
+		"SP System Designer",
+		"SP Followup All",
+		"SP Pricing Manager",
 		*ADMIN,
 	),
 	"Purchasing": (
@@ -97,8 +100,8 @@ ITEM_ROLES = {
 	("Requests & Customers", "Leads"): ("SP Marketing Agent", "SP Lead Intake", "SP Followup All", *ADMIN),
 	("Requests & Customers", "Import Leads"): ("SP Marketing Agent", "SP Lead Intake", *ADMIN),
 	("Purchasing", "Purchase Orders"): ("SP Purchase Officer", "SP Supplier Accounts", *ADMIN),
-	("Purchasing", "Suppliers"): ("SP Purchase Officer", "SP Supplier Accounts", *ADMIN),
-	("Purchasing", "Supplier Ledger"): ("SP Supplier Accounts", "SP Accountant", *ADMIN),
+	("Suppliers File", "Suppliers"): ("SP Purchase Officer", "SP Supplier Accounts", *ADMIN),
+	("Suppliers File", "Supplier Ledger"): ("SP Supplier Accounts", "SP Accountant", *ADMIN),
 	("Purchasing", "Consignment Containers"): ("SP Purchase Officer", "SP Main Store Keeper", *ADMIN),
 	# the staff's payroll and the taxes' file (20-12-2026)
 	("Finance", "Staff Payroll"): ("SP HR Payroll", "SP Accountant", *ADMIN),
