@@ -5371,3 +5371,45 @@ The Company's Money,الموقف المالي للشركة
 All the Details,كل التفاصيل
 Call Log,سجل المكالمات
 Suppliers,الموردين
+Update from Drive,تحديث من الدرايف
+Update the Price List from Drive,تحديث لستة الأسعار من الدرايف
+"The sheet could not be read. Save and close it in Excel, then press again.",الشيت ما اتقراش. احفظه واقفله من الإكسل، وبعدين دوس تاني.
+Reading the sheet and comparing it…,بقرا الشيت وبقارنه…
+The sheet could not be compared. Try again.,المقارنة ما كملتش. جرّب تاني.
+On the System,على السيستم
+In the Sheet,في الشيت
+Date on the System,التاريخ على السيستم
+Date in the Sheet,التاريخ في الشيت
+Prices that changed,أسعار اتغيرت
+Prices the system does not have,أسعار مش موجودة على السيستم
+New items,بنود جديدة
+"Items here, new in this table or from another supplier",بنود موجودة وهتتضاف في الجدول أو من مورد تاني
+Names edited in the sheet,أسماء اتعدلت في الشيت
+Table discounts that changed,خصومات جداول اتغيرت
+"Same price, newer date",نفس السعر بتاريخ أحدث
+The system's price is newer than the sheet's,أسعار على السيستم أحدث من الشيت
+Left as they are. Tick the ones the sheet has right.,هتفضل زي ما هي. علّم على اللي الشيت فيه الصح.
+Suppliers not on the system: their cost prices were left out,موردين مش متسجلين على السيستم: أسعار التكلفة بتاعتهم ما دخلتش
+No supplier in the sheet,من غير مورد في الشيت
+On the system and not in the sheet,على السيستم ومش في الشيت
+For your knowledge: nothing is deleted.,للعلم بس: مفيش حاجة بتتمسح.
+Another File,ملف تاني
+last saved {0},آخر حفظ {0}
+{0} rows read,اتقرا {0} صف
+The price list is the same as the sheet.,لستة الأسعار مطابقة للشيت.
+The first {0} are shown; the others go with them.,ظاهر أول {0} بس، والباقي بيتحفظ معاهم.
+Update {0},حدّث {0}
+Saving {0} of {1},بحفظ {0} من {1}
+"Saved {0}, then it stopped. Press «Update from Drive» again for the rest.",اتحفظ {0} وبعدين وقف. دوس «تحديث من الدرايف» تاني علشان الباقي.
+{0} updates saved.,اتحفظ {0} تحديث.
+Not saved ({0}),ما اتحفظش ({0})
+The Drive price list has the cost prices.,لستة الدرايف فيها أسعار التكلفة.
+Choose the price list's Excel file.,اختار ملف الإكسل بتاع لستة الأسعار.
+The file is too large to be the price list.,الملف أكبر من إنه يكون لستة الأسعار.
+This file could not be read. Choose the price list saved as .xlsx.,الملف ده ما اتقراش. اختار لستة الأسعار المحفوظة بصيغة xlsx.
+No price tables were found in this file: is it the Smart Power price list?,مفيش جداول أسعار في الملف ده: هو ده لستة أسعار سمارت باور؟
+The Drive price list: {0},لستة الدرايف: {0}
+The new item needs a code and a group.,البند الجديد محتاج كود ومجموعة.
+The code {0} is another item's.,الكود {0} بتاع صنف تاني.
+Prices,الأسعار
+Update,تحديث

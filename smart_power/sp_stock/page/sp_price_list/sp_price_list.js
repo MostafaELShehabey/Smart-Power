@@ -109,6 +109,11 @@ class SPPriceList {
 				this.page.add_inner_button(__("Edit Tabs"), () => frappe.set_route("List", "SP Price Tab"));
 			}
 			if (this.book.can_edit_prices) {
+				if (this.book.can_sync) {
+					this.page
+						.add_inner_button(__("Update from Drive"), () => smart_power.price_sync.start(() => this.refresh()))
+						.addClass("btn-primary-light");
+				}
 				this.page.add_inner_button(__("Import from Excel"), () => this.open_import());
 			}
 		});

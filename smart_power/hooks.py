@@ -66,6 +66,8 @@ app_include_js = [
 	# «إرسال» of a file: WhatsApp, Drive, Bluetooth or another app (24-12-2026)
 	_fresh("/assets/smart_power/js/sp_send.js"),
 	_fresh("/assets/smart_power/js/sp_sales.js"),
+	# «تحديث من الدرايف»: the price list from the Drive sheet (26-12-2026)
+	_fresh("/assets/smart_power/js/sp_price_sync.js"),
 	# «رفع عرض من بره السيستم»: from the quotes list and the database (24-12-2026)
 	_fresh("/assets/smart_power/js/sp_outside_quote.js"),
 	# Site photos tagged usable for marketing, on the site log and the station (SP-96, SP-53)

@@ -275,3 +275,14 @@ body.sp-one-menu .body-sidebar-top { flex: 0 0 auto !important; min-height: 0; }
 .sp-indicative-result { margin: 0 var(--padding-md, 15px); }
 .sp-indicative-total { font-size: 1.8em; font-weight: 600; }
 .sp-stale-clock { color: var(--red-500, #e03636); cursor: help; }
+
+/* «تحديث من الدرايف»: what differs between the sheet and the system */
+.sp-sync-list { margin-bottom: 12px; border: 1px solid var(--border-color); border-radius: 8px; padding: 8px 12px; }
+.sp-sync-list summary { cursor: pointer; }
+.sp-sync-list summary input { margin-inline: 6px; vertical-align: middle; }
+.sp-sync-scroll { max-height: 45vh; overflow: auto; margin-top: 8px; }
+.sp-sync-scroll table { margin: 0; }
+.sp-sync-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--sp-navy); color: #fff; }
+.sp-sync-new { font-weight: bold; background: var(--sp-gold-soft); }
+.sp-sync-scroll td input[type="text"] { min-width: 130px; }
+.sp-sync-scroll td input.sp-sync-code { min-width: 260px; direction: ltr; }
