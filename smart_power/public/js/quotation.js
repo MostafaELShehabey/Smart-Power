@@ -74,6 +74,12 @@ frappe.ui.form.on("Quotation", {
 
 		// a draft's primary button sends it (SP-45); a sent one can be sent again
 		if (frm.doc.docstatus === 1) frm.add_custom_button(__("Send Again"), () => sp_quote_send(frm));
+		// the customer has it already (Eng. Mohamed, 26-12-2026); the server checks who says so
+		if (frm.doc.docstatus === 0 && frm.doc.sp_case && !frm.is_new()) {
+			frm.add_custom_button(`✔ ${__("Sent to the Customer")}`, () =>
+				sp.sales.send_quote(frm.doc.name, 0, () => frm.reload_doc(), true)
+			);
+		}
 
 		if (frm.doc.docstatus < 2) { // sp-allow-number: docstatus cancelled
 			frm.add_custom_button(__("Give Discount"), () =>

@@ -156,8 +156,11 @@ def send_quote(
 	if payment_terms_template and doc.docstatus.is_draft() and not has_payment_terms(doc):
 		doc.payment_terms_template = payment_terms_template  # its schedule is made as it is submitted
 	check_payment_terms(doc)
-	check_before_send(doc, price_age_hit(doc), reason)
-	check_technical(doc, reason)
+	# one uploaded that the customer has already is only recorded: nothing is left to stop, and what the
+	# rules say of it is listed for the admin below (Eng. Mohamed, 26-12-2026)
+	if not (channel == SENT_OUTSIDE and doc.get("sp_outside_pdf")):
+		check_before_send(doc, price_age_hit(doc), reason)
+		check_technical(doc, reason)
 	if channel not in CHANNELS:
 		frappe.throw(_("Unknown channel {0}.").format(frappe.bold(channel)))
 	print_format = print_format or default_print_format()

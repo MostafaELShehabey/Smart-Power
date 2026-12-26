@@ -270,6 +270,16 @@ class TestOutsideQuote(IntegrationTestCase):
 		self.assertFalse(seen["can_send"])
 		self.assertIn(str(day), [e["date"] for e in seen["events"] if e["event"] == "Sent"])
 
+	def test_no_rule_stops_recording_one_the_customer_has(self):
+		"""Eng. Mohamed, 26-12-2026; sent from here, the rules still stop it."""
+		doc, _made = self.create()
+		error = frappe.ValidationError("stopped")
+		with patch("smart_power.sp_quotes.price_age.check_before_send", side_effect=error):
+			with self.assertRaises(frappe.ValidationError):
+				send_quote(doc.name, channel="WhatsApp")
+			send_quote(doc.name, channel="Sent outside")
+		self.assertEqual(frappe.db.get_value("SP Case", doc.sp_case, "status"), "Sent to customer")
+
 	def test_the_payment_terms_never_stop_it_and_may_be_picked(self):
 		"""They are in the customer's PDF (Eng. Mohamed, 26-12-2026)."""
 		frappe.flags.sp_check_payment_terms = True

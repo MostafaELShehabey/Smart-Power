@@ -1,6 +1,7 @@
 """«عروض الأسعار», the quotes by year and month, and each quote's files (Eng. Mohamed, 24-12-2026)."""
 
 import json
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -11,6 +12,7 @@ from smart_power.sp_sales.board import intends_to_proceed
 from smart_power.sp_sales.followup import mark_lost
 from smart_power.sp_sales.quotation import new_version
 from smart_power.tests.test_quotation_case import case_for_test_customer, quote_for
+from smart_power.tests.test_quote_send import blank_pdf
 from smart_power.tests.utils import make_user
 
 
@@ -259,6 +261,31 @@ class TestQuotesRegister(IntegrationTestCase):
 		call = {"doctype": "SP Call Log", "name": f"{doc.sp_case}-c", "case": doc.sp_case}
 		frappe.get_doc({**call, "call_time": frappe.utils.now_datetime()}).db_insert()
 		self.assertEqual(step(), "Followed")
+
+	def test_a_quote_the_customer_has_is_marked_sent_before_it_is_done_here(self):
+		"""Eng. Mohamed, 26-12-2026: by the admin, its maker and whoever follows it up, and no one else."""
+		from smart_power.sp_quotes.quote_send import send_quote
+
+		for user in ("Administrator", self.creator, self.owner):
+			with self.subTest(user=user):
+				frappe.set_user("Administrator")
+				doc = self.quote()
+				frappe.set_user(user)
+				seen = quotes_register.quote(doc.name)
+				self.assertEqual(
+					(seen["step"], seen["can_send"], seen["can_mark_sent"]), ("Making", False, True)
+				)
+				with patch("frappe.get_print", return_value=blank_pdf()):
+					send_quote(doc.name, channel="Sent outside")
+				seen = quotes_register.quote(doc.name)
+				self.assertEqual((seen["step"], seen["can_mark_sent"]), ("To Follow", False))
+				self.assertTrue(seen["done"]["made"] and seen["done"]["sent"])
+		frappe.set_user("Administrator")
+		doc = self.quote()
+		other = make_user("sp.register.other@example.com", ("quote_creator",))
+		frappe.set_user(other)
+		with self.assertRaises(frappe.PermissionError):
+			send_quote(doc.name, channel="Sent outside")
 
 	def test_an_accepted_quote_is_closed_before_its_deposit(self):
 		doc = self.quote()
