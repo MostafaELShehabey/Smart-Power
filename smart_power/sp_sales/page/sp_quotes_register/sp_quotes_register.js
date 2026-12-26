@@ -81,6 +81,18 @@ const SP_QR_LISTS = [
 	["SP Case", "All Requests"],
 	["Quotation", "All Quotations", { sp_is_latest: 1 }],
 ];
+// what is typed and what is written, in one spelling (as search_key on the server): أحمد finds احمد
+const sp_qr_key = (text) =>
+	String(text || "")
+		.replace(/[أإآٱ]/g, "ا")
+		.replace(/ة/g, "ه")
+		.replace(/[ىئ]/g, "ي")
+		.replace(/ؤ/g, "و")
+		.replace(/\u0640|[\u064b-\u0652\u0670]/g, "")
+		.replace(/[٠-٩]/g, (digit) => "٠١٢٣٤٥٦٧٨٩".indexOf(digit))
+		.replace(/\s+/g, " ")
+		.trim()
+		.toLowerCase();
 const SP_QR_FOLLOW_UPS = ["First Follow-up", "Second Follow-up", "Third Follow-up", "Fourth Follow-up", "Fifth Follow-up"];
 
 frappe.pages[SP_QR].on_page_load = function (wrapper) {
@@ -101,23 +113,30 @@ class SPQuotesRegister {
 		this.page = page;
 		this.search = "";
 		this.folded = {}; // the months the user opened or closed, kept while the page is open
+		this.looks = {}; // what is searched for in a tab or in one group of it, kept the same way
 		$(`<style>
 			.sp-qr-years { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 			.sp-qr-years .btn { font-weight: bold; }
+			.sp-qr-look { width: 260px; max-width: 100%; }
+			.sp-qr-years .sp-qr-look { margin-inline-start: auto; }
 			.sp-qr-years .btn.btn-default.active { background: #1f4678; color: #fff; }
 			.sp-qr-month { border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 10px; overflow-x: auto; }
-			.sp-qr-month-head { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; padding: 12px 16px;
-				font-weight: bold; color: #1f4678; background: var(--subtle-fg); border-inline-start: 4px solid #f2a23a; }
-			.sp-qr-month-head .sp-qr-count { margin-inline-start: auto; color: var(--text-muted); font-size: 12px; }
+			.sp-qr-month-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-inline-end: 12px;
+				background: var(--subtle-fg); border-inline-start: 4px solid #f2a23a; }
+			.sp-qr-fold { display: flex; flex: 1; align-items: center; gap: 10px; border: 0; padding: 12px 16px;
+				font-weight: bold; color: #1f4678; background: none; text-align: start; }
+			.sp-qr-fold .sp-qr-count { margin-inline-start: auto; color: var(--text-muted); font-size: 12px; }
 			.sp-qr table { margin: 0; }
 			.sp-qr table th { white-space: nowrap; }
 			.sp-qr table td { vertical-align: middle; }
 			.sp-qr table td .btn { white-space: nowrap; }
+			.sp-qr table .indicator-pill { white-space: nowrap; }
 			.sp-qr-row { cursor: pointer; }
 			.sp-qr-dates { white-space: nowrap; font-size: 12px; line-height: 1.7; } /* sp-allow-number: the space between two lines */
 			.sp-qr-dates span { color: var(--text-muted); }
 			.sp-qr-dates bdi { font-weight: bold; }
-			.sp-qr-actions { display: flex; gap: 6px; justify-content: flex-end; }
+			.sp-qr-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+			.sp-qr-step bdi[dir="ltr"] { white-space: nowrap; }
 			.sp-qr-missing { display: flex; flex-wrap: wrap; gap: 4px; }
 			.sp-qr-years .sp-qr-open { border: 2px solid #f2a23a; }
 			.sp-qr-late { color: #c0392b; font-size: 12px; font-weight: bold; margin-top: 4px; }
@@ -129,6 +148,8 @@ class SPQuotesRegister {
 				border: 1px solid var(--border-color); color: var(--text-muted); }
 			.sp-qr-way .done { background: #1f4678; color: #fff; }
 			.sp-qr-way .now { border: 2px solid #f2a23a; color: #1f4678; }
+			.sp-qr-way .press { cursor: pointer; }
+			.sp-qr-way .press:hover { background: #f2a23a; color: #1f4678; }
 			.sp-qr-way .refused { background: #c0392b; color: #fff; }
 			.sp-qr-heading { font-weight: bold; color: #1f4678; margin: 20px 0 8px; }
 			.sp-qr-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; }
@@ -137,6 +158,11 @@ class SPQuotesRegister {
 			.sp-qr-thumb img { width: 64px; height: 48px; object-fit: cover; border-radius: 4px; }
 		</style>`).appendTo(page.main);
 		this.$body = $(`<div class="sp-qr"></div>`).appendTo(page.main);
+		// the customer's folder of the device is uploaded while its quote is open here
+		$(document).on("sp_quote_files", (e, name) => {
+			const [page_name, , quote] = frappe.get_route();
+			if (page_name === SP_QR && quote === name) this.show_quote(name);
+		});
 	}
 
 	show() {
@@ -190,6 +216,8 @@ class SPQuotesRegister {
 
 	draw_year($list, data) {
 		if (this.overdue) this.only_overdue(data);
+		this.groups = [];
+		this.tab = `tab-${data.year || "open"}`;
 		const late_count = data.months.reduce((n, m) => n + m.quotes.length, data.requests.length);
 		if (!this.search) {
 			const $years = $(`<div class="sp-qr-years"></div>`).appendTo($list);
@@ -211,15 +239,59 @@ class SPQuotesRegister {
 					.appendTo($years);
 			}
 			data.years.forEach((y) => tab(`${y.year} (${y.count})`, y.year === data.year, String(y.year)));
+			// beside the tabs: in the open one only (Eng. Mohamed, 26-12-2026)
+			this.look_box(this.tab, data.year || __("Open Quotes")).appendTo($years);
 		}
+		this.$none = $(`<div class="text-muted p-4"></div>`).text(__("No quotes here.")).hide().appendTo($list);
 		if (data.requests.length) this.draw_requests($list, data.requests);
 		if (!data.months.length) {
-			if (data.requests.length) return;
+			if (data.requests.length) return this.look();
 			$(`<div class="text-muted p-4"></div>`).text(__("No quotes here.")).appendTo($list);
 			return;
 		}
 		// the open quotes are all in sight; a year opens on its last month
 		data.months.forEach((m, i) => this.draw_month($list, m, !!this.search || !data.year || i === 0, data.year));
+		this.look();
+	}
+
+	// a search in one tab, or in one month of it: only its own rows, as they are typed
+	look_box(key, name) {
+		const $box = $(`<input type="search" class="form-control input-sm sp-qr-look">`)
+			.attr("placeholder", `🔍 ${__("Search in {0} only", [name])}`)
+			.val(this.looks[key] || "")
+			.on("input", () => {
+				this.looks[key] = $box.val();
+				this.look();
+			});
+		return $box;
+	}
+
+	look() {
+		if (this.search) return; // the search in all the years shows whatever it found
+		const all = sp_qr_key(this.looks[this.tab]);
+		let any = false;
+		this.groups.forEach((g) => {
+			const own = sp_qr_key(this.looks[g.key]);
+			let found = 0;
+			g.$table.find("tbody tr").each((i, tr) => {
+				const text = $(tr).data("look");
+				const shown = text.includes(all) && text.includes(own);
+				$(tr).toggle(shown);
+				if (shown) found += 1;
+			});
+			const looking = !!(all || own);
+			g.$count.text(looking ? __("Found {0} of {1}", [found, g.rows]) : g.count);
+			const kept = !all || !!own || found > 0;
+			any = any || kept;
+			g.$group.toggle(kept); // the tab's search leaves out the months without any
+			g.fold(looking || g.open());
+		});
+		this.$none.toggle(!any && this.groups.length > 0);
+	}
+
+	// what a row is found by
+	found_by($tr, ...texts) {
+		$tr.data("look", sp_qr_key(texts.filter(Boolean).join(" | ")));
 	}
 
 	// past their hours and not sent yet: requests, and quotes still being made
@@ -236,7 +308,7 @@ class SPQuotesRegister {
 		this.draw_group(
 			$list,
 			`${year || "open"}-${m.year}-${m.month}`,
-			`${__(SP_QR_MONTHS[m.month - 1])} ${m.year}`,
+			["", `${__(SP_QR_MONTHS[m.month - 1])} ${m.year}`],
 			`${late ? `🚩 ${__("Late: {0}", [late])} · ` : ""}${__("Quotes: {0}", [m.quotes.length])}`,
 			this.quotes_table(m.quotes),
 			open_first
@@ -248,7 +320,7 @@ class SPQuotesRegister {
 		this.draw_group(
 			$list,
 			"requests",
-			`📥 ${__("New Requests, No Quote Made Yet")}`,
+			["📥 ", __("New Requests, No Quote Made Yet")],
 			`${late ? `🚩 ${__("Late: {0}", [late])} · ` : ""}${__("Requests: {0}", [requests.length])}`,
 			this.requests_table(requests),
 			true
@@ -256,20 +328,25 @@ class SPQuotesRegister {
 	}
 
 	// a table under a heading that opens and closes it
-	draw_group($list, key, title, count, $table, open_first) {
-		const open = this.search ? true : this.folded[key] ?? open_first;
+	draw_group($list, key, [sign, title], count, $table, open_first) {
+		const open = () => (this.search ? true : this.folded[key] ?? open_first);
 		const $month = $(`<div class="sp-qr-month"></div>`).appendTo($list);
-		const $head = $(`<button type="button" class="sp-qr-month-head"></button>`).appendTo($month);
+		const $bar = $(`<div class="sp-qr-month-head"></div>`).appendTo($month);
+		const $head = $(`<button type="button" class="sp-qr-fold"></button>`).appendTo($bar);
 		const $sign = $("<span></span>").appendTo($head);
-		$("<span></span>").text(title).appendTo($head);
-		$(`<span class="sp-qr-count"></span>`).text(count).appendTo($head);
+		$("<span></span>").text(`${sign}${title}`).appendTo($head);
+		const $count = $(`<span class="sp-qr-count"></span>`).text(count).appendTo($head);
+		const short = key === "requests" ? __("the new requests") : title;
+		if (!this.search) this.look_box(key, short).appendTo($bar);
 		$table.appendTo($month);
 		const fold = (shown) => {
 			$sign.text(shown ? "▾" : "◂");
 			$head.attr("aria-expanded", String(shown));
 			$table.toggle(shown);
 		};
-		fold(open);
+		fold(open());
+		const rows = $table.find("tbody tr").length;
+		this.groups.push({ key, $group: $month, $table, $count, count, rows, fold, open });
 		$head.on("click", () => {
 			this.folded[key] = $head.attr("aria-expanded") !== "true";
 			fold(this.folded[key]);
@@ -278,7 +355,7 @@ class SPQuotesRegister {
 
 	// what came in and has no quote: who took it, what it lacks, and the start of its quote
 	requests_table(requests) {
-		const heads = ["Customer", "Dates", "Kind of Station", "Missing Fields", "Status", "Follow-up Owner", ""];
+		const heads = ["Customer", "Dates", "Kind of Station", "Missing Fields", "Status", "Who Did What", ""];
 		const $table = this.table(heads);
 		requests.forEach((r) => {
 			const late = r.state === SP_QR_OVERDUE;
@@ -310,12 +387,15 @@ class SPQuotesRegister {
 			const $status = this.cell($tr);
 			if (r.taken_by) {
 				this.pill("The quote is being made", "blue").appendTo($status);
-				this.small($status, `${__("Quote Creator")}: ${r.taken_by}`);
 			} else this.pill("Nobody took it yet", late ? "red" : "orange").appendTo($status);
-			const $owner = this.cell($tr, r.follow_up_owner_name);
-			if (r.requested_by_name && r.requested_by_name !== r.follow_up_owner_name) {
-				this.small($owner, `${__("Requested By")}: ${r.requested_by_name}`);
-			}
+			this.cell($tr).append(
+				this.people([
+					["Request Opened By", r.requested_by_name],
+					["Quote Made By", r.taken_by || __("Not made yet")],
+					["Followed Up By", r.follow_up_owner_name],
+				])
+			);
+			this.found_by($tr, r.customer_name, r.name, r.mobile, r.system_type, r.requested_by_name, r.taken_by, r.follow_up_owner_name);
 			this.request_actions($(`<div class="sp-qr-actions"></div>`).appendTo(this.cell($tr)), r);
 			if (r.can_open) {
 				$tr.addClass("sp-qr-row").on("click", () => frappe.set_route("Form", "SP Case", r.name));
@@ -405,8 +485,20 @@ class SPQuotesRegister {
 		$(`<div class="sp-qr-step"></div>`).append($text).appendTo($cell);
 	}
 
+	// who opened the request, who made the quote and who follows it up, a line each (Eng. Mohamed, 26-12-2026)
+	people(lines) {
+		const $people = $(`<div class="sp-qr-dates"></div>`);
+		lines.forEach(([label, name]) => {
+			if (!name) return;
+			$("<div></div>")
+				.append($("<span></span>").text(`${__(label)}: `), $("<bdi></bdi>").text(name))
+				.appendTo($people);
+		});
+		return $people;
+	}
+
 	quotes_table(quotes) {
-		const heads = ["Customer", "Dates", "Kind of Station", "Quote Total", "Status", "Follow-up Owner", "Customer's File"];
+		const heads = ["Customer", "Dates", "Kind of Station", "Quote Total", "Status", "Who Did What", "Customer's File"];
 		const $table = this.table(heads);
 		quotes.forEach((q) => {
 			const $tr = $(`<tr class="sp-qr-row"></tr>`).appendTo($table.find("tbody"));
@@ -420,13 +512,27 @@ class SPQuotesRegister {
 			this.cell($tr, format_currency(q.total), true);
 			const $status = this.cell($tr).append(
 				this.status(q),
-				q.closing === "Lost" ? "" : $(`<div class="sp-qr-step"></div>`).text(__(SP_QR_STEPS[q.step]))
+				q.closing === "Lost" || (q.status === "Draft" && !q.agreed) ? "" : $(`<div class="sp-qr-step"></div>`).text(__(SP_QR_STEPS[q.step]))
 			);
 			if (q.now && q.now.late) $(`<div class="sp-qr-late"></div>`).append(this.now_text(q.now)).appendTo($status);
-			this.cell($tr, q.owner);
-			$(`<button type="button" class="btn btn-default btn-sm"></button>`)
-				.text(`📁 ${__("Customer's File")}`)
-				.appendTo(this.cell($tr));
+			this.cell($tr).append(
+				this.people([
+					["Request Opened By", q.opener],
+					["Quote Made By", q.creator],
+					["Followed Up By", q.owner],
+				])
+			);
+			this.found_by($tr, q.customer, q.name, q.mobile, q.system, q.size, q.opener, q.creator, q.owner);
+			const $actions = $(`<div class="sp-qr-actions"></div>`).appendTo(this.cell($tr));
+			const button = (text, kind) =>
+				$(`<button type="button" class="btn btn-sm ${kind}"></button>`).text(text).appendTo($actions);
+			const send = (already) => (e) => {
+				e.stopPropagation(); // not the row's own click
+				sp.sales.send_quote(q.name, 0, () => this.again(), already);
+			};
+			if (q.can_send) button(`📤 ${__("Send to Customer")}`, "btn-primary").on("click", send(false));
+			if (q.can_mark_sent) button(`✔ ${__("Sent to the Customer")}`, "btn-default").on("click", send(true));
+			button(`📁 ${__("Customer's File")}`, "btn-default"); // the row opens it
 			$tr.on("click", () => frappe.set_route(SP_QR, SP_QR_QUOTE, q.name));
 		});
 		return $table;
@@ -479,6 +585,11 @@ class SPQuotesRegister {
 	status(q) {
 		const closed = { Accepted: ["Quote Accepted", "green"], Won: ["Quote Accepted", "green"], Lost: ["Refused", "red"] }[q.closing];
 		if (closed) return $(`<span class="indicator-pill ${closed[1]}"></span>`).text(__(closed[0]));
+		if (q.status === "Draft" && !q.agreed) {
+			// «draft» said nothing of where it is (Eng. Mohamed, 26-12-2026)
+			if (q.step === "To Send") return this.pill("Ready to Send", "blue");
+			return this.pill(SP_QR_STEPS[q.step] || "Not sent yet", "orange");
+		}
 		const text = q.agreed ? __("Agreed Quote") : __(q.status || "");
 		const colour = q.agreed ? "green" : SP_QR_COLOURS[q.status] || "gray";
 		return $(`<span class="indicator-pill ${colour}"></span>`).text(text);
@@ -503,12 +614,23 @@ class SPQuotesRegister {
 				frappe.set_route("sp-library");
 			});
 		}
+		// what each step of the way does when it is pressed: the step the quote is at, and those open to it
+		const press = (this.presses = {});
 		if (q.can_finish) {
-			button(__("The Quote Is Done"), () => this.ask(__("Say the quote is done? Whoever follows the customer up is told to go on with it."), "finish", q));
+			press.made = () => this.ask(__("Say the quote is done? Whoever follows the customer up is told to go on with it."), "finish", q);
+			button(__("The Quote Is Done"), press.made);
+		}
+		if (q.can_send) {
+			button(`📤 ${__("Send to Customer")}`, () => sp.sales.send_quote(q.name, 0, again)).addClass("btn-primary");
+		}
+		if (q.can_mark_sent) {
+			press.sent = () => this.ask_sent(q, again);
+			button(`✔ ${__("Sent to the Customer")}`, () => sp.sales.send_quote(q.name, 0, again, true));
 		}
 		if (q.can_ask) button(__("What Does It Need?"), () => this.ask_for(q.case));
 		if (q.can_follow && frappe.model.can_create("SP Call Log")) {
-			button(__("Log a Follow-up"), () => sp.sales.log_call_dialog(q.case, again));
+			press.followed = () => sp.sales.log_call_dialog(q.case, again);
+			button(__("Log a Follow-up"), press.followed);
 		}
 		if (q.can_change && frappe.model.can_create("SP Call Log")) {
 			button(__("The Customer Wants a Change"), () => this.ask_change(q, again));
@@ -517,7 +639,10 @@ class SPQuotesRegister {
 		if (q.project && q.project.can_change) {
 			button(__("Change in Execution"), () => frappe.new_doc("SP Change Order", { station: q.project.station }));
 		}
-		if (q.can_close) button(__("Close the Quote"), () => this.close_quote(q, again));
+		if (q.can_close) {
+			press.closed = () => this.close_quote(q, again);
+			button(__("Close the Quote"), press.closed);
+		}
 		if (q.can_reopen) button(__("Open It Again"), () => this.ask(__("Open this closed quote again?"), "reopen", q));
 		this.$body.empty();
 		this.draw_way(q);
@@ -529,6 +654,19 @@ class SPQuotesRegister {
 		this.draw_files(q.files);
 		this.heading(__("All the Quotes Made for the Customer"));
 		this.draw_versions(q);
+		// just uploaded: the customer may have it already
+		if (sp.outside_quote.just_saved === q.name) {
+			sp.outside_quote.just_saved = null;
+			if (q.can_mark_sent) this.ask_sent(q, again);
+		}
+	}
+
+	// it went from the user's own WhatsApp before, or it goes now (Eng. Mohamed, 26-12-2026)
+	ask_sent(q, again) {
+		this.choose(__("Does the customer have this quote already?"), [
+			[`✔ ${__("Yes, it was sent to the customer")}`, () => sp.sales.send_quote(q.name, 0, again, true)],
+			[`📤 ${__("Not yet, send it now")}`, () => sp.sales.send_quote(q.name, 0, again)],
+		]);
 	}
 
 	ask(question, method, q) {
@@ -613,12 +751,20 @@ class SPQuotesRegister {
 		SP_QR_WAY.forEach(([part, name]) => {
 			const label = part === "made" && (q.changing || q.version > 1) ? "Changing the Quote" : name;
 			const last = part === "closed" && q.closing;
-			$("<div></div>")
+			const press = !q.done[part] && this.presses[part];
+			const $part = $("<div></div>")
 				.toggleClass("done", q.done[part])
 				.toggleClass("now", !!now && now[0] === part)
 				.toggleClass("refused", q.closing === "Lost" && part === "closed")
 				.text(`${q.done[part] ? (last && q.closing === "Lost" ? "✖ " : "✔ ") : ""}${__(last ? SP_QR_STEPS[q.closing] : label)}`)
 				.appendTo($way);
+			if (press) {
+				$part
+					.addClass("press")
+					.attr({ role: "button", tabindex: 0 })
+					.on("click", press)
+					.on("keydown", (e) => e.key === "Enter" && press());
+			}
 		});
 		if (q.now) {
 			$(`<div class="sp-qr-now"></div>`)
@@ -657,8 +803,9 @@ class SPQuotesRegister {
 			["Kind of Station", q.system],
 			["Size", q.size],
 			["Quote", q.name],
-			["Quote Creator", q.creator],
-			["Follow-up Owner", q.owner],
+			["Request Opened By", q.opener],
+			["Quote Made By", q.creator],
+			["Followed Up By", q.owner],
 		].forEach(([label, value]) => {
 			if (!value) return;
 			$("<div></div>")
@@ -677,7 +824,8 @@ class SPQuotesRegister {
 		files.forEach((f) => {
 			const [, sign, type] = SP_QR_TYPES.find(([known]) => known.test(f.type)) || [null, "📄", "File"];
 			const $tr = $("<tr></tr>").appendTo($table.find("tbody"));
-			const link = () => $(`<a target="_blank" rel="noopener"></a>`).attr("href", f.url);
+			// it opens over the page (sp_viewer.js)
+			const link = () => $(`<a target="_blank" rel="noopener"></a>`).attr({ href: f.url, "data-title": f.title });
 			const $thumb = this.cell($tr).addClass("sp-qr-thumb");
 			const $sign = f.url ? link().appendTo($thumb) : $thumb;
 			if (f.thumb) $(`<img alt="">`).attr("src", f.thumb).appendTo($sign);

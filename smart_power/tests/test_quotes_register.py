@@ -1,6 +1,7 @@
 """«عروض الأسعار», the quotes by year and month, and each quote's files (Eng. Mohamed, 24-12-2026)."""
 
 import json
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -11,6 +12,7 @@ from smart_power.sp_sales.board import intends_to_proceed
 from smart_power.sp_sales.followup import mark_lost
 from smart_power.sp_sales.quotation import new_version
 from smart_power.tests.test_quotation_case import case_for_test_customer, quote_for
+from smart_power.tests.test_quote_send import blank_pdf
 from smart_power.tests.utils import make_user
 
 
@@ -139,6 +141,20 @@ class TestQuotesRegister(IntegrationTestCase):
 		frappe.set_user(self.owner)
 		self.assertEqual(quotes_register.quote(doc.name)["files"], [])
 
+	def test_whoever_made_the_quote_adds_its_folder_each_file_of_its_day(self):
+		"""Eng. Mohamed, 26-12-2026: the customer's folder of the device is uploaded with the quote. They
+		opened the request, and a colleague makes its quotes."""
+		doc = self.quote()
+		uploader = make_user("sp.qr.uploader@example.com", ("quote_creator",))
+		frappe.db.set_value("SP Case", doc.sp_case, "requested_by", uploader)
+		frappe.db.set_value("Quotation", doc.name, "sp_quote_creator", uploader)
+		frappe.set_user(uploader)
+		tag = frappe.generate_hash(length=8)
+		url = self.upload(f"photo {tag}.jpg", tag.encode())
+		(kept,) = quotes_register.add_files(doc.name, json.dumps([url]), doc_date="2026-11-03")
+		frappe.set_user("Administrator")
+		self.assertEqual(str(frappe.db.get_value(lib.FILE, kept, "doc_date")), "2026-11-03")
+
 	def test_only_the_quotes_people_add_files(self):
 		doc = self.quote()
 		other = make_user("sp.qr.other@example.com", ("quote_creator",))
@@ -207,6 +223,25 @@ class TestQuotesRegister(IntegrationTestCase):
 		self.assertIn(doc.name, self.places())  # one row for the customer, not two
 		self.assertTrue(quotes_register.quote(doc.name)["can_ask"])
 
+	def test_a_row_says_who_opened_the_request_and_who_made_the_quote(self):
+		"""Eng. Mohamed, 26-12-2026."""
+		name = frappe.utils.get_fullname
+		case = case_for_test_customer(follow_up_owner=self.owner, quote_creator=self.creator)
+		frappe.db.set_value("SP Case", case.name, "requested_by", self.owner)
+		frappe.set_user(self.creator)
+		request = next(r for r in quotes_register.register()["requests"] if r["name"] == case.name)
+		self.assertEqual(
+			(request["requested_by_name"], request["taken_by"]), (name(self.owner), name(self.creator))
+		)
+		self.assertNotIn("owner", request)
+		frappe.set_user("Administrator")
+		quote_for(case)
+		rows = [q for m in quotes_register.register(search=case.name)["months"] for q in m["quotes"]]
+		self.assertEqual((rows[0]["opener"], rows[0]["creator"]), (name(self.owner), name(self.creator)))
+		# no requester written: whoever entered it
+		frappe.db.set_value("SP Case", case.name, {"requested_by": None, "owner": self.creator})
+		self.assertEqual(quotes_register.quote(rows[0]["name"])["opener"], name(self.creator))
+
 	def test_the_steps_of_a_quote(self):
 		doc = self.quote()
 		step = lambda: quotes_register.quote(doc.name)["step"]  # noqa: E731
@@ -226,6 +261,31 @@ class TestQuotesRegister(IntegrationTestCase):
 		call = {"doctype": "SP Call Log", "name": f"{doc.sp_case}-c", "case": doc.sp_case}
 		frappe.get_doc({**call, "call_time": frappe.utils.now_datetime()}).db_insert()
 		self.assertEqual(step(), "Followed")
+
+	def test_a_quote_the_customer_has_is_marked_sent_before_it_is_done_here(self):
+		"""Eng. Mohamed, 26-12-2026: by the admin, its maker and whoever follows it up, and no one else."""
+		from smart_power.sp_quotes.quote_send import send_quote
+
+		for user in ("Administrator", self.creator, self.owner):
+			with self.subTest(user=user):
+				frappe.set_user("Administrator")
+				doc = self.quote()
+				frappe.set_user(user)
+				seen = quotes_register.quote(doc.name)
+				self.assertEqual(
+					(seen["step"], seen["can_send"], seen["can_mark_sent"]), ("Making", False, True)
+				)
+				with patch("frappe.get_print", return_value=blank_pdf()):
+					send_quote(doc.name, channel="Sent outside")
+				seen = quotes_register.quote(doc.name)
+				self.assertEqual((seen["step"], seen["can_mark_sent"]), ("To Follow", False))
+				self.assertTrue(seen["done"]["made"] and seen["done"]["sent"])
+		frappe.set_user("Administrator")
+		doc = self.quote()
+		other = make_user("sp.register.other@example.com", ("quote_creator",))
+		frappe.set_user(other)
+		with self.assertRaises(frappe.PermissionError):
+			send_quote(doc.name, channel="Sent outside")
 
 	def test_an_accepted_quote_is_closed_before_its_deposit(self):
 		doc = self.quote()

@@ -14,7 +14,7 @@ outside the system (outside_quote) goes out as its own PDF, and nothing is print
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, cint, now_datetime
+from frappe.utils import add_days, cint, get_datetime, getdate, now_datetime, today
 
 from smart_power.rules import (
 	BLOCK,
@@ -52,7 +52,11 @@ def has_payment_terms(doc) -> bool:
 def check_payment_terms(doc) -> None:
 	"""A draft is not sent without its payment terms: it would print 100% on the quote date and
 	the contract would get no schedule (BUG-50; owner, 2026-11-30). The tests send quotes of every
-	kind, so there the check runs only where a test asks for it."""
+	kind, so there the check runs only where a test asks for it.
+	A quote made outside the system has its terms in the customer's PDF, so it is never stopped for them
+	(Eng. Mohamed, 26-12-2026): the dialog offers them, for the contract's payments."""
+	if doc.get("sp_outside_pdf"):
+		return
 	if frappe.flags.in_test and not frappe.flags.sp_check_payment_terms:
 		return
 	if doc.docstatus.is_draft() and not has_payment_terms(doc):
@@ -73,6 +77,9 @@ def send_options(quotation: str) -> dict:
 	from smart_power.sp_quotes.price_age import send_check
 
 	return {
+		"customer": doc.get("customer_name") or doc.party_name,
+		"mobile": doc.get("sp_case") and frappe.db.get_value(CASE, doc.sp_case, "mobile"),
+		"date": str(doc.transaction_date),
 		"formats": formats,
 		"default": default_print_format(),
 		# a quote made outside the system is sent as the PDF it was made with
@@ -84,6 +91,7 @@ def send_options(quotation: str) -> dict:
 		"technical": technical_check(frappe.get_doc("Quotation", quotation)),
 		# a draft without payment terms is not sent (BUG-50)
 		"payment_terms": not doc.docstatus.is_draft() or has_payment_terms(doc),
+		"terms": frappe.get_all("Payment Terms Template", pluck="name", order_by="name asc"),
 	}
 
 
@@ -109,7 +117,7 @@ def check_technical(doc, reason: str | None) -> None:
 
 
 def _check_can_send(doc, case) -> None:
-	from smart_power.sp_sales.quotation import can_handle
+	from smart_power.sp_sales.quotation import can_send
 
 	if not doc.get("sp_case"):
 		frappe.throw(_("Only a quote linked to a case is sent from here."))
@@ -119,7 +127,7 @@ def _check_can_send(doc, case) -> None:
 		frappe.throw(
 			_("Case {0} is {1}; its quotes are not sent any more.").format(case.name, _(case.status))
 		)
-	if not can_handle(case):
+	if not can_send(doc, case):
 		frappe.throw(
 			_("Only the case's followers, its quote creator or the admin can send a quote."),
 			frappe.PermissionError,
@@ -128,9 +136,16 @@ def _check_can_send(doc, case) -> None:
 
 @frappe.whitelist(methods=["POST"])
 def send_quote(
-	quotation: str, print_format: str | None = None, channel: str = "WhatsApp", reason: str | None = None
+	quotation: str,
+	print_format: str | None = None,
+	channel: str = "WhatsApp",
+	reason: str | None = None,
+	payment_terms_template: str | None = None,
+	sent_on: str | None = None,
 ) -> dict:
-	"""Send a version. `reason`: why it goes out with stale prices of a Warn category (SP-63)."""
+	"""Send a version. `reason`: why it goes out with stale prices of a Warn category (SP-63).
+	`payment_terms_template`: for a draft that has none yet, picked in the send dialog.
+	`sent_on`: the day the customer had a quote made outside the system, when it is only recorded here."""
 	from smart_power.rules.sales import price_age_hit
 	from smart_power.sp_quotes.outside_quote import customer_pdf
 	from smart_power.sp_quotes.price_age import check_before_send
@@ -138,14 +153,20 @@ def send_quote(
 	doc = frappe.get_doc("Quotation", quotation)
 	case = frappe.get_doc(CASE, doc.sp_case) if doc.get("sp_case") else frappe._dict()
 	_check_can_send(doc, case)
+	if payment_terms_template and doc.docstatus.is_draft() and not has_payment_terms(doc):
+		doc.payment_terms_template = payment_terms_template  # its schedule is made as it is submitted
 	check_payment_terms(doc)
-	check_before_send(doc, price_age_hit(doc), reason)
-	check_technical(doc, reason)
+	# one uploaded that the customer has already is only recorded: nothing is left to stop, and what the
+	# rules say of it is listed for the admin below (Eng. Mohamed, 26-12-2026)
+	if not (channel == SENT_OUTSIDE and doc.get("sp_outside_pdf")):
+		check_before_send(doc, price_age_hit(doc), reason)
+		check_technical(doc, reason)
 	if channel not in CHANNELS:
 		frappe.throw(_("Unknown channel {0}.").format(frappe.bold(channel)))
 	print_format = print_format or default_print_format()
 	if frappe.db.get_value("Print Format", print_format, "doc_type") != "Quotation":
 		frappe.throw(_("{0} is not a quote print format.").format(frappe.bold(print_format)))
+	sent_at = _sent_at(doc, channel, sent_on)
 
 	if doc.docstatus.is_draft():
 		doc.check_permission("submit")
@@ -180,7 +201,7 @@ def send_quote(
 			"channel": channel,
 			"print_format": print_format,
 			"sent_by": frappe.session.user,
-			"sent_at": now_datetime(),
+			"sent_at": sent_at,
 			"file": file.name,
 			"file_url": file.file_url,
 		}
@@ -199,6 +220,24 @@ def send_quote(
 		"warnings": warnings,
 		"mobile": case.get("mobile"),
 	}
+
+
+def _sent_at(doc, channel: str, sent_on: str | None):
+	"""Now, or the day the user says the customer had it (Eng. Mohamed, 26-12-2026)."""
+	now = now_datetime()
+	if not sent_on or channel != SENT_OUTSIDE or not doc.get("sp_outside_pdf"):
+		return now
+	if getdate(sent_on) > getdate(today()):
+		frappe.throw(_("The day it was sent cannot be after today."))
+	if getdate(sent_on) == getdate(today()):
+		return now
+	at = get_datetime(getdate(sent_on))
+	# a send answers what came before it: one recorded after a call or another send stays after them
+	for doctype, field in ((LOG, "sent_at"), ("SP Call Log", "call_time")):
+		last = frappe.get_all(doctype, {"case": doc.sp_case}, pluck=field, order_by=f"{field} desc", limit=1)
+		if last and get_datetime(last[0]) >= at:
+			return now
+	return at
 
 
 def mark_case_sent(case) -> None:

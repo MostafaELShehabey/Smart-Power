@@ -5025,8 +5025,6 @@ Open in a New Tab,افتحه في تاب جديد
 Close,اقفل
 Previous File,الملف اللي قبله
 Next File,الملف اللي بعده
-Opening the document…,بفتح الملف…
-"This document cannot be shown here: open it in a new tab to download it.","الملف ده مايتعرضش هنا: افتحه في تاب جديد علشان يتنزل."
 Delete the folder,امسح الفولدر
 "With it go {0} folders and {1} files in it.","هيتمسح معاه {0} فولدر و{1} ملف جواه."
 It is empty.,الفولدر فاضي.
@@ -5121,7 +5119,6 @@ Send With,إرسال عن طريق
 Google Drive,جوجل درايف
 Bluetooth,بلوتوث
 Other Apps,برامج تانية
-"The file was downloaded and WhatsApp opened: pick the chat, then drag the file into it or attach it.",الملف اتحمّل والواتساب اتفتح: اختار الشات واسحب الملف جواه أو ارفقه.
 The file was downloaded and Drive opened: drag the file into the folder you want.,الملف اتحمّل والدرايف اتفتح: اسحب الملف في الفولدر اللي انت عايزه.
 "Saved. If the folder is in «My Drive», it goes up to Drive by itself.",اتحفظ. لو الفولدر جوه «My Drive» هيترفع على الدرايف لوحده.
 "The file was downloaded: right-click it, then «Send to», then «Bluetooth device».",الملف اتحمّل: دوس عليه كليك يمين وبعدين «Send to» وبعدين «Bluetooth device».
@@ -5152,12 +5149,9 @@ the total in the PDF,الإجمالي اللي في الـ PDF
 Where the quote goes,العرض ده لـ
 How the customer came,العميل جه إزاي
 The quote's date,تاريخ العرض
-Needed before the quote is sent.,لازم تتحدد قبل إرسال العرض.
 The total in the customer's PDF,الإجمالي في ملف الـ PDF
 I checked the total against the PDF and it is right,راجعت الإجمالي على الـ PDF وهو صح
-Save as a Draft,احفظ مسودة
 Saving the quote…,بيحفظ العرض…
-Quote {0} saved as a draft: {1},العرض {0} اتحفظ مسودة: {1}
 Line in the sheet,البند في الشيت
 Item in the price list,البند في لستة الأسعار
 Not in the price list,مش في لستة الأسعار
@@ -5304,3 +5298,125 @@ Requests: {0},الطلبات: {0}
 What Does It Need?,ناقصه إيه؟
 All Quotations,كل عروض الأسعار
 All Requests,كل الطلبات
+Search in {0} only,دوّر في {0} بس
+Found {0} of {1},لقينا {0} من {1}
+Who Did What,مين عمل إيه
+Request Opened By,فتح الطلب
+Quote Made By,عمل العرض
+Followed Up By,بيتابع
+Not made yet,لسه ماتعملش
+the new requests,الطلبات الجديدة
+"The customer's folder, whole",فولدر العميل كله (الأكتر استخدامًا)
+Pick the Customer's Folder,اختار فولدر العميل
+Or the two files only,أو الملفين بس
+{0} files,{0} ملف
+It is not in the folder: pick it below.,مش موجود في الفولدر: اختاره من تحت.
+Uploaded with the quote to the customer's file:,هيترفع مع العرض في ملف العميل:
+It has the cost: whoever opens the customer's PDFs would see it,فيه التكلفة: علّم عليه بس لو عادي يشوفها اللي بيفتح ملفات PDF بتاعت العميل
+Uploading the Customer's Folder,جاري رفع فولدر العميل
+{0} of {1} files. Keep the page open.,{0} من {1} ملف. سيب الصفحة مفتوحة.
+The customer's folder was uploaded: {0} files,فولدر العميل اترفع: {0} ملف
+Files of the folder that were not uploaded,ملفات من الفولدر ماترفعتش
+The quote is saved. Add these from «Add Files» in the customer's file:,العرض اتحفظ. ضيف دول من «إضافة ملفات» في ملف العميل:
+Save the Quote,حفظ العرض
+Quote {0} is saved and ready to send: {1},العرض {0} اتحفظ وجاهز للإرسال: {1}
+Ready to Send,اتعمل وجاهز للإرسال
+Not sent yet,لسه ماتبعتش
+They are in the customer's PDF. Pick them here too if the contract's payments are to follow them.,موجودة في PDF العميل ومش لازم هنا. اختارها بس لو عايز دفعات العقد تتسجل عليها لوحدها.
+The contract's payments follow them.,دفعات العقد بتمشي عليها.
+Sent to the Customer,تم الإرسال للعميل
+"I Confirm, It Was Sent","أوافق، تم الإرسال"
+WhatsApp Number,رقم الواتساب
+"Change the number, or empty it to pick the name in WhatsApp itself.","غيّر الرقم لو حابب، أو امسحه عشان تختار الاسم من الواتساب نفسه."
+"You confirm that {0} has this quote. It is marked as sent, and this version cannot be edited afterwards.","بتأكد إن العرض ده وصل للعميل {0}. هيتعلّم إنه اتبعت، والنسخة دي مش هينفع تتعدل بعد كده."
+The customer had it before it was recorded here.,العرض كان عند العميل قبل ما يتسجل على السيستم.
+The day it was sent cannot be after today.,تاريخ الإرسال ماينفعش يكون بعد النهارده.
+Does the customer have this quote already?,العرض ده اتبعت للعميل قبل كده؟
+"Yes, it was sent to the customer","أيوه، تم الإرسال للعميل"
+"Not yet, send it now","لسه، ابعته دلوقتي"
+You may not open this file.,الملف ده مش متاح ليك.
+A link to the file {0} was made to send it; it opens until {1}.,اتعمل لينك للملف {0} علشان يتبعت، وبيفتح لحد {1}.
+Only a PDF is sent this way.,الطريقة دي لملفات PDF بس.
+The link is closed,اللينك قفل
+Ask whoever sent it to you for a new one.,اطلب لينك جديد من اللي بعتهولك.
+Making the link…,بنجهّز اللينك…
+The link is ready: open WhatsApp,اللينك جاهز: افتح الواتساب
+Open the chat of whoever you send it to.,افتح شات اللي هتبعت له.
+"Press the clip 📎 beside the message box, then «Document».",دوس على المشبك 📎 اللي جنب خانة الكتابة، وبعدها «Document» (مستند).
+Pick the file from «Downloads»: it is the newest there.,اختار الملف من «Downloads» (التنزيلات): هتلاقيه أحدث واحد.
+Press Send.,دوس إرسال.
+Send a Link to the File,إرسال لينك الملف
+Send the File Itself,إرسال الملف نفسه
+Send by WhatsApp,إرسال بالواتساب
+"The file is downloaded and WhatsApp opens, then:",الملف هينزل على الجهاز والواتساب هيفتح، وبعدها:
+The chat opens with the message written: press Send. Whoever has the link opens the file for {0} days.,الشات هيفتح والرسالة مكتوبة: دوس إرسال. أي حد معاه اللينك يقدر يفتح الملف لمدة {0} أيام.
+"Pick the name in WhatsApp: the message is written, press Send. Whoever has the link opens the file for {0} days.",اختار الاسم في الواتساب: الرسالة هتبقى مكتوبة، ودوس إرسال. أي حد معاه اللينك يقدر يفتح الملف لمدة {0} أيام.
+Tasks and Follow-up,المهام والمتابعة
+Suppliers File,ملف الموردين
+Executed Projects,المشروعات المنفذة
+SP Executed Projects,المشروعات المنفذة
+Execution Status,الموقف التنفيذي
+Financial Status,الموقف المالي
+Paid in Full,خالص
+Still Owing,باقي عليه
+Finished in Year,اتنفذت في سنة
+The Projects Under Way Too,والمشروعات الجارية كمان
+Team Tasks,مهام الفريق
+Only the admin sees the team's tasks.,مهام الفريق بيشوفها الأدمن بس.
+Nothing waiting for the team.,مفيش مهام مستنية عند الفريق.
+The first {0} of {1}: pick a name to see their tasks.,أول {0} من {1}: اختار اسم علشان تشوف مهامه.
+The Company's Money,الموقف المالي للشركة
+All the Details,كل التفاصيل
+Call Log,سجل المكالمات
+Suppliers,الموردين
+Update from Drive,تحديث من الدرايف
+Update the Price List from Drive,تحديث لستة الأسعار من الدرايف
+"The sheet could not be read. Save and close it in Excel, then press again.",الشيت ما اتقراش. احفظه واقفله من الإكسل، وبعدين دوس تاني.
+Reading the sheet and comparing it…,بقرا الشيت وبقارنه…
+The sheet could not be compared. Try again.,المقارنة ما كملتش. جرّب تاني.
+On the System,على السيستم
+In the Sheet,في الشيت
+Date on the System,التاريخ على السيستم
+Date in the Sheet,التاريخ في الشيت
+Prices that changed,أسعار اتغيرت
+Prices the system does not have,أسعار مش موجودة على السيستم
+New items,بنود جديدة
+"Items here, new in this table or from another supplier",بنود موجودة وهتتضاف في الجدول أو من مورد تاني
+Names edited in the sheet,أسماء اتعدلت في الشيت
+Table discounts that changed,خصومات جداول اتغيرت
+"Same price, newer date",نفس السعر بتاريخ أحدث
+The system's price is newer than the sheet's,أسعار على السيستم أحدث من الشيت
+Left as they are. Tick the ones the sheet has right.,هتفضل زي ما هي. علّم على اللي الشيت فيه الصح.
+Suppliers not on the system: their cost prices were left out,موردين مش متسجلين على السيستم: أسعار التكلفة بتاعتهم ما دخلتش
+No supplier in the sheet,من غير مورد في الشيت
+On the system and not in the sheet,على السيستم ومش في الشيت
+For your knowledge: nothing is deleted.,للعلم بس: مفيش حاجة بتتمسح.
+Another File,ملف تاني
+last saved {0},آخر حفظ {0}
+{0} rows read,اتقرا {0} صف
+The price list is the same as the sheet.,لستة الأسعار مطابقة للشيت.
+The first {0} are shown; the others go with them.,ظاهر أول {0} بس، والباقي بيتحفظ معاهم.
+Update {0},حدّث {0}
+Saving {0} of {1},بحفظ {0} من {1}
+"Saved {0}, then it stopped. Press «Update from Drive» again for the rest.",اتحفظ {0} وبعدين وقف. دوس «تحديث من الدرايف» تاني علشان الباقي.
+{0} updates saved.,اتحفظ {0} تحديث.
+Not saved ({0}),ما اتحفظش ({0})
+The Drive price list has the cost prices.,لستة الدرايف فيها أسعار التكلفة.
+Choose the price list's Excel file.,اختار ملف الإكسل بتاع لستة الأسعار.
+The file is too large to be the price list.,الملف أكبر من إنه يكون لستة الأسعار.
+This file could not be read. Choose the price list saved as .xlsx.,الملف ده ما اتقراش. اختار لستة الأسعار المحفوظة بصيغة xlsx.
+No price tables were found in this file: is it the Smart Power price list?,مفيش جداول أسعار في الملف ده: هو ده لستة أسعار سمارت باور؟
+The Drive price list: {0},لستة الدرايف: {0}
+The new item needs a code and a group.,البند الجديد محتاج كود ومجموعة.
+The code {0} is another item's.,الكود {0} بتاع صنف تاني.
+Prices,الأسعار
+Update,تحديث
+Opening the file…,بفتح الملف…
+This file cannot be shown here. Press «Download» to open it on your computer.,الملف ده مايتعرضش هنا. دوس «تنزيل» علشان تفتحه على جهازك.
+Larger,أكبر
+Smaller,أصغر
+The sheet is empty.,الشيت فاضي.
+You don't have permission to access this file,الملف ده مش مسموح لك تفتحه
+Some totals show only after the file is opened and saved in Excel.,في إجماليات مش هتبان غير لما الملف يتفتح ويتحفظ من الإكسل.
+The sheet is long: its first part is shown.,الشيت طويل: ظاهر أول جزء منه بس.
+This sheet has a chart that shows only in Excel.,الشيت ده فيه رسم بياني بيظهر في الإكسل بس.

@@ -126,7 +126,19 @@
     "next_state": "Sent to customer",
     "allowed": "SP Quote Creator",
     "allow_self_approval": 1,
-    "condition": "doc.quote_creator == frappe.session.user",
+    "condition": "doc.quote_creator == frappe.session.user or frappe.db.get_value(\"Quotation\", {\"sp_case\": doc.name, \"sp_quote_creator\": frappe.session.user}, \"name\")",
+    "send_email_to_creator": 0
+   },
+   {
+    "doctype": "Workflow Transition",
+    "parentfield": "transitions",
+    "parenttype": "Workflow",
+    "state": "Draft",
+    "action": "Send to Customer",
+    "next_state": "Sent to customer",
+    "allowed": "SP Customer Followup",
+    "allow_self_approval": 1,
+    "condition": "doc.follow_up_owner == frappe.session.user or (\"|\" + frappe.session.user + \"|\") in (doc.co_followers_index or \"\")",
     "send_email_to_creator": 0
    },
    {

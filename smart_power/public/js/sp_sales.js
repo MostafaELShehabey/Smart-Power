@@ -155,11 +155,15 @@ sp.sales.intends_to_proceed = async function (case_name, on_done, title) {
 
 // Send a quote version (SP-61, SP-63): from the quote form and the Quote Builder.
 const SP_SEND_API = "smart_power.sp_quotes.quote_send";
+const SP_SENT_OUTSIDE = "Sent outside";
 
-sp.sales.send_quote = async function (quotation, docstatus, on_done) {
+// `already`: the customer has it, sent before from the user's own WhatsApp: only confirmed here
+// (Eng. Mohamed, 26-12-2026)
+sp.sales.send_quote = async function (quotation, docstatus, on_done, already) {
 	const { message: opts } = await frappe.call(`${SP_SEND_API}.send_options`, { quotation });
-	if (opts.payment_terms === false) {
-		// a draft says how it is paid before it goes out (BUG-50)
+	// a draft says how it is paid before it goes out (BUG-50): asked for here (Eng. Mohamed, 26-12-2026)
+	const ask_terms = opts.payment_terms === false;
+	if (ask_terms && !opts.outside && !opts.terms.length) {
 		frappe.msgprint({
 			title: __("Payment terms"),
 			message: __("Choose the payment terms in the Quote Builder (Payment Plans step) before sending."),
@@ -167,8 +171,13 @@ sp.sales.send_quote = async function (quotation, docstatus, on_done) {
 		});
 		return;
 	}
+	// one uploaded that the customer has: no rule stops recording it, the admin sees what they say
+	const recorded = already && opts.outside;
+	const had_it = __("The customer had it before it was recorded here.");
+	const price_age = (!recorded && opts.price_age) || {};
+	const technical = (!recorded && opts.technical) || {};
 	const dialog = new frappe.ui.Dialog({
-		title: docstatus === 0 ? __("Send to Customer") : __("Send Again"),
+		title: already ? __("Sent to the Customer") : docstatus === 0 ? __("Send to Customer") : __("Send Again"),
 		fields: [
 			{
 				fieldname: "print_format",
@@ -177,50 +186,92 @@ sp.sales.send_quote = async function (quotation, docstatus, on_done) {
 				options: opts.formats,
 				default: opts.default,
 				reqd: 1,
-				hidden: opts.outside ? 1 : 0, // made outside the system: its own PDF goes
+				hidden: opts.outside || already ? 1 : 0, // made outside the system: its own PDF goes
 			},
 			{
 				fieldname: "channel",
 				fieldtype: "Select",
 				label: __("Channel"),
 				options: opts.channels.map((c) => ({ value: c, label: __(c) })),
-				default: "WhatsApp",
+				default: already ? SP_SENT_OUTSIDE : "WhatsApp",
 				reqd: 1,
+				hidden: already ? 1 : 0,
 			},
+			{
+				fieldname: "mobile",
+				fieldtype: "Data",
+				label: __("WhatsApp Number"),
+				default: opts.mobile,
+				description: __("Change the number, or empty it to pick the name in WhatsApp itself."),
+				depends_on: "eval:doc.channel === 'WhatsApp'",
+				hidden: already ? 1 : 0,
+			},
+			{
+				fieldname: "sent_on",
+				fieldtype: "Date",
+				label: __("Sent On"),
+				default: opts.outside ? opts.date : frappe.datetime.get_today(),
+				reqd: already ? 1 : 0,
+				hidden: already && opts.outside ? 0 : 1, // one made here is dated the day it is sent
+			},
+			...(ask_terms && opts.terms.length
+				? [
+						{
+							fieldname: "payment_terms_template",
+							fieldtype: "Select",
+							label: __("Payment Terms"),
+							options: ["", ...opts.terms],
+							description: opts.outside
+								? __("They are in the customer's PDF. Pick them here too if the contract's payments are to follow them.")
+								: __("The contract's payments follow them."),
+							reqd: opts.outside ? 0 : 1, // the PDF says them already (Eng. Mohamed, 26-12-2026)
+						},
+				  ]
+				: []),
 			{
 				fieldname: "note",
 				fieldtype: "HTML",
 				options: `<p class="text-muted small">${frappe.utils.escape_html(
-					opts.outside
+					already
+						? __("You confirm that {0} has this quote. It is marked as sent, and this version cannot be edited afterwards.", [
+								opts.customer,
+						  ])
+						: opts.outside
 						? __("The customer gets the PDF that was uploaded with the quote. Sending freezes this version.")
 						: docstatus === 0
 						? __("Sending freezes this version: it cannot be edited afterwards.")
 						: __("A new PDF is made and logged for this send.")
 				)}</p>`,
 			},
-			...sp_quote_price_age_fields(opts.price_age || {}),
-			...sp_quote_technical_fields(opts.technical || {}, (opts.price_age?.warn || []).length > 0),
+			...sp_quote_price_age_fields(price_age),
+			...sp_quote_technical_fields(technical, (price_age.warn || []).length > 0),
 		],
-		primary_action_label: __("Send"),
-		primary_action: async (values) => {
+		primary_action_label: already ? `✔ ${__("I Confirm, It Was Sent")}` : __("Send"),
+		primary_action: async ({ mobile, sent_on, ...values }) => {
+			if (already) values.sent_on = sent_on;
+			if (recorded) values.reason = had_it;
 			dialog.hide();
 			const { message: r } = await frappe.call({
 				method: `${SP_SEND_API}.send_quote`,
 				args: { quotation, ...values, reason: values.reason || null },
 				freeze: true,
-				freeze_message: __("Making the PDF…"),
+				freeze_message: already ? __("Saving the quote…") : __("Making the PDF…"),
 			});
 			(r.warnings || []).forEach((w) => frappe.show_alert({ message: w, indicator: "orange" }, 10)); // sp-allow-number: seconds on screen
 			frappe.show_alert({ message: __("Quote sent"), indicator: "green" });
-			await sp_quote_share(r, values.channel, quotation);
+			await sp_quote_share({ ...r, mobile }, values.channel, quotation);
 			if (on_done) on_done();
 		},
 	});
 	dialog.show();
+	// it went out before: why it did needs no typing
+	if (already && dialog.fields_dict.reason) {
+		dialog.set_value("reason", had_it);
+	}
 	// a stale price of a Block category: the quote is not sent until the price is updated
-	if ((opts.price_age?.block || []).length) dialog.get_primary_btn().prop("disabled", true);
+	if ((price_age.block || []).length) dialog.get_primary_btn().prop("disabled", true);
 	// a technical rule at Block: only the admin can pass it, with a reason (SP-169)
-	if ((opts.technical?.block || []).length && !opts.technical.can_override) {
+	if ((technical.block || []).length && !technical.can_override) {
 		dialog.get_primary_btn().prop("disabled", true);
 	}
 };
@@ -291,7 +342,7 @@ function sp_quote_price_age_fields(price_age) {
 }
 
 async function sp_quote_share(r, channel, quotation) {
-	if (channel === "Sent outside") return; // the customer has it already: only recorded
+	if (channel === SP_SENT_OUTSIDE) return; // the customer has it already: only recorded
 	const blob = await (await fetch(r.file_url, { credentials: "same-origin" })).blob();
 	const file = new File([blob], r.file_name, { type: "application/pdf" });
 	// a phone: share the PDF straight to WhatsApp (or any app the user picks)
@@ -303,13 +354,10 @@ async function sp_quote_share(r, channel, quotation) {
 			// the user closed the share sheet: fall back to the download below
 		}
 	}
-	// a computer: download the PDF, and open WhatsApp Web on the customer's number
+	// a computer: a message with its link on the customer's number, or the PDF attached by hand
+	if (channel === "WhatsApp") return sp.send_by_whatsapp(file, r.mobile, r.file_url);
 	const link = document.createElement("a");
 	link.href = URL.createObjectURL(blob);
 	link.download = r.file_name;
 	link.click();
-	if (channel === "WhatsApp") {
-		// a browser that stopped the new window: opened from a press in ours instead
-		if (!window.open(sp.whatsapp_url(r.mobile), "_blank")) sp.send_file(file, r.mobile);
-	}
 }

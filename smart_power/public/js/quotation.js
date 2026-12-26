@@ -74,6 +74,12 @@ frappe.ui.form.on("Quotation", {
 
 		// a draft's primary button sends it (SP-45); a sent one can be sent again
 		if (frm.doc.docstatus === 1) frm.add_custom_button(__("Send Again"), () => sp_quote_send(frm));
+		// the customer has it already (Eng. Mohamed, 26-12-2026); the server checks who says so
+		if (frm.doc.docstatus === 0 && frm.doc.sp_case && !frm.is_new()) {
+			frm.add_custom_button(`✔ ${__("Sent to the Customer")}`, () =>
+				sp.sales.send_quote(frm.doc.name, 0, () => frm.reload_doc(), true)
+			);
+		}
 
 		if (frm.doc.docstatus < 2) { // sp-allow-number: docstatus cancelled
 			frm.add_custom_button(__("Give Discount"), () =>
@@ -87,8 +93,9 @@ frappe.ui.form.on("Quotation", {
 
 		// a quote made outside the system: its sheet and its PDF, for who may open each (24-12-2026)
 		const outside = frm.doc.__onload?.sp_outside_files || {};
-		if (outside.sp_outside_sheet) frm.add_custom_button(__("Analysis Sheet"), () => window.open(outside.sp_outside_sheet));
-		if (outside.sp_outside_pdf) frm.add_custom_button(__("Customer's PDF"), () => window.open(outside.sp_outside_pdf));
+		const view = (title, url) => sp.view_files([{ title: `${title} - ${frm.doc.customer_name || frm.doc.name}`, url }]);
+		if (outside.sp_outside_sheet) frm.add_custom_button(__("Analysis Sheet"), () => view(__("Analysis Sheet"), outside.sp_outside_sheet));
+		if (outside.sp_outside_pdf) frm.add_custom_button(__("Customer's PDF"), () => view(__("Customer's PDF"), outside.sp_outside_pdf));
 
 		frm.add_custom_button(__("Quote Builder"), () => frappe.set_route("sp-quote-builder", frm.doc.name));
 

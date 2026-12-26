@@ -36,6 +36,7 @@ QUEUE_FIELDS = [
 	"channel",
 	"status",
 	"requested_by",
+	"owner",
 	"quote_creator",
 	"follow_up_owner",
 	"site_visit_needed",
@@ -69,13 +70,14 @@ def get_queue(view: str = ALL) -> list[dict]:
 		row.update(summarize_request(code, row.pop("request_details", None), loads.get(row.name, 0)))
 		row["survey"] = surveys.get(row.name)  # Open or Done: the chip follows it (BUG-5)
 		row["follow_up_owner_name"] = row.follow_up_owner and get_fullname(row.follow_up_owner)
-		row["requested_by_name"] = row.requested_by and get_fullname(row.requested_by)
+		row["requested_by_name"] = get_fullname(row.requested_by or row.owner)
 		row["can_take"] = is_creator and not row.quote_creator and row.status == OPEN_STATUSES[0]
 		row["taken_by"] = row.quote_creator and get_fullname(row.quote_creator)
 		row["can_open"] = frappe.has_permission(CASE, "read", doc=row.name)
 		# ask for data, ask for a survey, start the quote: the request's quote creator (or anyone
 		# who may take it) and the admin
 		row["can_act"] = is_admin or (is_creator and row.quote_creator in (None, "", frappe.session.user))
+		row.pop("owner")
 		row["opened"] = str(getdate(row.pop("creation")))
 	if view == OVERDUE_VIEW:  # past the quote clock now (AD1's "requests over 24 h", SP-138)
 		rows = [row for row in rows if row["state"] == OVERDUE]

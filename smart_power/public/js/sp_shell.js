@@ -29,16 +29,27 @@ smart_power.shell = {
 		$utilities.append(this.$new, this.$tasks);
 		this.refresh_counts();
 		frappe.realtime.on("sp_tasks", () => this.refresh_counts());
+		frappe.realtime.on("sp_counts", () => this.refresh_counts());
 		// an action in the inbox on this page (realtime covers the other tabs and other users' changes)
 		$(document).on("sp_tasks_changed", () => this.refresh_counts());
 	},
 
 	async refresh_counts() {
 		const { message } = await frappe.call({ method: `${this.API}.get_counts`, type: "GET" });
-		const tasks = (message && message.tasks) || 0;
-		$(".sp-dock-tasks .sp-dock-count, .sp-menu-tasks .sp-dock-count")
-			.text(tasks > 99 ? "99+" : tasks) // sp-allow-number: the badge's widest number
-			.toggleClass("hidden", !tasks);
+		const { tasks = 0, notifications = 0 } = message || {};
+		this.counts = { tasks, notifications, all: tasks + notifications };
+		this.draw_counts();
+	},
+
+	// the waiting tasks, the unread notifications, or both (the menu's row of all of them)
+	draw_counts() {
+		if (!this.counts) return;
+		$(".sp-dock-count").each((i, badge) => {
+			const count = this.counts[badge.dataset.count || "tasks"];
+			$(badge)
+				.text(count > 99 ? "99+" : count) // sp-allow-number: the badge's widest number
+				.toggleClass("hidden", !count);
+		});
 	},
 
 	async toggle_menu(e) {
@@ -100,20 +111,30 @@ $(document).on("page-change", () => smart_power.shell.init());
 
 // One menu (Eng. Mohamed, 20-12-2026): Frappe shows the menus as icons only in the dock, with the open
 // menu's items in a second column beside it, and a name shows only under the mouse. Here the dock is
-// hidden and the sidebar becomes one list: every menu with its icon and name, and the open menu's items
-// under it. A menu's row presses the dock's own button, so Frappe still opens it (and its roles).
+// hidden and the sidebar becomes one list of names, in his order (26-12-2026): the company's page, the
+// tasks with the notifications and the follow-up as one row, + New, my profile, help, the price list,
+// the database, then the dock's menus in the dock's order. A menu with screens inside it has an arrow:
+// a press shows them under it and another hides them, without leaving the page. A menu that is one
+// screen opens it.
 smart_power.menu = {
 	TRIES: 40, // sp-allow-number: times it looks for the sidebar and the dock on a fresh load
 	WAIT: 250, // sp-allow-number: ms between two looks
-	// always at hand, whichever menu is open (Eng. Mohamed, 24-12-2026)
+	// The program's own menu is not one to open (Eng. Mohamed, 26-12-2026: nothing inside something): its
+	// screens are rows of their own, always at hand.
 	HOME: "Smart Power",
-	SHORTCUTS: ["sp-price-list", "sp-library"],
+	HOME_PAGE: "sp-home",
+	SHORTCUTS: ["sp-profile", "sp-help", "sp-price-list", "sp-library"],
+	OPEN: "sp-menu-open", // the menus left open, kept on the device
 
 	init() {
 		if (!document.querySelector(".body-sidebar-container")) return;
 		this.keep_our_menus();
 		// Frappe draws the sidebar again for each menu, and moves "active" between the dock's buttons
-		if (!this.observer) this.observer = new MutationObserver(() => this.queue());
+		if (!this.observer) {
+			this.observer = new MutationObserver(() => this.queue());
+			// from one report to another there is no new page: the open screen's mark moves by the route
+			frappe.router.on("change", () => this.queue());
+		}
 		this.init_observer();
 		this.draw();
 		this.retry();
@@ -136,36 +157,108 @@ smart_power.menu = {
 		sidebar.refresh(); // the page open now was placed before this
 	},
 
-	// the price list and the database, as rows; none where the open menu lists them itself
-	shortcuts() {
-		const sidebars = frappe.boot.module_sidebars || {};
-		if (frappe.app.sidebar.current_module === this.HOME || !sidebars[this.HOME]) return [];
-		return sidebars[this.HOME].items
-			.filter((item) => this.SHORTCUTS.includes(item.link_to))
+	items_of(group) {
+		return ((frappe.boot.module_sidebars || {})[group] || {}).items || [];
+	},
+
+	// with the menu in the address: the page alone would stay in the menu open now
+	address(group, page) {
+		return `/desk/${frappe.router.slug(group)}/${page}`;
+	},
+
+	// Whether this screen of a menu is the one open now
+	is_open(item) {
+		const [view, name] = frappe.get_route();
+		if (item.link_type === "Page") return view === item.link_to;
+		if (item.link_type === "Report") return view === "query-report" && name === item.link_to;
+		return ["List", "Form", "Tree"].includes(view) && name === item.link_to;
+	},
+
+	row(icon, label, press) {
+		return $(`<a href="#" class="sp-menu" role="button"></a>`)
+			.append(
+				$(`<span class="dock-item-icon"></span>`).html(icon),
+				$(`<span class="sp-menu-label sidebar-item-label"></span>`).text(label)
+			)
+			.on("click", (e) => {
+				e.preventDefault();
+				press(e);
+			});
+	},
+
+	go(address) {
+		frappe.set_route(address);
+		if (frappe.is_mobile()) frappe.app.sidebar.close(); // on a phone the menu covers the page
+	},
+
+	// these screens of the program's own menu, as rows; `label` instead of the screen's own name
+	shortcuts(screens, label) {
+		const items = this.items_of(this.HOME);
+		return screens
+			.map((screen) => items.find((item) => item.link_to === screen))
+			.filter(Boolean)
 			.map((item) =>
-				$(`<a href="#" class="sp-menu" role="button"></a>`)
-					.toggleClass("active", frappe.get_route()[0] === item.link_to)
-					.append(
-						$(`<span class="dock-item-icon"></span>`).html(frappe.utils.icon(item.icon, "sm")),
-						$(`<span class="sp-menu-label sidebar-item-label"></span>`).text(__(item.label))
-					)
-					.on("click", (e) => {
-						e.preventDefault();
-						frappe.set_route(item.link_to);
-					})
+				this.row(frappe.utils.icon(item.icon, "sm"), label || __(item.label), () =>
+					this.go(this.address(this.HOME, item.link_to))
+				).toggleClass("active", this.is_open(item))
 			);
+	},
+
+	// The tasks, the notifications and the follow-up as one row (smart_power.work)
+	work_row() {
+		const row = this.row(frappe.utils.icon("list-checks", "sm"), __("Tasks and Follow-up"), () =>
+			this.go(this.address(this.HOME, "sp-task-inbox"))
+		);
+		row.toggleClass("active", smart_power.work.tabs().some(({ item }) => this.is_open(item)));
+		return row.append(`<span class="sp-dock-count hidden" data-count="all" aria-live="polite"></span>`);
+	},
+
+	opened() {
+		try {
+			return JSON.parse(localStorage.getItem(this.OPEN)) || [];
+		} catch (e) {
+			return this.open_now || []; // the browser keeps nothing: until the page is loaded again
+		}
+	},
+
+	toggle(group) {
+		const open = this.opened();
+		this.open_now = open.includes(group) ? open.filter((name) => name !== group) : [...open, group];
+		try {
+			localStorage.setItem(this.OPEN, JSON.stringify(this.open_now));
+		} catch (e) {
+			// kept in open_now
+		}
+		this.draw();
+	},
+
+	// The screens inside a menu, under its row
+	screens(group) {
+		const $list = $(`<div class="sp-menu-items"></div>`);
+		this.items_of(group).forEach((item) => {
+			if (item.type !== "Link") {
+				$(`<div class="sp-menu-section"></div>`).text(__(item.label)).appendTo($list);
+				return;
+			}
+			const address = frappe.ui.sidebar_item.get_route(item, false, group);
+			if (!address) return;
+			$(`<a class="sp-menu-item"></a>`)
+				.attr("href", address)
+				.toggleClass("active", this.is_open(item))
+				.text(__(item.label))
+				.on("click", () => frappe.is_mobile() && frappe.app.sidebar.close())
+				.appendTo($list);
+		});
+		return $list;
 	},
 
 	// The screen of a menu that is one screen of its own name (the quotes; Eng. Mohamed, 24-12-2026):
 	// pressing the menu opens it, and it is not written again under it.
-	own_screen(label) {
-		const menu = ((frappe.boot.dock || {}).smart_power || []).find((row) => __(row.title) === label);
-		const sidebar = menu && (frappe.boot.module_sidebars || {})[menu.link_to];
-		const links = ((sidebar && sidebar.items) || []).filter((item) => item.type === "Link");
+	own_screen(group, label) {
+		const links = this.items_of(group).filter((item) => item.type === "Link");
 		const one = links.length === 1 && links[0];
 		if (!one || one.link_type !== "Page" || __(one.label) !== label) return null;
-		// with the menu in the address: the page alone would stay in the menu open now
-		return `/desk/${frappe.router.slug(menu.link_to)}/${one.link_to}`;
+		return this.address(group, one.link_to);
 	},
 
 	// A form opened directly (a link, a refresh) gets its dock's buttons after its sidebar, and
@@ -196,61 +289,51 @@ smart_power.menu = {
 		const $buttons = $(".dock .dock-items > .dock-item");
 		if (!$sidebar.length || !$items.length || !$buttons.length) return;
 		const active = $buttons.filter(".active").attr("aria-label") || "";
-		const page = this.SHORTCUTS.find((name) => name === frappe.get_route()[0]) || "";
-		const key = `${active}|${$buttons.length}|${page}`;
-		// already drawn for this menu, around the items Frappe drew now
-		if ($sidebar.find(".sp-menus").length && this.key === key && $items.prev(".sp-menus").length) return;
+		const route = (frappe.get_route() || []).slice(0, 2).join("/"); // sp-allow-number: the view and its name
+		const key = `${active}|${$buttons.length}|${route}|${this.opened().join()}`;
+		// already drawn for this page, above the items Frappe drew now
+		if (this.key === key && $items.prev(".sp-menus").length) return;
 		this.key = key;
 		this.observer && this.observer.disconnect();
 		$sidebar.find(".sp-menus").remove();
-		const $before = $(`<div class="sp-menus"></div>`);
-		const $after = $(`<div class="sp-menus"></div>`);
-		$before.append(this.shortcuts());
-		let passed = false;
+		const $menus = $(`<div class="sp-menus"></div>`);
+		const add = frappe.utils.icon("add", "sm");
+		$menus.append(
+			this.shortcuts([this.HOME_PAGE], __(this.HOME)),
+			this.work_row(),
+			this.row(add, __("New"), (e) => smart_power.shell.toggle_menu(e)),
+			this.shortcuts(this.SHORTCUTS)
+		);
+		const ours = (frappe.boot.dock || {}).smart_power || [];
+		let known = false; // the menu open now is one of ours: its screens are under its row here
 		$buttons.each((i, button) => {
 			const $button = $(button);
+			const label = $button.find(".dock-item-label").text().trim();
+			const menu = ours.find((row) => __(row.title) === label);
+			const group = menu && menu.link_to;
 			const is_active = $button.hasClass("active");
-			const label = $button.find(".dock-item-label").text();
-			const screen = this.own_screen(label.trim());
-			if (is_active) $items.css("display", screen ? "none" : "");
-			const $row = $(`<a href="#" class="sp-menu${is_active ? " active" : ""}" role="button"></a>`)
-				.append(
-					$button.find(".dock-item-icon").clone(),
-					$(`<span class="sp-menu-label sidebar-item-label"></span>`).text(label)
-				)
-				.on("click", (e) => {
-					e.preventDefault();
-					if (screen) frappe.set_route(screen);
-					else button.click();
-				});
-			(passed ? $after : $before).append($row);
-			if (is_active) passed = true;
+			if (is_active && menu) known = true;
+			if (group === this.HOME || group === smart_power.work.GROUP) return; // the rows above
+			const icon = $button.find(".dock-item-icon").html();
+			const screen = group && this.own_screen(group, label);
+			const $row = this.row(icon, label, () => {
+				if (!group) button.click();
+				else if (screen) this.go(screen);
+				else this.toggle(group);
+			}).toggleClass("active", is_active);
+			$menus.append($row);
+			if (!group || screen) return;
+			const is_shown = this.opened().includes(group);
+			$row.attr("aria-expanded", is_shown).append(
+				$(`<span class="sp-menu-arrow"></span>`).html(frappe.utils.icon("chevron-down", "sm"))
+			);
+			if (is_shown) $menus.append(this.screens(group));
 		});
-		$items.before($before).after($after);
-		this.add_actions($sidebar);
+		$items.css("display", known ? "none" : "").before($menus);
 		$("body").addClass("sp-one-menu");
+		smart_power.shell.draw_counts();
+		if (!smart_power.shell.counts) smart_power.shell.refresh_counts();
 		this.init_observer();
-	},
-
-	// "+ New" and My Tasks lived in the dock: here they sit under the search and the bell
-	add_actions($sidebar) {
-		const $band = $sidebar.find(".standard-items-band");
-		if (!$band.length || $band.find(".sp-menu-new").length) return;
-		const row = (cls, icon, label) =>
-			$(`<div class="standard-sidebar-item ${cls}"><a href="#" class="item-anchor" role="button">
-				<span class="sidebar-item-icon">${frappe.utils.icon(icon, "sm")}</span>
-				<span class="sidebar-item-label">${frappe.utils.escape_html(label)}</span></a></div>`);
-		const $new = row("sp-menu-new", "add", __("New")).on("click", "a", (e) => {
-			e.preventDefault();
-			smart_power.shell.toggle_menu(e);
-		});
-		const $tasks = row("sp-menu-tasks", "check", __("My Tasks")).on("click", "a", (e) => {
-			e.preventDefault();
-			frappe.set_route(smart_power.shell.INBOX);
-		});
-		$tasks.find("a").append(`<span class="sp-dock-count hidden" aria-live="polite"></span>`);
-		$band.append($new, $tasks);
-		smart_power.shell.refresh_counts();
 	},
 
 	init_observer() {
@@ -271,6 +354,52 @@ smart_power.menu = {
 
 $(document).on("app_ready", () => smart_power.menu.init());
 $(document).on("page-change", () => smart_power.menu.init());
+
+// «المهام والمتابعة» (Eng. Mohamed, 26-12-2026): my tasks, the notifications and the customers' follow-up
+// were three rows of the menu; they are one, and tabs on top of each of its screens open the others.
+smart_power.work = {
+	GROUP: "Follow-up",
+	PAGES: { "sp-task-inbox": "tasks", "sp-notifications": "notifications" }, // {screen: its count}
+
+	// [{item, group, count}]: only what the user's own menus have
+	tabs() {
+		const menu = smart_power.menu;
+		const of = (group, items) => items.map((item) => ({ item, group, count: this.PAGES[item.link_to] }));
+		return [
+			...of(
+				menu.HOME,
+				menu.items_of(menu.HOME).filter((item) => item.link_to in this.PAGES)
+			),
+			...of(
+				this.GROUP,
+				menu.items_of(this.GROUP).filter((item) => item.type === "Link")
+			),
+		];
+	},
+
+	draw() {
+		const page = frappe.container && frappe.container.page;
+		const $body = $(page).find(".page-body").first();
+		const tabs = this.tabs();
+		const view = frappe.get_route()[0];
+		$body.children(".sp-work-tabs").remove();
+		// on the screens and their lists, not on a record opened from them
+		if (view === "Form" || !tabs.some(({ item }) => smart_power.menu.is_open(item))) return;
+		const $tabs = $(`<div class="sp-work-tabs" role="tablist"></div>`);
+		tabs.forEach(({ item, group, count }) => {
+			const $tab = $(`<a class="btn btn-default btn-sm" role="tab"></a>`)
+				.attr("href", frappe.ui.sidebar_item.get_route(item, false, group))
+				.toggleClass("active", smart_power.menu.is_open(item))
+				.text(__(item.label))
+				.appendTo($tabs);
+			if (count) $(`<span class="sp-dock-count hidden"></span>`).attr("data-count", count).appendTo($tab);
+		});
+		$body.prepend($tabs);
+		smart_power.shell.draw_counts();
+	},
+};
+
+$(document).on("page-change", () => smart_power.work.draw());
 
 // Global search (SP-41): Frappe's search box also offers "Find … in Smart Power", which opens
 // the grouped results (sp-search) for what was typed.

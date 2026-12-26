@@ -16,14 +16,6 @@
   {
    "added": 0,
    "hidden": 0,
-   "icon": "inbox",
-   "link_to": "Requests & Customers",
-   "link_type": "Sidebar",
-   "title": "Requests & Customers"
-  },
-  {
-   "added": 0,
-   "hidden": 0,
    "icon": "phone",
    "link_to": "Follow-up",
    "link_type": "Sidebar",
@@ -40,10 +32,10 @@
   {
    "added": 0,
    "hidden": 0,
-   "icon": "calculator",
-   "link_to": "Design and Pricing Tools",
+   "icon": "inbox",
+   "link_to": "Requests & Customers",
    "link_type": "Sidebar",
-   "title": "Design and Pricing Tools"
+   "title": "Requests & Customers"
   },
   {
    "added": 0,
@@ -52,6 +44,22 @@
    "link_to": "Stations",
    "link_type": "Sidebar",
    "title": "Stations"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "building",
+   "link_to": "Suppliers File",
+   "link_type": "Sidebar",
+   "title": "Suppliers File"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "calculator",
+   "link_to": "Design and Pricing Tools",
+   "link_type": "Sidebar",
+   "title": "Design and Pricing Tools"
   },
   {
    "added": 0,
@@ -102,7 +110,7 @@
    "title": "Admin Studio"
   }
  ],
- "modified": "2026-12-24 14:00:00.000000",
+ "modified": "2026-12-26 18:00:00.000000",
  "modified_by": "Administrator",
  "name": "smart_power",
  "owner": "Administrator",

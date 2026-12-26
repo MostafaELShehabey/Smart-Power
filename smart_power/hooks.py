@@ -63,9 +63,13 @@ app_include_js = [
 	# List and record patterns: saved-view tabs, totals, status bar, owner chips (SP-45)
 	_fresh("/assets/smart_power/js/sp_list.js"),
 	_fresh("/assets/smart_power/js/sp_form.js"),
+	# A file opens over the page, an Excel sheet too, and is not downloaded (26-12-2026)
+	_fresh("/assets/smart_power/js/sp_viewer.js"),
 	# «إرسال» of a file: WhatsApp, Drive, Bluetooth or another app (24-12-2026)
 	_fresh("/assets/smart_power/js/sp_send.js"),
 	_fresh("/assets/smart_power/js/sp_sales.js"),
+	# «تحديث من الدرايف»: the price list from the Drive sheet (26-12-2026)
+	_fresh("/assets/smart_power/js/sp_price_sync.js"),
 	# «رفع عرض من بره السيستم»: from the quotes list and the database (24-12-2026)
 	_fresh("/assets/smart_power/js/sp_outside_quote.js"),
 	# Site photos tagged usable for marketing, on the site log and the station (SP-96, SP-53)
@@ -516,6 +520,8 @@ scheduler_events = {
 		"smart_power.sp_stock.consignment_reconciliation.create_monthly",
 		# qualification documents at a reminder mark: the compliance officer and the admin, once (SP-101)
 		"smart_power.sp_stations.compliance.expiry_reminders",
+		# the PDFs kept only for a WhatsApp link, once the link closed (26-12-2026)
+		"smart_power.sp_core.file_link.remove_copies",
 		"smart_power.tasks.update_rule_stats",
 		"smart_power.tasks.backup_admin_customizations",
 	],
