@@ -824,7 +824,8 @@ class SPQuotesRegister {
 		files.forEach((f) => {
 			const [, sign, type] = SP_QR_TYPES.find(([known]) => known.test(f.type)) || [null, "📄", "File"];
 			const $tr = $("<tr></tr>").appendTo($table.find("tbody"));
-			const link = () => $(`<a target="_blank" rel="noopener"></a>`).attr("href", f.url);
+			// it opens over the page (sp_viewer.js)
+			const link = () => $(`<a target="_blank" rel="noopener"></a>`).attr({ href: f.url, "data-title": f.title });
 			const $thumb = this.cell($tr).addClass("sp-qr-thumb");
 			const $sign = f.url ? link().appendTo($thumb) : $thumb;
 			if (f.thumb) $(`<img alt="">`).attr("src", f.thumb).appendTo($sign);

@@ -63,6 +63,8 @@ app_include_js = [
 	# List and record patterns: saved-view tabs, totals, status bar, owner chips (SP-45)
 	_fresh("/assets/smart_power/js/sp_list.js"),
 	_fresh("/assets/smart_power/js/sp_form.js"),
+	# A file opens over the page, an Excel sheet too, and is not downloaded (26-12-2026)
+	_fresh("/assets/smart_power/js/sp_viewer.js"),
 	# «إرسال» of a file: WhatsApp, Drive, Bluetooth or another app (24-12-2026)
 	_fresh("/assets/smart_power/js/sp_send.js"),
 	_fresh("/assets/smart_power/js/sp_sales.js"),

@@ -5025,8 +5025,6 @@ Open in a New Tab,افتحه في تاب جديد
 Close,اقفل
 Previous File,الملف اللي قبله
 Next File,الملف اللي بعده
-Opening the document…,بفتح الملف…
-"This document cannot be shown here: open it in a new tab to download it.","الملف ده مايتعرضش هنا: افتحه في تاب جديد علشان يتنزل."
 Delete the folder,امسح الفولدر
 "With it go {0} folders and {1} files in it.","هيتمسح معاه {0} فولدر و{1} ملف جواه."
 It is empty.,الفولدر فاضي.
@@ -5413,3 +5411,12 @@ The new item needs a code and a group.,البند الجديد محتاج كود
 The code {0} is another item's.,الكود {0} بتاع صنف تاني.
 Prices,الأسعار
 Update,تحديث
+Opening the file…,بفتح الملف…
+This file cannot be shown here. Press «Download» to open it on your computer.,الملف ده مايتعرضش هنا. دوس «تنزيل» علشان تفتحه على جهازك.
+Larger,أكبر
+Smaller,أصغر
+The sheet is empty.,الشيت فاضي.
+You don't have permission to access this file,الملف ده مش مسموح لك تفتحه
+Some totals show only after the file is opened and saved in Excel.,في إجماليات مش هتبان غير لما الملف يتفتح ويتحفظ من الإكسل.
+The sheet is long: its first part is shown.,الشيت طويل: ظاهر أول جزء منه بس.
+This sheet has a chart that shows only in Excel.,الشيت ده فيه رسم بياني بيظهر في الإكسل بس.
