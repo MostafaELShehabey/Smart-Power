@@ -717,7 +717,7 @@ class SPLibrary {
 			$button.prop("disabled", false);
 		}
 		if (!sp.on_phone()) {
-			sp.send_file(file);
+			sp.send_file(file, null, row.file);
 			return;
 		}
 		const data = { files: [file], title: row.title };

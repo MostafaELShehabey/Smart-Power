@@ -348,16 +348,10 @@ async function sp_quote_share(r, channel, quotation) {
 			// the user closed the share sheet: fall back to the download below
 		}
 	}
-	// a computer: download the PDF, and open WhatsApp Web on the customer's number
+	// a computer: a message with its link on the customer's number, or the PDF attached by hand
+	if (channel === "WhatsApp") return sp.send_by_whatsapp(file, r.mobile, r.file_url);
 	const link = document.createElement("a");
 	link.href = URL.createObjectURL(blob);
 	link.download = r.file_name;
 	link.click();
-	if (channel === "WhatsApp") {
-		// a browser that stopped the new window: opened from a press in ours instead
-		if (!window.open(sp.whatsapp_url(r.mobile), "_blank")) return sp.send_file(file, r.mobile);
-		frappe.msgprint(
-			__("The file was downloaded and WhatsApp opened: pick the chat, then drag the file into it or attach it.")
-		);
-	}
 }

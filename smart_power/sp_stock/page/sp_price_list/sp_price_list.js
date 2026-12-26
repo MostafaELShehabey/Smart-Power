@@ -971,7 +971,7 @@ class SPPriceList {
 			primary_action_label: `📤 ${__("Send")}`,
 			primary_action: () => {
 				dialog.hide();
-				sp.send_file(file);
+				sp.send_file(file, null, saved.content ? null : saved.file);
 			},
 		});
 		dialog.show();

@@ -5121,7 +5121,6 @@ Send With,إرسال عن طريق
 Google Drive,جوجل درايف
 Bluetooth,بلوتوث
 Other Apps,برامج تانية
-"The file was downloaded and WhatsApp opened: pick the chat, then drag the file into it or attach it.",الملف اتحمّل والواتساب اتفتح: اختار الشات واسحب الملف جواه أو ارفقه.
 The file was downloaded and Drive opened: drag the file into the folder you want.,الملف اتحمّل والدرايف اتفتح: اسحب الملف في الفولدر اللي انت عايزه.
 "Saved. If the folder is in «My Drive», it goes up to Drive by itself.",اتحفظ. لو الفولدر جوه «My Drive» هيترفع على الدرايف لوحده.
 "The file was downloaded: right-click it, then «Send to», then «Bluetooth device».",الملف اتحمّل: دوس عليه كليك يمين وبعدين «Send to» وبعدين «Bluetooth device».
@@ -5337,3 +5336,20 @@ The day it was sent cannot be after today.,تاريخ الإرسال ماينف�
 Does the customer have this quote already?,العرض ده اتبعت للعميل قبل كده؟
 "Yes, it was sent to the customer","أيوه، تم الإرسال للعميل"
 "Not yet, send it now","لسه، ابعته دلوقتي"
+You may not open this file.,الملف ده مش متاح ليك.
+A link to the file {0} was made to send it; it opens until {1}.,اتعمل لينك للملف {0} علشان يتبعت، وبيفتح لحد {1}.
+Only a PDF is sent this way.,الطريقة دي لملفات PDF بس.
+The link is closed,اللينك قفل
+Ask whoever sent it to you for a new one.,اطلب لينك جديد من اللي بعتهولك.
+Making the link…,بنجهّز اللينك…
+The link is ready: open WhatsApp,اللينك جاهز: افتح الواتساب
+Open the chat of whoever you send it to.,افتح شات اللي هتبعت له.
+"Press the clip 📎 beside the message box, then «Document».",دوس على المشبك 📎 اللي جنب خانة الكتابة، وبعدها «Document» (مستند).
+Pick the file from «Downloads»: it is the newest there.,اختار الملف من «Downloads» (التنزيلات): هتلاقيه أحدث واحد.
+Press Send.,دوس إرسال.
+Send a Link to the File,إرسال لينك الملف
+Send the File Itself,إرسال الملف نفسه
+Send by WhatsApp,إرسال بالواتساب
+"The file is downloaded and WhatsApp opens, then:",الملف هينزل على الجهاز والواتساب هيفتح، وبعدها:
+The chat opens with the message written: press Send. Whoever has the link opens the file for {0} days.,الشات هيفتح والرسالة مكتوبة: دوس إرسال. أي حد معاه اللينك يقدر يفتح الملف لمدة {0} أيام.
+"Pick the name in WhatsApp: the message is written, press Send. Whoever has the link opens the file for {0} days.",اختار الاسم في الواتساب: الرسالة هتبقى مكتوبة، ودوس إرسال. أي حد معاه اللينك يقدر يفتح الملف لمدة {0} أيام.
