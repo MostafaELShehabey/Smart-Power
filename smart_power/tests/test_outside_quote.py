@@ -295,6 +295,27 @@ class TestOutsideQuote(IntegrationTestCase):
 		self.assertEqual(second.sp_quote_creator, self.creator)
 		self.assertEqual(frappe.db.get_value("SP Case", first.sp_case, "quote_creator"), other)
 
+	def test_whoever_opened_a_colleagues_request_uploads_its_quote_adds_its_folder_and_sends_it(self):
+		"""The whole way of a quote uploaded on a request that a colleague has taken; whoever does not see
+		the request does not upload on it."""
+		from smart_power.sp_sales import quotes_register
+
+		case = self.create()[0].sp_case  # the creator opened it
+		other = make_user("sp.outside.other@example.com", ("quote_creator",))
+		frappe.db.set_value("SP Case", case, "quote_creator", other)
+		doc, _made = self.create(case=case)
+		frappe.set_user(self.creator)
+		tag = frappe.generate_hash(length=8)
+		url = self.upload(f"ملاحظات {tag}.txt", tag.encode())
+		self.assertEqual(len(quotes_register.add_files(doc.name, frappe.as_json([url]))), 1)
+		self.assertTrue(quotes_register.quote(doc.name)["can_send"])
+		send_quote(doc.name, channel="Sent outside")
+		self.assertEqual(frappe.db.get_value("SP Case", case, "status"), "Sent to customer")
+		frappe.set_user("Administrator")
+		self.creator = make_user("sp.outside.stranger@example.com", ("quote_creator",))
+		with self.assertRaises(frappe.PermissionError):
+			self.create(case=case)
+
 	def test_a_version_made_on_the_system_has_neither_file(self):
 		doc, _made = self.create()
 		copy = frappe.get_doc("Quotation", new_version(doc.name))

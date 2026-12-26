@@ -140,9 +140,11 @@ class TestQuotesRegister(IntegrationTestCase):
 		self.assertEqual(quotes_register.quote(doc.name)["files"], [])
 
 	def test_whoever_made_the_quote_adds_its_folder_each_file_of_its_day(self):
-		"""Eng. Mohamed, 26-12-2026: the customer's folder of the device is uploaded with the quote."""
+		"""Eng. Mohamed, 26-12-2026: the customer's folder of the device is uploaded with the quote. They
+		opened the request, and a colleague makes its quotes."""
 		doc = self.quote()
 		uploader = make_user("sp.qr.uploader@example.com", ("quote_creator",))
+		frappe.db.set_value("SP Case", doc.sp_case, "requested_by", uploader)
 		frappe.db.set_value("Quotation", doc.name, "sp_quote_creator", uploader)
 		frappe.set_user(uploader)
 		tag = frappe.generate_hash(length=8)
