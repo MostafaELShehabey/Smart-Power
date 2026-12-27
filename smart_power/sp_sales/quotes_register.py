@@ -1,8 +1,11 @@
-"""«عروض الأسعار», the quotes by year and month (Eng. Mohamed, 24-12-2026): the customers' requests that have
-no quote yet, to be taken and quoted; then the open quotes, of every year; in a year its months with every quote, open and closed together by their day, the newest first; a quote opens on the
-customer's file: the price analysis, the quotes, the photos and whatever was uploaded.
+"""«عروض الأسعار», the quotes by year and month (Eng. Mohamed, 24-12-2026): each year has its months with
+every quote, open and closed together by their day, the newest first. It opens on the last year (27-12-2026:
+one place for all of it, not the open ones in a tab and the year in another), and over its months are
+the customers' requests that have no quote yet, to be taken and quoted, and the quotes of the years
+before that are still open. A quote opens on the customer's file: the price analysis, the quotes, the
+photos and whatever was uploaded.
 
-    register(year, search)      the requests and the open quotes, or a year's; a search looks in every year
+    register(year, search)      a year's quotes, the last one's first; a search looks in every year
     quote(name)                 a quote: its steps, the customer's quotes and files
     finish(name)                its creator says it is done: whoever follows it up is told
     ask_change(name, note)      the customer wants the quote changed: it goes round again
@@ -11,8 +14,7 @@ customer's file: the price analysis, the quotes, the photos and whatever was upl
 
 A quote goes through steps: made, sent, followed up, closed. It is closed by whoever follows it up or by
 its creator: refused, with the reason (followup.mark_lost), or accepted (board.intends_to_proceed), and
-then the confirmed deposit takes it to the projects. A closed quote leaves the open ones and stays in
-its month, and whoever could open it and its files still does, each by their own rights: closing ends
+then the confirmed deposit takes it to the projects. A closed quote stays in its month, and whoever could open it and its files still does, each by their own rights: closing ends
 the work with the customer, not the reading.
 
 A change goes round the same way (Eng. Mohamed, 24-12-2026): asked for after the sending, or after the
@@ -85,21 +87,21 @@ FIELDS = [
 @frappe.whitelist()
 def register(year: int | str | None = None, search: str | None = None) -> dict:
 	rows = _rows(cstr(search).strip())
-	years: dict = {}
-	for r in rows:
-		years[r.opened.year] = years.get(r.opened.year, 0) + 1
-	newest = sorted(years, reverse=True)
-	still_open = [r for r in rows if not r.closing]
-	year = cint(year) if cint(year) in years else None
-	shown = rows if search else [r for r in rows if r.opened.year == year] if year else still_open
-	_progress(shown)
+	years = sorted({r.opened.year for r in rows}, reverse=True)
+	last = years[0] if years else None
+	year = cint(year) if cint(year) in years else last
+	shown = rows if search else [r for r in rows if r.opened.year == year]
+	# the work that waits is over the last year's months, however old it is
+	now = bool(search) or year == last
+	older = [r for r in rows if not r.closing and r.opened.year != year] if now and not search else []
+	_progress(shown + older)
 	months: dict = {}
 	for r in shown:  # open and closed together, by their day, the newest first
 		months.setdefault((r.opened.year, r.opened.month), []).append(_shown(r))
 	return {
-		"requests": [] if year else _requests(cstr(search).strip()),
-		"open": len(still_open),
-		"years": [{"year": y, "count": years[y]} for y in newest],
+		"requests": _requests(cstr(search).strip()) if now else [],
+		"older": [_shown(r) for r in older],
+		"years": years,
 		"year": year,
 		"months": [
 			{"year": y, "month": m, "quotes": months[(y, m)]} for y, m in sorted(months, reverse=True)

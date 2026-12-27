@@ -5222,7 +5222,6 @@ On-Grid Station,محطة أون جريد
 Only the admin opens a closed quote again.,الأدمن بس هو اللي بيفتح عرض مقفول تاني.
 Only the quote's creator and the admin say it is done.,اللي عمل العرض أو الأدمن بس هو اللي بيقول إنه خلص.
 Open It Again,إعادة فتح العرض
-Open Quotes,العروض المفتوحة
 Open this closed quote again?,نفتح العرض المقفول ده تاني؟
 Quote Done On,تاريخ الانتهاء من العرض
 Quote Finished On,تاريخ الانتهاء من العرض
@@ -5426,3 +5425,7 @@ Written By,كتبها
 What Was Said,اللي حصل مع العميل
 No follow-up yet.,لسه مفيش متابعات.
 Becomes a task for whoever follows the customer up.,بيبقى مهمة لمسؤول المتابعة في الميعاد ده.
+Late Quotes,المتأخرة
+Accepted Quotes,المقبولة
+Refused Quotes,المرفوضة
+Still Open From the Years Before,لسه مفتوحة من السنين اللي فاتت
