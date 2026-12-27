@@ -280,6 +280,9 @@ class TestQuotesRegister(IntegrationTestCase):
 				seen = quotes_register.quote(doc.name)
 				self.assertEqual((seen["step"], seen["can_mark_sent"]), ("To Follow", False))
 				self.assertTrue(seen["done"]["made"] and seen["done"]["sent"])
+				# the request nobody took moved on with it, and stays its quote creator's
+				case = frappe.db.get_value("SP Case", doc.sp_case, ["status", "quote_creator"])
+				self.assertEqual(case, ("Sent to customer", self.creator))
 		frappe.set_user("Administrator")
 		doc = self.quote()
 		other = make_user("sp.register.other@example.com", ("quote_creator",))
