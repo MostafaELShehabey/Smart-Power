@@ -276,7 +276,13 @@ def _progress(rows: list) -> None:
 			r.step = REVISING if r.changing else MAKING
 		# made, and waiting to go to the customer: for whom quote_send lets send it (quotation.can_send)
 		sends_it = admin or user in (r.sp_quote_creator, request.quote_creator) or r.sp_case in followed_up
-		r.can_send = bool(r.sp_case and sends_it and r.step == TO_SEND and not cint(r.docstatus))
+		open_draft = (
+			r.sp_case and sends_it and not cint(r.docstatus) and r.step in (MAKING, REVISING, TO_SEND)
+		)
+		r.can_send = bool(open_draft and r.step == TO_SEND)
+		# the customer may have it before it is marked done here: the same people say so at any time
+		# (Eng. Mohamed, 26-12-2026)
+		r.can_mark_sent = bool(open_draft)
 
 
 def _change_orders(cases: list[str]) -> list:
@@ -314,6 +320,7 @@ def _shown(r) -> dict:
 		"done": r.done,
 		"closing": r.closing,
 		"can_send": r.can_send,
+		"can_mark_sent": r.can_mark_sent,
 		"mobile": r.mobile,
 		"opener": _name(r.opener),
 		"creator": _name(r.sp_quote_creator),

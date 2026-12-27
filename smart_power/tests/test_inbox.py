@@ -140,3 +140,25 @@ class TestInboxActions(IntegrationTestCase):
 		frappe.db.set_value("SP Task", task.name, "snoozed_until", add_to_date(now_datetime(), minutes=-1))
 		inbox.unsnooze()
 		self.assertIn(task.name, [t.name for t in self.admin_tasks()["tasks"]])
+
+
+class TestTeamTasks(IntegrationTestCase):
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	def test_the_admin_sees_the_teams_tasks_by_person(self):
+		# Eng. Mohamed, 26-12-2026
+		admin = make_user("sp.inbox.admin@example.com", ("admin",))
+		aya = make_user("sp.inbox.aya@example.com", ("quote_creator",))
+		subject = frappe.generate_hash()
+		(name,) = inbox.create_task("Other", "User", aya, aya, subject, distinct_subject=True)
+		frappe.set_user(admin)
+		self.assertTrue(inbox.my_tasks()["sees_team"])
+		team = inbox.team_tasks(person=aya)
+		self.assertEqual({t.assigned_to for t in team["tasks"]}, {aya})
+		self.assertIn(name, [t.name for t in team["tasks"]])
+		self.assertEqual(next(p["count"] for p in team["people"] if p["user"] == aya), team["found"])
+		frappe.set_user(aya)
+		self.assertFalse(inbox.my_tasks()["sees_team"])
+		with self.assertRaises(frappe.PermissionError):
+			inbox.team_tasks()

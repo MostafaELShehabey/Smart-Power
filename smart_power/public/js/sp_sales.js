@@ -171,6 +171,11 @@ sp.sales.send_quote = async function (quotation, docstatus, on_done, already) {
 		});
 		return;
 	}
+	// one uploaded that the customer has: no rule stops recording it, the admin sees what they say
+	const recorded = already && opts.outside;
+	const had_it = __("The customer had it before it was recorded here.");
+	const price_age = (!recorded && opts.price_age) || {};
+	const technical = (!recorded && opts.technical) || {};
 	const dialog = new frappe.ui.Dialog({
 		title: already ? __("Sent to the Customer") : docstatus === 0 ? __("Send to Customer") : __("Send Again"),
 		fields: [
@@ -238,12 +243,13 @@ sp.sales.send_quote = async function (quotation, docstatus, on_done, already) {
 						: __("A new PDF is made and logged for this send.")
 				)}</p>`,
 			},
-			...sp_quote_price_age_fields(opts.price_age || {}),
-			...sp_quote_technical_fields(opts.technical || {}, (opts.price_age?.warn || []).length > 0),
+			...sp_quote_price_age_fields(price_age),
+			...sp_quote_technical_fields(technical, (price_age.warn || []).length > 0),
 		],
 		primary_action_label: already ? `✔ ${__("I Confirm, It Was Sent")}` : __("Send"),
 		primary_action: async ({ mobile, sent_on, ...values }) => {
 			if (already) values.sent_on = sent_on;
+			if (recorded) values.reason = had_it;
 			dialog.hide();
 			const { message: r } = await frappe.call({
 				method: `${SP_SEND_API}.send_quote`,
@@ -260,12 +266,12 @@ sp.sales.send_quote = async function (quotation, docstatus, on_done, already) {
 	dialog.show();
 	// it went out before: why it did needs no typing
 	if (already && dialog.fields_dict.reason) {
-		dialog.set_value("reason", __("The customer had it before it was recorded here."));
+		dialog.set_value("reason", had_it);
 	}
 	// a stale price of a Block category: the quote is not sent until the price is updated
-	if ((opts.price_age?.block || []).length) dialog.get_primary_btn().prop("disabled", true);
+	if ((price_age.block || []).length) dialog.get_primary_btn().prop("disabled", true);
 	// a technical rule at Block: only the admin can pass it, with a reason (SP-169)
-	if ((opts.technical?.block || []).length && !opts.technical.can_override) {
+	if ((technical.block || []).length && !technical.can_override) {
 		dialog.get_primary_btn().prop("disabled", true);
 	}
 };
@@ -348,16 +354,10 @@ async function sp_quote_share(r, channel, quotation) {
 			// the user closed the share sheet: fall back to the download below
 		}
 	}
-	// a computer: download the PDF, and open WhatsApp Web on the customer's number
+	// a computer: a message with its link on the customer's number, or the PDF attached by hand
+	if (channel === "WhatsApp") return sp.send_by_whatsapp(file, r.mobile, r.file_url);
 	const link = document.createElement("a");
 	link.href = URL.createObjectURL(blob);
 	link.download = r.file_name;
 	link.click();
-	if (channel === "WhatsApp") {
-		// a browser that stopped the new window: opened from a press in ours instead
-		if (!window.open(sp.whatsapp_url(r.mobile), "_blank")) return sp.send_file(file, r.mobile);
-		frappe.msgprint(
-			__("The file was downloaded and WhatsApp opened: pick the chat, then drag the file into it or attach it.")
-		);
-	}
 }

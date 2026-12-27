@@ -196,8 +196,9 @@ body .es-button[data-variant="solid"] {
  * and name, and the open menu's items under it (smart_power.menu in sp_shell.js). */
 body.sp-one-menu .dock { display: none !important; }
 body.sp-one-menu .body-sidebar .sidebar-header { display: none; }
-body.sp-one-menu .body-sidebar .standard-items-band > .navbar-modal-search-mobile,
-body.sp-one-menu .body-sidebar .standard-items-band > .sidebar-notification { display: block !important; }
+body.sp-one-menu .body-sidebar .standard-items-band > .navbar-modal-search-mobile { display: block !important; }
+/* the notifications are in «المهام والمتابعة» (26-12-2026) */
+body.sp-one-menu .body-sidebar .standard-items-band > .sidebar-notification { display: none !important; }
 body.sp-one-menu .body-sidebar .dropdown-navbar-user { display: flex !important; }
 body.sp-one-menu .body-sidebar-top { flex: 0 0 auto !important; min-height: 0; }
 .sp-menus { display: flex; flex-direction: column; gap: 2px; padding: 0 8px; }
@@ -214,8 +215,30 @@ body.sp-one-menu .body-sidebar-top { flex: 0 0 auto !important; min-height: 0; }
 .sp-menu.active { background: var(--sp-navy); color: #fff; margin-bottom: 4px; }
 .sp-menu.active:hover { color: #fff; }
 .sp-menu .dock-item-icon { display: inline-flex; }
-.body-sidebar-container:not(.expanded) .sp-menu-label { display: none; }
-.sp-menu-tasks .item-anchor { position: relative; }
+.sp-menu { position: relative; }
+.sp-menu-arrow { display: inline-flex; margin-inline-start: auto; opacity: 0.7; transition: transform 0.15s; }
+.sp-menu[aria-expanded="true"] .sp-menu-arrow { transform: rotate(180deg); }
+.sp-menu.active .sp-menu-arrow { --icon-stroke: #fff; color: #fff; }
+.sp-menu-items {
+	display: flex;
+	flex-direction: column;
+	margin-block-end: 6px;
+	margin-inline-start: 16px;
+	padding-inline-start: 8px;
+	border-inline-start: 2px solid var(--sp-gold);
+}
+.sp-menu-item { padding: 5px 8px; border-radius: 6px; color: var(--ink-gray-7); }
+.sp-menu-item:hover { background: var(--surface-gray-2); color: var(--ink-gray-9); text-decoration: none; }
+.sp-menu-item.active { background: var(--sp-gold-soft); color: var(--sp-navy); font-weight: 600; }
+.sp-menu-section { padding: 8px 8px 2px; font-size: var(--text-xs, 12px); color: var(--ink-gray-5); }
+.body-sidebar-container:not(.expanded) .sp-menu-label,
+.body-sidebar-container:not(.expanded) .sp-menu-arrow,
+.body-sidebar-container:not(.expanded) .sp-menu-items { display: none; }
+/* «المهام والمتابعة»: the tabs on top of its screens */
+.sp-work-tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 15px 12px; }
+.sp-work-tabs .btn { position: relative; }
+.sp-work-tabs .btn.btn-default.active { background: var(--sp-navy); color: #fff; }
+.sp-work-tabs .sp-dock-count { position: static; margin-inline-start: 6px; }
 
 /* Home (SP-38): the number cards */
 .sp-home-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
@@ -224,6 +247,8 @@ body.sp-one-menu .body-sidebar-top { flex: 0 0 auto !important; min-height: 0; }
 .sp-home-card.indicator-border-orange { border-inline-start-color: var(--orange-500, #f97316); }
 .sp-home-card.indicator-border-green { border-inline-start-color: var(--green-500, #16a34a); }
 .sp-home-card-value { font-size: 1.4em; font-weight: 600; margin: 6px 0 2px; }
+.sp-home-money { margin-bottom: 24px; }
+.sp-home-money h5 { font-weight: bold; }
 /* the late customers, above the cards */
 .sp-home-late { margin-bottom: 20px; }
 .sp-home-late h5 { font-weight: bold; }
@@ -250,3 +275,41 @@ body.sp-one-menu .body-sidebar-top { flex: 0 0 auto !important; min-height: 0; }
 .sp-indicative-result { margin: 0 var(--padding-md, 15px); }
 .sp-indicative-total { font-size: 1.8em; font-weight: 600; }
 .sp-stale-clock { color: var(--red-500, #e03636); cursor: help; }
+
+/* «تحديث من الدرايف»: what differs between the sheet and the system */
+.sp-sync-list { margin-bottom: 12px; border: 1px solid var(--border-color); border-radius: 8px; padding: 8px 12px; }
+.sp-sync-list summary { cursor: pointer; }
+.sp-sync-list summary input { margin-inline: 6px; vertical-align: middle; }
+.sp-sync-scroll { max-height: 45vh; overflow: auto; margin-top: 8px; }
+.sp-sync-scroll table { margin: 0; }
+.sp-sync-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--sp-navy); color: #fff; }
+.sp-sync-new { font-weight: bold; background: var(--sp-gold-soft); }
+.sp-sync-scroll td input[type="text"] { min-width: 130px; }
+.sp-sync-scroll td input.sp-sync-code { min-width: 260px; direction: ltr; }
+
+/* a file over the page (sp_viewer.js) */
+.sp-viewer { position: fixed; inset: 0; z-index: 1060; background: rgba(15, 25, 40, 0.92); display: flex; flex-direction: column; }
+.sp-viewer-bar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; color: #fff; background: #1f4678; }
+.sp-viewer-title { font-weight: bold; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-viewer-count { direction: ltr; color: #f2a23a; font-weight: bold; }
+.sp-viewer-body { flex: 1; display: flex; align-items: center; justify-content: center; padding: 12px 72px; min-height: 0; }
+.sp-viewer.alone .sp-viewer-body { padding: 8px; }
+.sp-viewer.alone .sp-viewer-arrow { display: none; }
+.sp-viewer-body img, .sp-viewer-body video { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff; }
+.sp-viewer-body iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+/* left to right: in an Arabic page the browser turns ‹ and › over, and they pointed inward */
+.sp-viewer-arrow { direction: ltr; position: absolute; top: 50%; transform: translateY(-50%); width: 52px; height: 52px; border-radius: 50%; border: 0;
+	background: #f2a23a; color: #fff; font-size: 34px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
+.sp-viewer-arrow:disabled { opacity: 0.3; cursor: default; }
+.sp-viewer-prev { left: 10px; }
+.sp-viewer-next { right: 10px; }
+.sp-viewer-book { width: 100%; height: 100%; display: flex; flex-direction: column; }
+.sp-viewer-sheet { flex: 1; min-height: 0; }
+.sp-viewer-note { background: #f2a23a; color: #000; padding: 4px 12px; }
+.sp-viewer-tabs { display: flex; gap: 6px; padding: 6px; background: #e8edf3; overflow-x: auto; white-space: nowrap; }
+.sp-viewer-tabs .now { background: #1f4678; color: #fff; }
+@media (max-width: 767px) {
+	.sp-viewer-body { padding: 4px; }
+	.sp-viewer-bar { flex-wrap: wrap; gap: 6px; }
+	.sp-viewer-arrow { width: 40px; height: 40px; opacity: 0.7; }
+}

@@ -36,6 +36,7 @@ SENT_OUTSIDE = "Sent outside"
 CHANNELS = ("WhatsApp", "In person", SENT_OUTSIDE, "Other")
 QUOTE_REQUEST, DRAFT_CASE, SENT_CASE = "Quote request", "Draft", "Sent to customer"
 CLOSED = ("Won", "Lost")
+TAKE_ACTION = "Take Request"
 CALL_TASK, REQUEST_TASK, TASK_OPEN = "Follow-up Call", "Quote Request", "Open"
 FALLBACK_FORMAT = "SP Quotation"
 
@@ -156,8 +157,11 @@ def send_quote(
 	if payment_terms_template and doc.docstatus.is_draft() and not has_payment_terms(doc):
 		doc.payment_terms_template = payment_terms_template  # its schedule is made as it is submitted
 	check_payment_terms(doc)
-	check_before_send(doc, price_age_hit(doc), reason)
-	check_technical(doc, reason)
+	# one uploaded that the customer has already is only recorded: nothing is left to stop, and what the
+	# rules say of it is listed for the admin below (Eng. Mohamed, 26-12-2026)
+	if not (channel == SENT_OUTSIDE and doc.get("sp_outside_pdf")):
+		check_before_send(doc, price_age_hit(doc), reason)
+		check_technical(doc, reason)
 	if channel not in CHANNELS:
 		frappe.throw(_("Unknown channel {0}.").format(frappe.bold(channel)))
 	print_format = print_format or default_print_format()
@@ -239,11 +243,16 @@ def _sent_at(doc, channel: str, sent_on: str | None):
 
 def mark_case_sent(case) -> None:
 	"""The first send moves the case to "Sent to customer" through its workflow (the quote clock
-	stops there); a request nobody took yet is taken by the sender first."""
-	from frappe.model.workflow import apply_workflow
+	stops there); a request nobody took yet is taken by the sender first. Whoever only follows the
+	customer up may not take one, and its quote is made already: the request moves on by itself and
+	keeps its quote creator (Eng. Mohamed, 27-12-2026)."""
+	from frappe.model.workflow import apply_workflow, get_transitions
 
 	if case.get("status") == QUOTE_REQUEST:
-		case = apply_workflow(case, "Take Request")
+		if any(step.action == TAKE_ACTION for step in get_transitions(case)):
+			case = apply_workflow(case, TAKE_ACTION)
+		else:  # who may send was checked before (_check_can_send)
+			case.db_set("status", DRAFT_CASE)
 	if case.get("status") == DRAFT_CASE:
 		apply_workflow(case, "Send to Customer")
 	# the quote request is answered: its open tasks are done (found in SP-67's browser check)

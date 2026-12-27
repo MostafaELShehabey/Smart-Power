@@ -7,6 +7,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from smart_power.sp_core import library as lib
+from smart_power.sp_core.file_view import as_html
 from smart_power.tests.utils import make_user
 
 
@@ -153,11 +154,13 @@ class TestLibrary(IntegrationTestCase):
 			xml = f'<w:document xmlns:w="{w}"><w:body>{body}</w:body></w:document>'
 			docx.writestr("word/document.xml", xml)
 		name = lib.add(self.panels, json.dumps([uploaded(document.getvalue(), "offer.docx").file_url]))[0]
-		page = lib.as_html(name)["html"]
+		page = as_html(frappe.db.get_value(lib.FILE, name, "file"))["html"]
 		self.assertIn("<p>عرض سعر</p>", page)
 		self.assertIn("INVT &amp; ABB", page)
 		other = lib.add(self.panels, urls(b"not a document"))[0]
-		self.assertEqual(lib.as_html(other), {})  # only a Word document is made a page
+		self.assertEqual(
+			as_html(frappe.db.get_value(lib.FILE, other, "file")), {}
+		)  # a text is not made a page
 
 	def test_a_folder_is_made_where_its_maker_uploads(self):
 		frappe.db.set_value(lib.SECTION, self.catalogues, "local_folder", "solar/Catalogues")

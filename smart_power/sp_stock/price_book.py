@@ -174,6 +174,8 @@ def get_tabs() -> dict:
 		"can_add_tab": bool(frappe.has_permission(TAB, "create")),
 		"can_delete_tab": bool(frappe.has_permission(TAB, "delete")),
 		"can_edit_prices": bool(frappe.has_permission("Item Price", "write")),
+		# «تحديث من الدرايف»: the sheet has the cost prices (price_sync.py)
+		"can_sync": can_see_cost() and bool(frappe.has_permission("Item Price", "write")),
 		"sees_cost": can_see_cost(),
 	}
 

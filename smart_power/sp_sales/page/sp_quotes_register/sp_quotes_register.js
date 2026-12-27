@@ -526,14 +526,12 @@ class SPQuotesRegister {
 			const $actions = $(`<div class="sp-qr-actions"></div>`).appendTo(this.cell($tr));
 			const button = (text, kind) =>
 				$(`<button type="button" class="btn btn-sm ${kind}"></button>`).text(text).appendTo($actions);
-			if (q.can_send) {
-				const send = (already) => (e) => {
-					e.stopPropagation(); // not the row's own click
-					sp.sales.send_quote(q.name, 0, () => this.again(), already);
-				};
-				button(`📤 ${__("Send to Customer")}`, "btn-primary").on("click", send(false));
-				button(`✔ ${__("Sent to the Customer")}`, "btn-default").on("click", send(true));
-			}
+			const send = (already) => (e) => {
+				e.stopPropagation(); // not the row's own click
+				sp.sales.send_quote(q.name, 0, () => this.again(), already);
+			};
+			if (q.can_send) button(`📤 ${__("Send to Customer")}`, "btn-primary").on("click", send(false));
+			if (q.can_mark_sent) button(`✔ ${__("Sent to the Customer")}`, "btn-default").on("click", send(true));
 			button(`📁 ${__("Customer's File")}`, "btn-default"); // the row opens it
 			$tr.on("click", () => frappe.set_route(SP_QR, SP_QR_QUOTE, q.name));
 		});
@@ -623,8 +621,10 @@ class SPQuotesRegister {
 			button(__("The Quote Is Done"), press.made);
 		}
 		if (q.can_send) {
-			press.sent = () => this.ask_sent(q, again);
 			button(`📤 ${__("Send to Customer")}`, () => sp.sales.send_quote(q.name, 0, again)).addClass("btn-primary");
+		}
+		if (q.can_mark_sent) {
+			press.sent = () => this.ask_sent(q, again);
 			button(`✔ ${__("Sent to the Customer")}`, () => sp.sales.send_quote(q.name, 0, again, true));
 		}
 		if (q.can_ask) button(__("What Does It Need?"), () => this.ask_for(q.case));
@@ -657,7 +657,7 @@ class SPQuotesRegister {
 		// just uploaded: the customer may have it already
 		if (sp.outside_quote.just_saved === q.name) {
 			sp.outside_quote.just_saved = null;
-			if (q.can_send) this.ask_sent(q, again);
+			if (q.can_mark_sent) this.ask_sent(q, again);
 		}
 	}
 
@@ -824,7 +824,8 @@ class SPQuotesRegister {
 		files.forEach((f) => {
 			const [, sign, type] = SP_QR_TYPES.find(([known]) => known.test(f.type)) || [null, "📄", "File"];
 			const $tr = $("<tr></tr>").appendTo($table.find("tbody"));
-			const link = () => $(`<a target="_blank" rel="noopener"></a>`).attr("href", f.url);
+			// it opens over the page (sp_viewer.js)
+			const link = () => $(`<a target="_blank" rel="noopener"></a>`).attr({ href: f.url, "data-title": f.title });
 			const $thumb = this.cell($tr).addClass("sp-qr-thumb");
 			const $sign = f.url ? link().appendTo($thumb) : $thumb;
 			if (f.thumb) $(`<img alt="">`).attr("src", f.thumb).appendTo($sign);

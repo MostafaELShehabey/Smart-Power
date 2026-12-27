@@ -144,6 +144,7 @@ TASK_HANDLERS = {
 	),
 }
 APPROVE, REJECT = "approve", "reject"
+TEAM_ROWS = 100  # sp-allow-number: the team's tasks drawn at once, a screen size
 FIELDS = (
 	"name",
 	"subject",
@@ -178,6 +179,27 @@ def open_tasks(user: str | None = None, snoozed: bool = False) -> list:
 	return rows
 
 
+@frappe.whitelist()
+def team_tasks(person: str | None = None) -> dict:
+	"""Everyone's tasks that wait now, for the admin (Eng. Mohamed, 26-12-2026): the first TEAM_ROWS of
+	them, or of one person's, high priority then oldest, and how many each person has."""
+	if not _sees_all(frappe.session.user):
+		frappe.throw(_("Only the admin sees the team's tasks."), frappe.PermissionError)
+	rows = frappe.get_all(TASK, {"status": OPEN}, [*FIELDS, "assigned_to"], order_by="creation asc")
+	rows = [r for r in rows if not is_snoozed(r)]
+	rows.sort(key=lambda r: r.priority != HIGH)
+	counts = {}
+	for row in rows:
+		counts[row.assigned_to] = counts.get(row.assigned_to, 0) + 1
+	names = {user: frappe.utils.get_fullname(user) for user in counts}
+	people = [{"user": user, "name": names[user], "count": count} for user, count in counts.items()]
+	people.sort(key=lambda p: (-p["count"], p["name"]))
+	wanted = [r for r in rows if not person or r.assigned_to == person]
+	for row in wanted[:TEAM_ROWS]:
+		row.assignee = names[row.assigned_to]
+	return {"tasks": wanted[:TEAM_ROWS], "people": people, "total": len(rows), "found": len(wanted)}
+
+
 def open_count(user: str | None = None) -> int:
 	"""How many tasks wait for the user now (the shell's count)."""
 	return len(open_tasks(user))
@@ -194,7 +216,9 @@ def my_tasks(task_type: str | None = None, snoozed: int = 0) -> dict:
 		rows = [r for r in rows if r.task_type == task_type]
 	for row in rows:
 		row.inline = row.task_type in TASK_HANDLERS
-	return {"tasks": rows, "counts": counts, "snoozed": len(open_tasks(snoozed=True))}
+	snoozed_now = len(open_tasks(snoozed=True))
+	sees_team = _sees_all(frappe.session.user)
+	return {"tasks": rows, "counts": counts, "snoozed": snoozed_now, "sees_team": sees_team}
 
 
 def _my_open_task(name: str):
