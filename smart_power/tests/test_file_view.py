@@ -2,6 +2,7 @@
 
 import datetime
 from io import BytesIO
+from urllib.parse import quote
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -96,9 +97,14 @@ class TestFileView(IntegrationTestCase):
 
 		url = upload(f"{frappe.generate_hash()}.xlsx", workbook(lambda b, s: s.append(["سعر", 5])))
 		self.assertIn("سعر", as_html(f"{url}?fid=x")["sheets"][0]["html"])
+		# a pressed link gives the address as the browser writes it: the letters and the spaces encoded
+		arabic = upload(f"تحليل سعر {frappe.generate_hash()}.xlsx", workbook(lambda b, s: s.append(["كابل"])))
+		self.assertNotEqual(quote(arabic), arabic)
+		for path in (arabic, quote(arabic), f"{quote(arabic)}?fid=x"):
+			self.assertIn("كابل", as_html(path)["sheets"][0]["html"])
 		self.assertEqual(as_html(upload(f"{frappe.generate_hash()}.xlsx", b"damaged")), {})
 		self.assertEqual(as_html(upload(f"{frappe.generate_hash()}.txt", b"text")), {})
 		frappe.set_user(make_user("sp.file.view@example.com", ("lead_intake",)))
-		for path in (url, "/private/files/no-such.xlsx"):
+		for path in (url, arabic, quote(arabic), "/private/files/no-such.xlsx"):
 			with self.assertRaises(frappe.PermissionError):
 				as_html(path)

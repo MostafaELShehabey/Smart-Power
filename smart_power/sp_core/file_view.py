@@ -15,6 +15,7 @@ import html
 import re
 import zipfile
 from io import BytesIO, StringIO
+from urllib.parse import unquote
 
 import frappe
 from frappe import _
@@ -48,7 +49,9 @@ def as_html(file_url: str) -> dict:
 
 	from smart_power.sp_core.library import _bytes
 
-	file = find_file_by_url(cstr(file_url).split("?")[0])  # as downloading it: only one the user may read
+	url = cstr(file_url).split("?")[0]
+	# as downloading it: only one the user may read. A link's address has its Arabic letters and spaces encoded
+	file = find_file_by_url(url) or find_file_by_url(unquote(url))
 	if not file:
 		frappe.throw(_("You don't have permission to access this file"), frappe.PermissionError)
 	extension = cstr(file.file_url).rsplit(".", 1)[-1].lower()
