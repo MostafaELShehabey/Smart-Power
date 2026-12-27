@@ -42,8 +42,9 @@ from smart_power.sp_core import library as lib
 from smart_power.sp_core.setup.role_catalogue import COST_ROLES
 from smart_power.sp_sales import case_archive
 from smart_power.sp_sales.followers import cases_of
-from smart_power.sp_sales.followup import RESULTS, WANTS_REVISION, entries, may_log
+from smart_power.sp_sales.followup import RESULTS, VOICE, WANTS_REVISION, entries, last_entries, may_log
 from smart_power.sp_sales.late import changing_since, positions
+from smart_power.sp_sales.quotation import NEEDS_REPRICING
 from smart_power.sp_sales.quote_queue import OPEN_STATUSES, get_queue
 
 QUOTATION, CASE = "Quotation", "SP Case"
@@ -71,6 +72,7 @@ FIELDS = [
 	"grand_total",
 	"rounded_total",
 	"sp_status",
+	"sp_repricing_note",
 	"status",
 	"sp_is_approved",
 	"sp_quote_creator",
@@ -95,6 +97,9 @@ def register(year: int | str | None = None, search: str | None = None) -> dict:
 	now = bool(search) or year == last
 	older = [r for r in rows if not r.closing and r.opened.year != year] if now and not search else []
 	_progress(shown + older)
+	said = last_entries([r.sp_case for r in shown + older if r.sp_case])
+	for r in shown + older:
+		r.said = said.get(r.sp_case)
 	months: dict = {}
 	for r in shown:  # open and closed together, by their day, the newest first
 		months.setdefault((r.opened.year, r.opened.month), []).append(_shown(r))
@@ -312,6 +317,8 @@ def _shown(r) -> dict:
 		"size": r.sp_size,
 		"total": r.rounded_total or r.grand_total,
 		"status": r.sp_status or r.status,
+		# «منتهي الصلاحية»: the main items whose prices changed
+		"ended": r.sp_repricing_note if r.sp_status == NEEDS_REPRICING else None,
 		"agreed": bool(r.sp_is_approved),
 		"opened": str(r.opened),
 		"events": r.events,
@@ -319,6 +326,7 @@ def _shown(r) -> dict:
 		"changing": r.changing,
 		"step": r.step,
 		"now": r.now,
+		"said": r.get("said"),  # the last follow-up
 		"done": r.done,
 		"closing": r.closing,
 		"can_send": r.can_send,
@@ -487,8 +495,20 @@ def _attached(case: str | None, quotes: list[str], folder: str | None) -> list[d
 		if doctype == CASE and names and not frappe.has_permission(CASE, "read", doc=case):
 			continue
 		for f in frappe.get_all(
-			"File", attached, ["file_name", "file_url", "content_hash", "creation", "owner", "thumbnail_url"]
+			"File",
+			attached,
+			[
+				"file_name",
+				"file_url",
+				"content_hash",
+				"creation",
+				"owner",
+				"thumbnail_url",
+				"attached_to_field",
+			],
 		):
+			if f.attached_to_field == VOICE:  # it plays beside its follow-up
+				continue
 			if f.content_hash and f.content_hash in there:
 				continue
 			audience = lib.audience_of({"file": f.file_url, "title": f.file_name})

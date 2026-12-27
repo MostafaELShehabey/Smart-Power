@@ -1,8 +1,9 @@
 """Repricing (SP-170, decision 55): a quote uses the prices of its day, and the deposit fixes them.
 
-Every day, a sent quote with no confirmed deposit is flagged Needs repricing when it is past its
-Valid Till or when pricing the same items today gives another rate than the one on the quote. The
-price list keeps one current price per item, so the quote's own lines are the record of the prices
+Every day, a sent quote with no confirmed deposit is flagged Needs repricing («منتهي الصلاحية») when the
+price of one of its main items changed: the panels, the inverter, the motor, the pump, the cables or the
+pipes (Eng. Mohamed, 27-12-2026). Its Valid Till, a week, is what the customer reads: the days alone do
+not end a quote. A repriced version takes every price of its day, not the main ones only. The price list keeps one current price per item, so the quote's own lines are the record of the prices
 of its day. The same inputs, overrides and picked items are priced, so a typed price or a stock
 change never looks like a price change, and the discount sits on the total, outside the lines.
 The quote creator and the follow-up owner are told once.
@@ -15,7 +16,7 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import flt, formatdate, getdate, today
+from frappe.utils import add_days, flt, getdate, today
 
 from smart_power.notify import send
 from smart_power.permissions import sees_quote_internals
@@ -39,6 +40,10 @@ CHECKED_STATUSES = ("Sent", "Expired", "Approved")
 CLOSED_CASES = ("Won", "Lost")  # a case is Won only by its confirmed deposit
 EVENT = "quote_needs_repricing"
 MONEY = 2  # sp-allow-number: amounts to the piastre
+# the item groups whose prices end a quote, by the prefix of their codes (SP-165), as a group may be
+# renamed: the panels, the inverters, the motors, the pumps, the cables and the pipes
+MAIN_PREFIXES = ("PNL", "INV", "MTR", "PMP", "CBL", "PIP")
+ITEM_PRICE = "Item Price"
 NOTE_ITEMS = 3  # sp-allow-number: the items a repricing note names
 
 
@@ -115,6 +120,18 @@ def _template_changes(doc) -> list[dict]:
 	return changes
 
 
+def _rate_changed(price: str, quoted_on) -> bool:
+	"""Whether the list's rate itself changed after the day of the quote: a new date on the same rate is
+	not a change, and a quote made outside the system may have had another rate all along."""
+	after = {"creation": (">=", add_days(getdate(quoted_on), 1))}
+	logged = {"reference_doctype": ITEM_PRICE, "reference_name": price, "fieldname": "price_list_rate"}
+	saved = {"ref_doctype": ITEM_PRICE, "docname": price, "data": ("like", '%"price_list_rate"%')}
+	return bool(
+		frappe.db.exists("SP Edit Reason Log", {**logged, **after})
+		or frappe.db.exists("Version", {**saved, **after})
+	)
+
+
 def _hand_changes(doc) -> list[dict]:
 	"""A line added by hand follows the price list when its item's price changed after the quote."""
 	changes = []
@@ -122,7 +139,9 @@ def _hand_changes(doc) -> list[dict]:
 		if row.get("sp_line_key") or row.get("sp_line_kind") or not row.item_code:
 			continue
 		price = latest_price(row.item_code, BTC)
-		if price and getdate(price.date) > getdate(doc.transaction_date) and flt(price.rate) != flt(row.rate):
+		if not price or getdate(price.date) <= getdate(doc.transaction_date):
+			continue
+		if flt(price.rate) != flt(row.rate) and _rate_changed(price.name, doc.transaction_date):
 			changes.append(_change(row, None, row.qty, price.rate))
 	return changes
 
@@ -133,16 +152,20 @@ def differences(doc) -> dict:
 	return {"lines": lines, "difference": flt(sum(r["difference"] for r in lines), MONEY)}
 
 
-def _note(doc, lines: list[dict]) -> str:
-	parts = []
-	if doc.get("valid_till") and getdate(doc.valid_till) < getdate(today()):
-		parts.append(_("expired on {0}").format(formatdate(doc.valid_till)))
-	if lines:
-		names = ", ".join(r["item_name"] or r["item_code"] for r in lines[:NOTE_ITEMS])
-		more = len(lines) - NOTE_ITEMS
-		names = _("{0} and {1} more").format(names, more) if more > 0 else names
-		parts.append(_("prices changed: {0}").format(names))
-	return "; ".join(parts)
+def main_changes(doc) -> list[dict]:
+	"""The changes of the main items' prices: the only ones that end a quote."""
+	lines = differences(doc)["lines"]
+	among = {"name": ("in", [r["item_code"] for r in lines] or [""])}
+	groups = dict(frappe.get_all("Item", among, ["name", "item_group"], as_list=True))
+	main = set(frappe.get_all("Item Group", {"sp_code_prefix": ("in", MAIN_PREFIXES)}, pluck="name"))
+	return [r for r in lines if groups.get(r["item_code"]) in main]
+
+
+def note_of(lines: list[dict]) -> str:
+	names = ", ".join(r["item_name"] or r["item_code"] for r in lines[:NOTE_ITEMS])
+	more = len(lines) - NOTE_ITEMS
+	names = _("{0} and {1} more").format(names, more) if more > 0 else names
+	return _("prices changed: {0}").format(names)
 
 
 def check_quote(name: str) -> bool:
@@ -153,17 +176,16 @@ def check_quote(name: str) -> bool:
 	case = frappe.db.get_value(CASE, doc.sp_case, ["status", "follow_up_owner"], as_dict=True)
 	if not case or case.status in CLOSED_CASES:
 		return False
-	lines = differences(doc)["lines"]
-	note = _note(doc, lines)
-	if not note:
+	lines = main_changes(doc)
+	if not lines:
 		return False
-	mark_needs_repricing(name, note)
+	mark_needs_repricing(name, note_of(lines))
 	send(
 		EVENT,
 		[doc.get("sp_quote_creator"), case.follow_up_owner],
 		QUOTATION,
 		name,
-		lambda: _("Quote {0} needs repricing: {1}").format(name, _note(doc, lines)),  # per reader (BUG-22)
+		lambda: _("Quote {0} needs repricing: {1}").format(name, note_of(lines)),  # per reader (BUG-22)
 	)
 	return True
 
@@ -211,14 +233,8 @@ def can_reprice(doc) -> bool:
 
 
 def quote_onload(doc, method=None) -> None:
-	"""Quotation onload: what the form offers on a version that needs repricing or expired."""
-	expired = (
-		doc.docstatus == 1
-		and not doc.get("sp_is_approved")
-		and doc.get("valid_till")
-		and getdate(doc.valid_till) < getdate(today())
-	)
-	if not doc.get("sp_case") or not (doc.get("sp_needs_repricing") or expired):
+	"""Quotation onload: what the form offers on a version that needs repricing."""
+	if not doc.get("sp_case") or not doc.get("sp_needs_repricing"):
 		return
 	level = effective_level(registry()[OLD_PRICE_RULE], get_rule_setting(OLD_PRICE_RULE))
 	doc.set_onload(

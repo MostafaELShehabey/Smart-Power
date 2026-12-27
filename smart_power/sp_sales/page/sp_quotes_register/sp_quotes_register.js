@@ -41,7 +41,7 @@ const SP_QR_MONTHS = [
 ];
 const SP_QR_COLOURS = {
 	Sent: "blue",
-	"Needs repricing": "orange",
+	"Needs repricing": "red",
 	Approved: "green",
 	Lost: "red",
 	Expired: "orange",
@@ -57,6 +57,7 @@ const SP_QR_TYPES = [
 
 // a quote's days in its row: the first ones and the last; all of them are on its own screen
 const SP_QR_DATES = 6; // sp-allow-number: lines in a row
+const SP_QR_SAID = 90; // sp-allow-number: the letters of the last follow-up shown in a row
 const SP_QR_EVENTS = {
 	Request: "Request Opened On",
 	Quote: "Quote Date",
@@ -523,6 +524,20 @@ class SPQuotesRegister {
 		$(`<div class="sp-qr-step"></div>`).append($text).appendTo($cell);
 	}
 
+	// the last thing that happened with the customer (Eng. Mohamed, 27-12-2026); all of it is in the file
+	last_said({ when, result, note, voice }) {
+		const short = note.length > SP_QR_SAID ? `${note.slice(0, SP_QR_SAID)}…` : note;
+		return $(`<div class="sp-qr-step"></div>`)
+			.attr("title", note)
+			.append(
+				`${voice ? "🎤" : "📞"} ${frappe.utils.escape_html(__("Last Follow-up"))} `,
+				$(`<bdi dir="ltr"></bdi>`).text(frappe.datetime.str_to_user(when.split(" ")[0])),
+				": ",
+				$("<b></b>").text(result),
+				short ? $("<div></div>").append($("<bdi></bdi>").text(short)) : ""
+			);
+	}
+
 	// who opened the request, who made the quote and who follows it up, a line each (Eng. Mohamed, 26-12-2026)
 	people(lines) {
 		const $people = $(`<div class="sp-qr-dates"></div>`);
@@ -552,6 +567,8 @@ class SPQuotesRegister {
 				this.status(q),
 				q.closing === "Lost" || (q.status === "Draft" && !q.agreed) ? "" : $(`<div class="sp-qr-step"></div>`).text(__(SP_QR_STEPS[q.step]))
 			);
+			if (q.ended && !q.closing) this.small($status, q.ended);
+			if (q.said) this.last_said(q.said).appendTo($status);
 			if (q.now && q.now.late) $(`<div class="sp-qr-late"></div>`).append(this.now_text(q.now)).appendTo($status);
 			this.cell($tr).append(
 				this.people([
@@ -868,7 +885,9 @@ class SPQuotesRegister {
 			this.cell($tr, frappe.datetime.str_to_user(f.when.split(" ")[0]), true);
 			this.cell($tr, f.by);
 			$("<b></b>").text(f.result).appendTo(this.cell($tr));
-			$(`<bdi style="white-space: pre-wrap"></bdi>`).text(f.note).appendTo(this.cell($tr));
+			const $said = this.cell($tr);
+			$(`<bdi style="white-space: pre-wrap"></bdi>`).text(f.note).appendTo($said);
+			sp.voice.player(f.voice).appendTo($said);
 			// the day and the hour, without the seconds
 			this.cell($tr, f.next && frappe.datetime.str_to_user(f.next).replace(/(\d+:\d+):\d+/, "$1"), true);
 		});

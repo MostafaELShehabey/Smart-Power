@@ -6,6 +6,7 @@ window.sp = window.sp || {};
 sp.sales = sp.sales || {};
 
 sp.sales.log_call_dialog = function (case_name, on_done) {
+	let saving = false;
 	const dialog = new frappe.ui.Dialog({
 		title: __("Log a Follow-up"),
 		fields: [
@@ -27,11 +28,22 @@ sp.sales.log_call_dialog = function (case_name, on_done) {
 		],
 		primary_action_label: __("Save"),
 		primary_action: async (values) => {
-			const { message } = await frappe.call({
-				method: "smart_power.sp_sales.followup.log_call",
-				args: { case: case_name, ...values },
-				freeze: true,
-			});
+			if (saving) return; // a second press while the recording goes up
+			saving = true;
+			let message;
+			try {
+				// saved while it still records: the last words are in the note first
+				await voice.stop();
+				values.note = dialog.get_value("note");
+				const url = await voice.upload(case_name);
+				({ message } = await frappe.call({
+					method: "smart_power.sp_sales.followup.log_call",
+					args: { case: case_name, ...values, voice: url },
+					freeze: true,
+				}));
+			} finally {
+				saving = false;
+			}
 			dialog.hide();
 			if (message && message.lost) {
 				sp.sales.lost_dialog(case_name, values.note, on_done);
@@ -40,6 +52,8 @@ sp.sales.log_call_dialog = function (case_name, on_done) {
 			}
 		},
 	});
+	const voice = new sp.voice.Note(dialog.get_field("note"));
+	dialog.on_hide = () => voice.close();
 	dialog.show();
 	return dialog;
 };

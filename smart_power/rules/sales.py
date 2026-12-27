@@ -123,7 +123,7 @@ OLD_PRICE_RULE = "quote_old_price_approval"
 	category="Commercial",
 	default_level=BLOCK,
 	title="Approving a version at its old prices",
-	description="A sent version whose prices changed or that expired before the deposit needs repricing. "
+	description="A sent version whose main items' prices changed before the deposit needs repricing. "
 	"Block forces a new version at today's prices. Warn lets the admin honor the old price with a reason, "
 	"listed for review. Off lets the version be approved.",
 	review_category="Rule Warning",

@@ -15,6 +15,7 @@ class TestSeededLists(IntegrationTestCase):
 			("Call Result", "MET"),
 			("Call Result", "DECIDING"),
 			("Call Result", "ASKED_FOR_TIME"),
+			("Call Result", "NEGOTIATING"),
 			("Job Type", "PUMP_DOWN"),
 			("Field Expense", "FUEL"),
 			("Service Issue", "NO_WATER"),

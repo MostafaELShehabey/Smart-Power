@@ -90,6 +90,31 @@ class TestFollowUp(IntegrationTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			log_call(self.case, INTERESTED, "مش بتاعه")
 
+	def test_what_was_said_is_heard_in_the_customers_file(self):
+		"""Eng. Mohamed, 27-12-2026: spoken in place of typed; and the list says what happened last."""
+		from smart_power.sp_sales import quotes_register
+		from smart_power.sp_sales.followup import hang_voice
+		from smart_power.sp_winch.field_page import save_voice
+
+		url = save_voice("voice.m4a", "audio/mp4", b"sound of a follow-up")
+		with self.assertRaises(frappe.ValidationError):
+			log_call(self.case, "Call Result-NEGOTIATING", voice=url)  # not hung on this case
+		hang_voice(self.case, url)
+		log_call(self.case, "Call Result-NEGOTIATING", voice=url)
+		data = quotes_register.quote(self.quote.name)
+		self.assertEqual((data["followups"][0]["voice"], data["followups"][0]["note"]), (url, ""))
+		self.assertNotIn(url, [f["url"] for f in data["files"]])  # beside its follow-up only
+		register = quotes_register.register()
+		rows = [q for m in register["months"] for q in m["quotes"]] + register["older"]
+		said = next(q["said"] for q in rows if q["name"] == self.quote.name)
+		self.assertEqual((said["result"], said["voice"]), ("جاري التفاوض مع العميل", True))
+		follower = frappe.db.get_value("SP Case", self.case, "follow_up_owner")
+		if follower:
+			self.assertTrue(frappe.has_permission("File", "read", doc=self.voice_file(url), user=follower))
+
+	def voice_file(self, url):
+		return frappe.get_doc("File", {"file_url": url, "attached_to_doctype": "SP Case"})
+
 	def test_a_call_without_a_next_date_leaves_no_open_call_task(self):
 		self.assertFalse(log_call(self.case, PRICE_OBJECTION, "السعر عالي")["lost"])
 		self.assertEqual(call_tasks(self.case), [])

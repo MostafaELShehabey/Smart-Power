@@ -9,7 +9,7 @@
 	const SP_Q_COLORS = {
 		Draft: "gray",
 		Sent: "blue",
-		"Needs repricing": "orange",
+		"Needs repricing": "red",
 		Approved: "green",
 		Superseded: "gray",
 		Lost: "red",

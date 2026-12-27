@@ -13,7 +13,7 @@ from frappe import _
 from frappe.model.docstatus import DocStatus
 from frappe.query_builder import DocType
 from frappe.query_builder.functions import Max
-from frappe.utils import add_days, flt, getdate, today
+from frappe.utils import add_days, flt, today
 
 from smart_power.sp_core.services.settings import get_value
 from smart_power.sp_sales.case import touch
@@ -24,14 +24,13 @@ APPROVE_ROLES = ("SP Admin", "System Manager")
 WON = "Won"
 CLOSED_STATUSES = (WON, "Lost")
 SUBMITTED, CANCELLED = DocStatus.submitted(), DocStatus.cancelled()
-DRAFT, SENT, NEEDS_REPRICING, APPROVED, SUPERSEDED, LOST, EXPIRED = (
+DRAFT, SENT, NEEDS_REPRICING, APPROVED, SUPERSEDED, LOST = (
 	"Draft",
 	"Sent",
 	"Needs repricing",
 	"Approved",
 	"Superseded",
 	"Lost",
-	"Expired",
 )
 
 
@@ -58,7 +57,7 @@ def validate(doc, method=None) -> None:
 
 
 def status_of(doc, sending: bool = False, case_status: str | None = None) -> str:
-	"""Draft, Sent, Needs repricing, Approved, Superseded, Lost or Expired."""
+	"""Draft, Sent, Needs repricing, Approved, Superseded or Lost."""
 	case_status = case_status or frappe.db.get_value(CASE, doc.sp_case, "status")
 	submitted = sending or doc.docstatus == SUBMITTED
 	if case_status == LOST:
@@ -72,8 +71,7 @@ def status_of(doc, sending: bool = False, case_status: str | None = None) -> str
 		return APPROVED
 	if doc.get("sp_superseded"):
 		return SUPERSEDED
-	if doc.get("valid_till") and getdate(doc.valid_till) < getdate(today()):
-		return EXPIRED
+	# the days of its validity do not end it: only a main item's new price does (Eng. Mohamed, 27-12-2026)
 	return SENT
 
 
@@ -89,16 +87,6 @@ def refresh_status(quotation: str) -> str:
 def refresh_case_quotes(case: str) -> None:
 	"""When a case is lost or reopened, its quotes follow."""
 	for name in frappe.get_all("Quotation", {"sp_case": case, "docstatus": ("<", CANCELLED)}, pluck="name"):
-		refresh_status(name)
-
-
-def expire_quotes() -> None:
-	"""Daily: sent versions past Valid Till become Expired (then SP-170's job flags them)."""
-	for name in frappe.get_all(
-		"Quotation",
-		{"sp_status": SENT, "docstatus": SUBMITTED, "valid_till": ("<", today())},
-		pluck="name",
-	):
 		refresh_status(name)
 
 
@@ -345,7 +333,7 @@ def approve_version(quotation: str, reason: str | None = None) -> str:
 			_("Case {0} is {1}; its approved version cannot change.").format(doc.sp_case, _(case.status))
 		)
 	# approved at its old prices: the daily check stops (SP-170)
-	honored = doc.get("sp_needs_repricing") or _expired(doc)
+	honored = doc.get("sp_needs_repricing")
 	check_can_approve(doc, reason)
 	for other in frappe.get_all(
 		"Quotation", {"sp_case": doc.sp_case, "sp_is_approved": 1, "name": ("!=", doc.name)}, pluck="name"
@@ -360,17 +348,10 @@ def approve_version(quotation: str, reason: str | None = None) -> str:
 	return doc.name
 
 
-def _expired(doc) -> bool:
-	return bool(doc.get("valid_till") and getdate(doc.valid_till) < getdate(today()))
-
-
 def check_can_approve(doc, reason: str | None = None) -> None:
-	"""An expired version, or one that needs repricing, is not approved: make a new version. The
+	"""A version that needs repricing is not approved: make a new version. The
 	old-price rule's level decides whether the admin may honor it with a reason (SP-170): the
 	customer may come back to an older version after its validity (Eng. Mohamed, 24-12-2026)."""
-	if _expired(doc) and not doc.get("sp_needs_repricing"):
-		doc.sp_needs_repricing = 1  # not saved: what the rule reads
-		doc.sp_repricing_note = _("expired on {0}").format(frappe.format(doc.valid_till, "Date"))
 	if doc.get("sp_needs_repricing"):
 		from smart_power.sp_quotes.repricing import honor_old_price
 
@@ -404,7 +385,7 @@ def agreed_onload(doc, method=None) -> None:
 
 
 def mark_needs_repricing(quotation: str, note: str) -> None:
-	"""Flag a quote whose prices changed or that expired before the deposit (SP-170's job)."""
+	"""Flag a quote whose main items' prices changed before the deposit (SP-170's job)."""
 	frappe.db.set_value("Quotation", quotation, {"sp_needs_repricing": 1, "sp_repricing_note": note})
 	refresh_status(quotation)
 

@@ -159,7 +159,7 @@ async function sp_followup_view(frm) {
 				<div><b>${esc(c.result_label)}</b> · ${esc(frappe.datetime.str_to_user(c.call_time))} · ${esc(
 						c.logged_by_name || ""
 					)}</div>
-				${c.note ? `<div>${esc(c.note)}</div>` : ""}
+				${c.note ? `<div>${esc(c.note)}</div>` : ""}${sp.voice.html(c.voice_note)}
 				${
 					c.next_call_at
 						? `<div class="small text-muted">${esc(__("Next Call"))}: ${esc(

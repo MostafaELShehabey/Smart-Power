@@ -1,9 +1,9 @@
 """How a follow-up ended, in the words Eng. Mohamed named (27-12-2026): the customer was met, is making the
-decision, or asked for time."""
+decision, asked for time, or is negotiating."""
 
 import frappe
 
-VALUE, RESULTS, CODES = "SP List Value", "Call Result", ("MET", "DECIDING", "ASKED_FOR_TIME")
+VALUE, RESULTS, CODES = "SP List Value", "Call Result", ("MET", "DECIDING", "ASKED_FOR_TIME", "NEGOTIATING")
 
 
 def execute():

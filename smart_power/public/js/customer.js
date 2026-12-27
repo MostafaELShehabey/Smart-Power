@@ -108,7 +108,7 @@ const sp_customer = {
 			v.calls.map((c) => [
 				this.date(c.call_time),
 				esc(c.result_label),
-				esc(c.note || ""),
+				esc(c.note || "") + sp.voice.html(c.voice_note),
 				esc(c.logged_by_name || ""),
 				this.link("SP Case", c.case),
 			]),

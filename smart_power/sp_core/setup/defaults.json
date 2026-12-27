@@ -363,7 +363,7 @@
 	"settings": {
 		"login_lock_attempts": {"value": 5, "_source": "SP-36: 5 failed tries lock the account; only the admin unlocks it"},
 		"mobile_rate_limit": {"value": 120, "_source": "SP-148: 120 requests a minute per user"},
-		"validity_days": {"value": 3, "_source": "SP-128 settings list; Miro frame 01 'valid 3 days'"},
+		"validity_days": {"value": 7, "_source": "Eng. Mohamed, 27-12-2026: a week from its date (it was 3 days, SP-128)"},
 		"quote_due_hours": {"value": 24, "_source": "decision 70 (24h quote, warning only)"},
 		"quote_amber_hours": {"value": 18, "_source": "SP-48: amber at 18 h, red after 24 h"},
 		"followup_delay_days": {"value": 1, "_source": "Miro team table: follow-up task the day after the quote"},
@@ -488,6 +488,7 @@
 		{"list_name": "Call Result", "code": "MET", "value_ar": "تمت مقابلة العميل", "value_en": "Met the customer", "sort_order": 8, "_source": "Eng. Mohamed, 27-12-2026"},
 		{"list_name": "Call Result", "code": "DECIDING", "value_ar": "جاري اتخاذ القرار", "value_en": "Making the decision", "sort_order": 9, "_source": "Eng. Mohamed, 27-12-2026"},
 		{"list_name": "Call Result", "code": "ASKED_FOR_TIME", "value_ar": "طلب مهلة", "value_en": "Asked for time", "sort_order": 10, "_source": "Eng. Mohamed, 27-12-2026"},
+		{"list_name": "Call Result", "code": "NEGOTIATING", "value_ar": "جاري التفاوض مع العميل", "value_en": "Negotiating with the customer", "sort_order": 11, "_source": "Eng. Mohamed, 27-12-2026"},
 		{"list_name": "Lost Reason", "code": "CANCELLED_AFTER_DEPOSIT", "value_ar": "إلغاء بعد العربون", "value_en": "Cancelled after deposit", "sort_order": 90, "_source": "SP-176: a cancelled station closes its case"},
 		{"list_name": "Lost Reason", "code": "PRICE_CHECK_ONLY", "value_ar": "استفسار عن السعر فقط", "value_en": "Price check only", "sort_order": 1, "_source": "SP-32"},
 		{"list_name": "Lost Reason", "code": "REFUSED", "value_ar": "العميل رفض العرض", "value_en": "The customer refused the quote", "sort_order": 2, "_source": "Eng. Mohamed, 24-12-2026"},

@@ -1,5 +1,5 @@
-"""Repricing (SP-170): a sent quote with no confirmed deposit is flagged when it expires or when
-its prices change, and the approval of a flagged version follows the old-price rule."""
+"""Repricing (SP-170): a sent quote with no confirmed deposit is flagged when a
+main item's price changes, and the approval of a flagged version follows the old-price rule."""
 
 import json
 
@@ -34,6 +34,7 @@ class TestRepricing(IntegrationTestCase):
 	def setUp(self):
 		self.motor = f"SP170-{frappe.generate_hash(length=6).upper()}"
 		make_item(self.motor, item_group=GROUP)
+		frappe.db.set_value("Item Group", GROUP, "sp_code_prefix", "MTR")  # a main item
 		prices.set_price(self.motor, BTC, 1000, price_date=ago(LISTED_DAYS_AGO), reason="listed")
 		self.template = make_template(
 			inputs=[],
@@ -98,11 +99,48 @@ class TestRepricing(IntegrationTestCase):
 		check_quotes()
 		self.assertEqual(self.flag(quote), (0, "Sent"))
 
-	def test_a_past_valid_till_is_flagged(self):
+	def test_its_days_alone_do_not_end_a_quote(self):
+		"""Eng. Mohamed, 27-12-2026: only a main item's new price does."""
 		quote = self.sent()
 		frappe.db.set_value("Quotation", quote.name, "valid_till", ago(1), update_modified=False)
+		self.assertFalse(check_quote(quote.name))
+		self.assertEqual(self.flag(quote), (0, "Sent"))
+		approve_version(quote.name)
+		self.assertEqual(self.flag(quote), (0, "Approved"))
+
+	def test_another_items_price_does_not_end_a_quote(self):
+		frappe.db.set_value("Item Group", GROUP, "sp_code_prefix", "ACC")
+		quote = self.sent()
+		self.raise_price()
+		self.assertFalse(check_quote(quote.name))
+		self.assertEqual(self.flag(quote), (0, "Sent"))
+
+	def by_hand(self, rate):
+		"""A quote made outside the system: the item is on it, at the rate of its sheet."""
+		quote = self.sent()
+		row = {"sp_line_key": None, "rate": rate}
+		frappe.db.set_value("Quotation Item", quote.items[0].name, row, update_modified=False)
+		return quote
+
+	def test_a_new_date_on_the_same_price_does_not_end_a_quote(self):
+		quote = self.by_hand(950)
+		prices.set_price(self.motor, BTC, 1000, price_date=ago(RAISED_DAYS_AGO))
+		self.assertFalse(check_quote(quote.name))
+		self.raise_price()
 		self.assertTrue(check_quote(quote.name))
-		self.assertEqual(self.flag(quote), (1, "Needs repricing"))
+
+	def test_the_quotes_marked_for_their_days_are_open_again(self):
+		from smart_power.patches.quote_week import _open_again
+
+		days, price = self.sent(), self.sent()
+		self.raise_price()
+		check_quote(price.name)
+		marked = {"sp_needs_repricing": 1, "sp_repricing_note": "x", "sp_status": "Needs repricing"}
+		frappe.db.set_value("Quotation", days.name, marked, update_modified=False)
+		frappe.db.set_value("Quotation Item", days.items[0].name, "rate", 1200, update_modified=False)
+		_open_again()
+		self.assertEqual(self.flag(days), (0, "Sent"))
+		self.assertEqual(self.flag(price), (1, "Needs repricing"))
 
 	def test_a_confirmed_deposit_is_never_flagged(self):
 		quote = self.sent()
@@ -205,10 +243,9 @@ class TestRepricing(IntegrationTestCase):
 		finally:
 			frappe.set_user("Administrator")
 
-	def test_an_expired_older_version_is_agreed_by_the_admin_with_a_reason(self):
-		# the customer came back to it after its validity (Eng. Mohamed, 24-12-2026)
-		quote = self.sent()
-		frappe.db.set_value("Quotation", quote.name, "valid_till", ago(1))
+	def test_an_older_version_is_agreed_by_the_admin_with_a_reason(self):
+		# the customer came back to it after its prices changed (Eng. Mohamed, 24-12-2026)
+		quote = self.flagged()
 		with self.assertRaises(frappe.ValidationError):
 			approve_version(quote.name, reason="رجع للعرض القديم")  # Block
 		set_rule(OLD_PRICE_RULE, "Warn")
@@ -237,14 +274,6 @@ class TestRepricing(IntegrationTestCase):
 		page = builder.load(reprice(quote.name)["quotation"])
 		self.assertEqual(page["reprice"]["difference"], 400)
 		self.assertFalse(page["can_reprice"])
-
-	def test_an_expired_quote_reprices_with_no_price_change(self):
-		quote = self.sent()
-		frappe.db.set_value("Quotation", quote.name, "valid_till", ago(1), update_modified=False)
-		check_quote(quote.name)
-		result = reprice(quote.name)
-		self.assertEqual(result["difference"], 0)
-		self.assertEqual(frappe.get_doc("Quotation", result["quotation"]).items[0].rate, 1000)
 
 	def test_a_quote_that_is_not_flagged_is_not_repriced(self):
 		with self.assertRaises(frappe.ValidationError):
