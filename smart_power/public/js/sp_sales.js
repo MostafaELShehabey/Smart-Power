@@ -7,7 +7,7 @@ sp.sales = sp.sales || {};
 
 sp.sales.log_call_dialog = function (case_name, on_done) {
 	const dialog = new frappe.ui.Dialog({
-		title: __("Log call"),
+		title: __("Log a Follow-up"),
 		fields: [
 			{
 				fieldname: "result",
@@ -17,12 +17,12 @@ sp.sales.log_call_dialog = function (case_name, on_done) {
 				reqd: 1,
 				get_query: () => ({ filters: { list_name: "Call Result", is_active: 1 } }),
 			},
-			{ fieldname: "note", fieldtype: "Small Text", label: __("Note") },
+			{ fieldname: "note", fieldtype: "Small Text", label: __("What Was Said") },
 			{
 				fieldname: "next_call_at",
 				fieldtype: "Datetime",
-				label: __("Next Call"),
-				description: __("Becomes a call task for the follow-up owner."),
+				label: __("Next Follow-up"),
+				description: __("Becomes a task for whoever follows the customer up."),
 			},
 		],
 		primary_action_label: __("Save"),

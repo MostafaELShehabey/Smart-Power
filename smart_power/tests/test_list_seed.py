@@ -12,6 +12,9 @@ class TestSeededLists(IntegrationTestCase):
 		self.assertEqual(lists.by_code("Lost Reason", "PRICE_CHECK_ONLY"), "Lost Reason-PRICE_CHECK_ONLY")
 		for list_name, code in (
 			("Call Result", "NO_ANSWER"),
+			("Call Result", "MET"),
+			("Call Result", "DECIDING"),
+			("Call Result", "ASKED_FOR_TIME"),
 			("Job Type", "PUMP_DOWN"),
 			("Field Expense", "FUEL"),
 			("Service Issue", "NO_WATER"),

@@ -628,11 +628,11 @@ class SPQuotesRegister {
 			button(`✔ ${__("Sent to the Customer")}`, () => sp.sales.send_quote(q.name, 0, again, true));
 		}
 		if (q.can_ask) button(__("What Does It Need?"), () => this.ask_for(q.case));
-		if (q.can_follow && frappe.model.can_create("SP Call Log")) {
+		if (q.can_follow) {
 			press.followed = () => sp.sales.log_call_dialog(q.case, again);
 			button(__("Log a Follow-up"), press.followed);
 		}
-		if (q.can_change && frappe.model.can_create("SP Call Log")) {
+		if (q.can_change) {
 			button(__("The Customer Wants a Change"), () => this.ask_change(q, again));
 		}
 		if (q.can_version) button(__("Make the Changed Version"), () => this.new_version(q));
@@ -647,6 +647,7 @@ class SPQuotesRegister {
 		this.$body.empty();
 		this.draw_way(q);
 		this.draw_facts(q);
+		this.draw_followups(q);
 		if (q.project) this.draw_changes(q.project);
 		this.heading(__("Dates"));
 		this.$body.append(this.dates(q.events));
@@ -813,6 +814,26 @@ class SPQuotesRegister {
 				.appendTo($facts);
 		});
 		$("<div></div>").append(this.status(q)).appendTo($facts);
+	}
+
+	// every follow-up, whoever wrote it: all who open the file read them (Eng. Mohamed, 27-12-2026)
+	draw_followups(q) {
+		if (!q.followups.length && !q.can_follow) return;
+		this.heading(__("Follow-ups"));
+		if (!q.followups.length) {
+			$(`<div class="text-muted"></div>`).text(__("No follow-up yet.")).appendTo(this.$body);
+			return;
+		}
+		const $table = this.table(["Date", "Written By", "Result", "What Was Said", "Next Follow-up"]).appendTo(this.$body);
+		q.followups.forEach((f) => {
+			const $tr = $("<tr></tr>").appendTo($table.find("tbody"));
+			this.cell($tr, frappe.datetime.str_to_user(f.when.split(" ")[0]), true);
+			this.cell($tr, f.by);
+			$("<b></b>").text(f.result).appendTo(this.cell($tr));
+			$(`<bdi style="white-space: pre-wrap"></bdi>`).text(f.note).appendTo(this.cell($tr));
+			// the day and the hour, without the seconds
+			this.cell($tr, f.next && frappe.datetime.str_to_user(f.next).replace(/(\d+:\d+):\d+/, "$1"), true);
+		});
 	}
 
 	draw_files(files) {

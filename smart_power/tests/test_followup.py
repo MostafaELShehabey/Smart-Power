@@ -63,6 +63,33 @@ class TestFollowUp(IntegrationTestCase):
 		)
 		self.assertTrue(any("يريد إنفرتر أكبر" in s for s in subjects), subjects)
 
+	def test_the_quote_s_maker_logs_what_happened_too(self):
+		"""Eng. Mohamed, 27-12-2026: and everyone who opens the customer's file reads it."""
+		from smart_power.sp_sales import quotes_register
+
+		creator = make_user("sp.fu.creator@example.com", ("quote_creator",))
+		other = make_user("sp.fu.other@example.com", ("quote_creator",))
+		frappe.db.set_value("SP Case", self.case, "quote_creator", creator)
+		waiting = call_tasks(self.case)
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user(creator)
+		self.assertTrue(quotes_register.quote(self.quote.name)["can_follow"])
+		log_call(self.case, "Call Result-MET", "تمت المقابلة وطلب أسبوع")
+		self.assertEqual(frappe.db.get_value("SP Case", self.case, "status"), "Follow-up")
+		self.assertEqual(call_tasks(self.case), waiting)  # the follower's own date stays
+		seen = quotes_register.quote(self.quote.name)["followups"]
+		said = (seen[0]["result"], seen[0]["note"], seen[0]["by"], seen[0]["next"])
+		name = frappe.utils.get_fullname(creator)
+		self.assertEqual(said, ("تمت مقابلة العميل", "تمت المقابلة وطلب أسبوع", name, None))
+		# a next date takes the place of the one before it, on whoever follows the customer up
+		log_call(self.case, "Call Result-ASKED_FOR_TIME", "أسبوع", str(add_days(now_datetime(), 7)))
+		self.assertEqual(len(call_tasks(self.case)), 1)
+		self.assertNotEqual(call_tasks(self.case)[0].name, waiting[0].name)
+		self.assertEqual(len(quotes_register.quote(self.quote.name)["followups"]), 2)
+		frappe.set_user(other)
+		with self.assertRaises(frappe.PermissionError):
+			log_call(self.case, INTERESTED, "مش بتاعه")
+
 	def test_a_call_without_a_next_date_leaves_no_open_call_task(self):
 		self.assertFalse(log_call(self.case, PRICE_OBJECTION, "السعر عالي")["lost"])
 		self.assertEqual(call_tasks(self.case), [])

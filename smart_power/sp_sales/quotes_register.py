@@ -40,7 +40,7 @@ from smart_power.sp_core import library as lib
 from smart_power.sp_core.setup.role_catalogue import COST_ROLES
 from smart_power.sp_sales import case_archive
 from smart_power.sp_sales.followers import cases_of
-from smart_power.sp_sales.followup import RESULTS, WANTS_REVISION
+from smart_power.sp_sales.followup import RESULTS, WANTS_REVISION, entries, may_log
 from smart_power.sp_sales.late import changing_since, positions
 from smart_power.sp_sales.quote_queue import OPEN_STATUSES, get_queue
 
@@ -392,6 +392,7 @@ def quote(name: str) -> dict:
 		"files": (_folder_files(folder) if opens else [])
 		+ _attached(doc.get("sp_case"), [v.name for v in versions] or [doc.name], folder),
 		"can_add": _can_add(doc),
+		"followups": entries(doc.sp_case) if doc.get("sp_case") else [],
 	}
 
 
@@ -404,7 +405,7 @@ def _closed_by(doc, row, versions) -> dict:
 	case = frappe.get_doc(CASE, doc.sp_case)
 	of_quote = [cint(v.sp_version) for v in versions if (v.sp_root or v.name) == (row.sp_root or row.name)]
 	newest = cint(row.docstatus) == 1 and cint(row.sp_version) >= max(of_quote, default=0)
-	handles, admin = _can_add(doc), lib.is_admin()
+	handles, admin, logs = _can_add(doc), lib.is_admin(), may_log(case)
 	creates = admin or case.quote_creator == frappe.session.user
 	reason = case.lost_reason and frappe.get_cached_value("SP List Value", case.lost_reason, "value_ar")
 	return {
@@ -413,8 +414,8 @@ def _closed_by(doc, row, versions) -> dict:
 		"can_ask": creates and case.status in OPEN_STATUSES and not case.quote_sent_at,
 		# the next version of a quote the customer has
 		"can_version": newest and not row.closing and creates and frappe.has_permission(QUOTATION, "create"),
-		"can_change": newest and handles and row.closing in (None, ACCEPTED) and not row.changing,
-		"can_follow": handles and not row.closing and row.done["sent"],
+		"can_change": newest and handles and logs and row.closing in (None, ACCEPTED) and not row.changing,
+		"can_follow": logs and not row.closing and row.done["sent"],
 		"can_close": handles and not row.closing,
 		# the agreed quote is marked by the admin and whoever follows it up (Eng. Mohamed, 24-12-2026):
 		# its creator closes it as accepted once it is marked
