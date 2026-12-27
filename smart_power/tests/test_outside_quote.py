@@ -216,6 +216,106 @@ class TestOutsideQuote(IntegrationTestCase):
 		self.assertEqual((second.sp_root, second.sp_previous_version), (first.name, first.name))
 		self.assertTrue(frappe.db.exists("Quotation", first.name))
 
+	def test_an_uploaded_quote_is_made_and_waits_for_its_sending(self):
+		"""Eng. Mohamed, 26-12-2026."""
+		from smart_power.patches.outside_quotes_made import execute
+		from smart_power.sp_sales import quotes_register
+
+		doc, _made = self.create()
+		for user in (self.creator, self.owner):  # both may send it
+			frappe.set_user(user)
+			seen = quotes_register.quote(doc.name)
+			self.assertEqual(
+				(seen["step"], seen["now"]["stage"], seen["can_send"]), ("To Send", "Send", True)
+			)
+			self.assertFalse(seen["can_finish"])
+		frappe.set_user("Administrator")
+		told = {"for_user": self.owner, "document_name": doc.sp_case}
+		self.assertTrue(frappe.db.exists("Notification Log", told))
+		# one uploaded before this
+		frappe.db.set_value("Quotation", doc.name, "sp_ready_on", None)
+		self.assertEqual(quotes_register.quote(doc.name)["step"], "Making")
+		execute()
+		self.assertEqual(quotes_register.quote(doc.name)["step"], "To Send")
+		send_quote(doc.name, channel="Sent outside")
+		seen = quotes_register.quote(doc.name)
+		self.assertEqual((seen["step"], seen["can_send"]), ("To Follow", False))
+
+	def test_its_maker_and_whoever_follows_up_each_send_it(self):
+		"""Eng. Mohamed, 26-12-2026; the follower was let through, then stopped by the workflow."""
+		for user in (self.creator, self.owner):
+			with self.subTest(user=user):
+				doc, _made = self.create()
+				frappe.set_user(user)
+				send_quote(doc.name, channel="Sent outside")
+				frappe.set_user("Administrator")
+				self.assertEqual(frappe.db.get_value("SP Case", doc.sp_case, "status"), "Sent to customer")
+
+	def test_one_the_customer_has_already_is_only_confirmed(self):
+		"""Eng. Mohamed, 26-12-2026: it went from his own WhatsApp before it was uploaded."""
+		from smart_power.sp_sales import quotes_register
+
+		doc, _made = self.create()
+		frappe.set_user(self.owner)
+		row = next(
+			q for m in quotes_register.register()["months"] for q in m["quotes"] if q["name"] == doc.name
+		)
+		self.assertTrue(row["can_send"])  # its buttons are in its row
+		with self.assertRaises(frappe.ValidationError):
+			send_quote(doc.name, channel="Sent outside", sent_on=add_days(today(), 1))
+		day = add_days(today(), -2)
+		send_quote(doc.name, channel="Sent outside", sent_on=day)
+		seen = quotes_register.quote(doc.name)
+		self.assertTrue(seen["done"]["sent"])
+		self.assertFalse(seen["can_send"])
+		self.assertIn(str(day), [e["date"] for e in seen["events"] if e["event"] == "Sent"])
+
+	def test_the_payment_terms_never_stop_it_and_may_be_picked(self):
+		"""They are in the customer's PDF (Eng. Mohamed, 26-12-2026)."""
+		frappe.flags.sp_check_payment_terms = True
+		self.addCleanup(frappe.flags.pop, "sp_check_payment_terms", None)
+		doc, _made = self.create()
+		send_quote(doc.name, channel="Sent outside")
+		terms = frappe.get_all("Payment Terms Template", pluck="name", limit=1)
+		if not terms:
+			self.skipTest("no payment terms")
+		doc, _made = self.create()
+		send_quote(doc.name, channel="Sent outside", payment_terms_template=terms[0])
+		doc.reload()
+		self.assertEqual((doc.docstatus, doc.payment_terms_template), (1, terms[0]))
+		self.assertTrue(doc.payment_schedule)
+
+	def test_whoever_uploads_a_quote_made_it(self):
+		"""Eng. Mohamed, 26-12-2026: on a request another colleague has taken too."""
+		first, _made = self.create()
+		self.assertEqual(first.sp_quote_creator, self.creator)
+		other = make_user("sp.outside.other@example.com", ("quote_creator",))
+		frappe.db.set_value("SP Case", first.sp_case, "quote_creator", other)
+		second, _made = self.create(case=first.sp_case)
+		self.assertEqual(second.sp_quote_creator, self.creator)
+		self.assertEqual(frappe.db.get_value("SP Case", first.sp_case, "quote_creator"), other)
+
+	def test_whoever_opened_a_colleagues_request_uploads_its_quote_adds_its_folder_and_sends_it(self):
+		"""The whole way of a quote uploaded on a request that a colleague has taken; whoever does not see
+		the request does not upload on it."""
+		from smart_power.sp_sales import quotes_register
+
+		case = self.create()[0].sp_case  # the creator opened it
+		other = make_user("sp.outside.other@example.com", ("quote_creator",))
+		frappe.db.set_value("SP Case", case, "quote_creator", other)
+		doc, _made = self.create(case=case)
+		frappe.set_user(self.creator)
+		tag = frappe.generate_hash(length=8)
+		url = self.upload(f"ملاحظات {tag}.txt", tag.encode())
+		self.assertEqual(len(quotes_register.add_files(doc.name, frappe.as_json([url]))), 1)
+		self.assertTrue(quotes_register.quote(doc.name)["can_send"])
+		send_quote(doc.name, channel="Sent outside")
+		self.assertEqual(frappe.db.get_value("SP Case", case, "status"), "Sent to customer")
+		frappe.set_user("Administrator")
+		self.creator = make_user("sp.outside.stranger@example.com", ("quote_creator",))
+		with self.assertRaises(frappe.PermissionError):
+			self.create(case=case)
+
 	def test_a_version_made_on_the_system_has_neither_file(self):
 		doc, _made = self.create()
 		copy = frappe.get_doc("Quotation", new_version(doc.name))

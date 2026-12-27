@@ -424,3 +424,8 @@ def can_handle(case) -> bool:
 	"""Who sends a quote of the case and discounts it: its quote creator too, who does not mark the
 	agreed one."""
 	return frappe.session.user == case.quote_creator or _can_approve(case)
+
+
+def can_send(doc, case) -> bool:
+	"""Whoever made this quote, whoever follows the customer up, and the admin (Eng. Mohamed, 26-12-2026)."""
+	return frappe.session.user == doc.get("sp_quote_creator") or can_handle(case)
