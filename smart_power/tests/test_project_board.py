@@ -144,6 +144,22 @@ class TestProjectBoard(IntegrationTestCase):
 		year = self.as_user(self.admin, pb.register, year=admin["year"])
 		self.assertEqual((year["year"], admin["number"]), (admin["year"], pb._number(self.station.name)))
 
+	def test_the_total_of_every_year(self):
+		def mine(user):
+			return next(y for y in self.as_user(user, pb.totals)["years"] if y["year"] == year)
+
+		year = self.project(self.admin)["year"]
+		before = mine(self.admin)
+		self.station = self.make_station()
+		after = mine(self.admin)
+		more = {key: after[key] - before[key] for key in ("projects", *pb.TOTALS)}
+		money = {"agreed": 200000, "paid": 100000, "remaining": 100000, "estimated": 160000, "actual": 0}
+		self.assertEqual(more, {"projects": 1, **money, "profit": 40000})
+		self.assertFalse({"estimated", "actual", "profit"} & set(mine(self.camelia)))
+		self.assertFalse(set(pb.TOTALS) & set(mine(self.mostafa)))
+		frappe.db.set_value("SP Station", self.station.name, "status", "Cancelled")
+		self.assertEqual(mine(self.admin), before)
+
 	def test_a_stage_waits_for_the_payment_before_it(self):
 		self.tie_second_payment(PANELS)
 		self.assertFalse(self.stage(self.camelia, SURVEY)["due"])

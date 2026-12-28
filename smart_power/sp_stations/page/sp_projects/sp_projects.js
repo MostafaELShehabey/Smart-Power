@@ -6,10 +6,12 @@
 //
 //     sp-projects                    the last year
 //     sp-projects/<year>             a year
+//     sp-projects/all                every year in one line
 //     sp-projects/project/<name>     a project
 const SP_PJ = "sp-projects";
 const SP_PJ_API = "smart_power.sp_stations.project_board";
 const SP_PJ_PROJECT = "project";
+const SP_PJ_ALL = "all";
 const SP_PJ_TYPING_MS = 400; // sp-allow-number: the search waits for the typing to stop
 const SP_PJ_HALF = 0.5; // sp-allow-number: less than half a pound is a rounding
 const SP_PJ_MONTHS = [
@@ -83,6 +85,16 @@ class SPProjects {
 			.sp-pj-chips b { font-size: 17px; color: #1f4678; }
 			.sp-pj .sp-pj-minus, .sp-pj-chips .sp-pj-minus { color: #c0392b; }
 			.sp-pj .sp-pj-plus { color: #1e7e34; }
+			.sp-pj-total { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+			.sp-pj-total > div { padding: 16px 20px; border-inline-end: 1px solid var(--border-color); }
+			.sp-pj-total > div:last-child { border-inline-end: 0; }
+			.sp-pj-total span { color: var(--text-muted); font-weight: bold; }
+			.sp-pj-total b { display: block; font-size: 26px; line-height: normal; color: #1f4678; }
+			.sp-pj-total b.sp-pj-minus { color: #c0392b; }
+			.sp-pj-bar { height: 8px; border-radius: 4px; background: var(--border-color); overflow: hidden; margin: 4px 0 6px; }
+			.sp-pj-bar i { display: block; height: 100%; background: #f2a23a; }
+			.sp-pj-rest { display: flex; flex-wrap: wrap; gap: 6px 30px; padding: 10px 20px; border-top: 1px solid var(--border-color); }
+			.sp-pj-rest span { color: var(--text-muted); }
 			.sp-pj-facts { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 10px 0; }
 			.sp-pj-facts span { color: var(--text-muted); }
 			.sp-pj-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 0 14px; align-items: start; }
@@ -106,6 +118,7 @@ class SPProjects {
 	show() {
 		const [, first, second] = frappe.get_route();
 		if (first === SP_PJ_PROJECT && second) return this.show_project(second);
+		if (first === SP_PJ_ALL) return this.show_all();
 		return this.show_year(first);
 	}
 
@@ -143,14 +156,7 @@ class SPProjects {
 
 	draw_year($list, data) {
 		if (!this.search) {
-			const $years = $(`<div class="sp-pj-years"></div>`).appendTo($list);
-			data.years.forEach((y) =>
-				$(`<button type="button" class="btn btn-default"></button>`)
-					.toggleClass("active", y === data.year)
-					.text(y)
-					.on("click", () => frappe.set_route(SP_PJ, String(y)))
-					.appendTo($years)
-			);
+			this.year_buttons($list, data.years, data.year);
 		}
 		const all = data.months.flatMap((m) => m.projects);
 		if (!all.length) {
@@ -160,8 +166,85 @@ class SPProjects {
 			$(`<div class="text-muted p-4"></div>`).text(none).appendTo($list);
 			return;
 		}
-		if (!this.search) this.chips(this.sums(all, data.rights), __("Projects: {0}", [all.length])).appendTo($list);
+		if (!this.search) this.draw_total($list, data.year, all, data.rights);
 		data.months.forEach((m) => this.draw_month($list, m, data.rights));
+	}
+
+	year_buttons($in, years, now) {
+		const $years = $(`<div class="sp-pj-years"></div>`).appendTo($in);
+		const button = (label, to, active) =>
+			$(`<button type="button" class="btn btn-default"></button>`)
+				.toggleClass("active", active)
+				.text(label)
+				.on("click", () => frappe.set_route(SP_PJ, to))
+				.appendTo($years);
+		years.forEach((y) => button(y, String(y), y === now));
+		if (years.length) button(__("All the Years"), SP_PJ_ALL, now === SP_PJ_ALL);
+	}
+
+	// the year's money in one look: what was agreed, how much of it is paid, and the profit
+	// (Eng. Mohamed, 28-12-2026)
+	draw_total($list, year, projects, rights) {
+		const counted = projects.filter((p) => p.status !== "Cancelled");
+		const sum = Object.fromEntries(this.money_columns(rights).map(([key]) => [key, counted.reduce((t, p) => t + flt(p[key]), 0)]));
+		const $count = $(`<span class="sp-pj-small"></span>`).text(__("Projects: {0}", [counted.length]));
+		const $box = this.box($list, __("The Total of {0}", [year]), $count);
+		const share = (part) => (sum.agreed ? Math.round((part / sum.agreed) * 100) : 0);
+		const $tiles = $(`<div class="sp-pj-total"></div>`);
+		const tile = (label, key) => {
+			const $tile = $("<div></div>").append($("<span></span>").text(__(label))).appendTo($tiles);
+			this.money($("<b></b>").appendTo($tile), sum[key], true);
+			return $tile;
+		};
+		if (rights.contract) tile("Total Agreed", "agreed");
+		if (rights.payments) {
+			const $paid = tile("Total Paid", "paid");
+			if (rights.contract) {
+				const width = Math.min(share(sum.paid), 100);
+				$(`<div class="sp-pj-bar"></div>`).append($("<i></i>").css("width", `${width}%`)).appendTo($paid);
+				this.small($paid, __("{0}% of the agreed", [share(sum.paid)]));
+			}
+		}
+		if (rights.costs) this.small(tile("Total Expected Profit", "profit"), __("{0}% of the agreed", [share(sum.profit)]));
+		if (!$tiles.children().length) return;
+		$tiles.appendTo($box);
+		const $rest = $(`<div class="sp-pj-rest"></div>`).appendTo($box);
+		this.money_columns(rights)
+			.filter(([key]) => ["remaining", "estimated", "actual"].includes(key))
+			.forEach(([key, label]) =>
+				$("<div></div>")
+					.append($("<span></span>").text(`${__(label)}: `), this.money($("<b></b>"), sum[key]))
+					.appendTo($rest)
+			);
+	}
+
+	// every year in one line, and them all under it; a year opens by a click
+	async show_all() {
+		this.from = null;
+		this.search = "";
+		this.page.clear_inner_toolbar();
+		this.page.set_title(__("Stations"));
+		const data = await this.get("totals", {});
+		if (!data) return;
+		this.year_buttons(this.$body.empty(), data.years.map((y) => y.year), SP_PJ_ALL);
+		const money = this.money_columns(data.rights);
+		const $table = this.table(["Year", "Projects Count", ...money.map((c) => c[1])]);
+		const line = ($in, label, row) => {
+			const $tr = $("<tr></tr>").appendTo($in);
+			this.cell($tr, String(label)).css("font-weight", "bold");
+			this.cell($tr, String(row.projects));
+			money.forEach(([key]) => this.money(this.cell($tr), flt(row[key]), key === "profit"));
+			return $tr;
+		};
+		const all = { projects: 0 };
+		data.years.forEach((y) => {
+			line($table.find("tbody"), y.year, y)
+				.addClass("sp-pj-row")
+				.on("click", () => frappe.set_route(SP_PJ, String(y.year)));
+			["projects", ...money.map((c) => c[0])].forEach((key) => (all[key] = flt(all[key]) + flt(y[key])));
+		});
+		line($("<tfoot></tfoot>").appendTo($table), __("Total"), all);
+		$table.appendTo(this.box(this.$body, __("The Total of All the Years")));
 	}
 
 	// a cancelled project is shown, and is not in the totals

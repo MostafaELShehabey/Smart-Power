@@ -679,37 +679,59 @@ def _year(row) -> int:
 	return cint(in_name.group(1)) if in_name else getdate(row.creation).year
 
 
+REGISTER_FIELDS = (
+	"name",
+	"creation",
+	"customer_name",
+	"location_text",
+	"systems_summary",
+	"capacity_kw_total",
+	"financing_type",
+	"contract_date",
+	"status",
+	"agreed_amount",
+	"paid_amount",
+	"pending_amount",
+	"write_off_amount",
+	"remaining_amount",
+	"next_due_date",
+	"has_overdue",
+	"commission_amount",
+	"quotation_accepted",
+	"estimated_cost_snapshot",
+)
+TOTALS = ("agreed", "paid", "remaining", "estimated", "actual", "profit")
+
+
+def _register_rows() -> list:
+	names = frappe.get_list(STATION, pluck="name", limit_page_length=0)
+	return frappe.get_all(
+		STATION, {"name": ("in", names or [""])}, list(REGISTER_FIELDS), order_by="name desc"
+	)
+
+
+@frappe.whitelist()
+def totals() -> dict:
+	"""{"years": [{"year", "projects", and the money the user sees}], "rights"}: every year in one line,
+	the newest first (Eng. Mohamed, 28-12-2026). A cancelled project is not in it."""
+	rights = _rights()
+	years: dict = {}
+	for r in _register_rows():
+		if r.status == "Cancelled":
+			continue
+		year = years.setdefault(_year(r), {"year": _year(r), "projects": 0})
+		year["projects"] += 1
+		for key, amount in _money(r, rights).items():
+			if key in TOTALS:
+				year[key] = flt(year.get(key)) + flt(amount)
+	return {"years": [years[y] for y in sorted(years, reverse=True)], "rights": rights}
+
+
 @frappe.whitelist()
 def register(year: int | None = None, search: str | None = None) -> dict:
 	"""{"years", "year", "months": [{"year", "month", "projects"}], "rights"}: a year's projects, the
 	newest month first; or, searching, those found in all the years."""
-	names = frappe.get_list(STATION, pluck="name", limit_page_length=0)
-	rows = frappe.get_all(
-		STATION,
-		{"name": ("in", names or [""])},
-		[
-			"name",
-			"creation",
-			"customer_name",
-			"location_text",
-			"systems_summary",
-			"capacity_kw_total",
-			"financing_type",
-			"contract_date",
-			"status",
-			"agreed_amount",
-			"paid_amount",
-			"pending_amount",
-			"write_off_amount",
-			"remaining_amount",
-			"next_due_date",
-			"has_overdue",
-			"commission_amount",
-			"quotation_accepted",
-			"estimated_cost_snapshot",
-		],
-		order_by="name desc",
-	)
+	rows = _register_rows()
 	years = sorted({_year(r) for r in rows}, reverse=True)
 	year = cint(year) if cint(year) in years else (years[0] if years else getdate(today()).year)
 	search = key_of(search or "")
