@@ -1,0 +1,202 @@
+"""«المشروعات»: a project's costs, terms, stages and photos, and who sees what (28-12-2026)."""
+
+import json
+
+import frappe
+from frappe.tests import IntegrationTestCase
+from frappe.utils import add_months, today
+
+from smart_power.sp_core import library as lib
+from smart_power.sp_core.setup.seed import seed_list_values
+from smart_power.sp_sales.quotation import approve_version
+from smart_power.sp_stations import project_board as pb
+from smart_power.sp_stations import station_tabs as st
+from smart_power.sp_stations.contract import make_contract
+from smart_power.sp_stock import warehouses as wh
+from smart_power.tests.test_station import COMPANY, receive
+from smart_power.tests.utils import load_erpnext_test_data, make_quotation, make_user, sign_contract
+
+load_erpnext_test_data()
+
+PANEL, OTHER = "_Test Item", "_Test Item 2"
+SURVEY, PANELS = "Site Stage-SURVEY", "Site Stage-PANELS"
+
+
+class TestProjectBoard(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		wh.seed_warehouses(COMPANY)
+		seed_list_values()
+		st.seed_tab_access(force=True)
+		cls.admin = make_user("sp.pb.admin@example.com", ("admin",))
+		cls.amira = make_user("sp.pb.amira@example.com", ("contract_manager", "project_manager"))
+		cls.camelia = make_user("sp.pb.camelia@example.com", ("followup_all",))
+		cls.mostafa = make_user("sp.pb.mostafa@example.com", ("installation_manager",))
+
+	def setUp(self):
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.station = self.make_station()
+
+	def make_station(self):
+		"""40 panels sold at 5,000, their cost 4,000: 200,000 in two payments; the first is paid."""
+		quote = make_quotation(rate=5000, valid_days=3, save=False)
+		quote.items[0].qty = 40
+		quote.insert()
+		quote.submit()
+		approve_version(quote.name)
+		result = make_contract(quote.sp_case)
+		so = frappe.get_doc("Sales Order", result["sales_order"])
+		so.payment_terms_template = None
+		so.set("payment_schedule", [])
+		for month in range(2):
+			row = {"due_date": add_months(today(), month), "invoice_portion": 50, "payment_amount": 100000}
+			so.append("payment_schedule", row)
+		so.save()
+		sign_contract(so)
+		station = frappe.get_doc("SP Station", result["station"])
+		line = {
+			"item_code": PANEL,
+			"quotation_item": quote.items[0].name,
+			"qty": 40,
+			"rate": 5000,
+			"cost": 4000,
+		}
+		self.freeze(station, {"lines": [line], "total_cost": 160000})
+		receive(station, 100000)
+		return frappe.get_doc("SP Station", station.name)
+
+	def freeze(self, station, snapshot):
+		frappe.db.set_value("SP Station", station.name, "estimated_cost_snapshot", json.dumps(snapshot))
+
+	def as_user(self, user, action, *args, **kw):
+		frappe.set_user(user)
+		try:
+			return action(*args, **kw)
+		finally:
+			frappe.set_user("Administrator")
+
+	def project(self, user):
+		return self.as_user(user, pb.project, self.station.name)
+
+	def stage(self, user, stage):
+		return next(s for s in self.project(user)["stages"] if s["stage"] == stage)
+
+	def tie_second_payment(self, stage):
+		row = self.project(self.amira)["terms"][1]["name"]
+		self.as_user(self.amira, pb.tie_payment, self.station.name, row, stage)
+
+	def test_the_actual_cost_is_written_against_the_estimate(self):
+		costs = self.project(self.admin)["costs"]
+		self.assertEqual((costs["estimated"], costs["actual"], costs["waiting"]), (160000, 0, 1))
+		self.assertEqual(costs["profit"], 40000)
+		key = costs["lines"][0]["key"]
+		self.assertIsNone(costs["lines"][0]["actual"])
+		save = {"key": key, "item": "x", "actual_amount": 150000, "supplier_paid": 90000}
+		self.as_user(self.admin, pb.save_cost, self.station.name, save)
+		self.as_user(self.admin, pb.save_cost, self.station.name, {**save, "actual_amount": 155000})
+		extra = {"item": "نقل إضافي", "actual_amount": 2000}
+		self.as_user(self.admin, pb.save_cost, self.station.name, extra)
+		costs = self.project(self.admin)["costs"]
+		self.assertEqual(len(costs["lines"]), 2)  # written again, not added
+		self.assertEqual((costs["estimated"], costs["actual"], costs["waiting"]), (160000, 157000, 0))
+		self.assertEqual((costs["profit"], costs["supplier_paid"]), (43000, 90000))
+		self.as_user(self.admin, pb.delete_cost, self.station.name, costs["lines"][1]["name"])
+		self.assertEqual(self.project(self.admin)["costs"]["actual"], 155000)
+
+	def test_a_change_order_is_in_the_costs(self):
+		snapshot = json.loads(self.station.estimated_cost_snapshot)
+		off = {"item_code": PANEL, "qty": -5, "rate": 5000, "cost": 4000}
+		more = {"item_code": OTHER, "qty": 2, "rate": 900, "cost": 700}
+		snapshot["change_orders"] = [{"name": "CO-TEST", "lines": [off, more], "cost": -18600}]
+		self.freeze(self.station, snapshot)
+		lines = self.project(self.admin)["costs"]["lines"]
+		self.assertEqual(
+			[(r["qty"], r["estimated"], r["returned"]) for r in lines], [(35, 140000, 5), (2, 1400, 0)]
+		)
+		self.assertEqual(lines[1]["change_order"], "CO-TEST")
+
+	def test_who_sees_the_costs_and_the_money(self):
+		seen = self.project(self.camelia)
+		self.assertIsNone(seen["costs"])
+		self.assertEqual((seen["contract"]["net"], seen["payments"]["paid"]), (200000, 100000))
+		self.assertEqual(len(seen["terms"]), 2)
+		self.assertTrue(seen["stages"])
+		self.assertFalse(seen["rights"]["add_photos"])
+		site = self.project(self.mostafa)
+		self.assertEqual([site[part] for part in ("costs", "contract", "payments", "terms")], [None] * 4)
+		self.assertTrue(site["rights"]["add_photos"])
+		for user in (self.camelia, self.mostafa, self.amira):
+			with self.assertRaises(frappe.PermissionError):
+				self.as_user(user, pb.save_cost, self.station.name, {"item": "x", "actual_amount": 1})
+
+	def test_the_register_sends_each_what_they_see(self):
+		def mine(user):
+			data = self.as_user(user, pb.register, search=self.station.name)
+			return next(p for m in data["months"] for p in m["projects"] if p["name"] == self.station.name)
+
+		admin = mine(self.admin)
+		self.assertEqual((admin["agreed"], admin["paid"], admin["remaining"]), (200000, 100000, 100000))
+		self.assertEqual((admin["estimated"], admin["profit"]), (160000, 40000))
+		self.assertNotIn("estimated", mine(self.camelia))
+		self.assertEqual(mine(self.camelia)["agreed"], 200000)
+		self.assertFalse({"agreed", "paid", "profit"} & set(mine(self.mostafa)))
+		year = self.as_user(self.admin, pb.register, year=admin["year"])
+		self.assertEqual((year["year"], admin["number"]), (admin["year"], pb._number(self.station.name)))
+
+	def test_a_stage_waits_for_the_payment_before_it(self):
+		self.tie_second_payment(PANELS)
+		self.assertFalse(self.stage(self.camelia, SURVEY)["due"])
+		self.assertEqual(self.stage(self.camelia, PANELS)["due"], 100000)
+		self.assertIs(self.stage(self.mostafa, PANELS)["due"], True)  # that it is due, not how much
+		with self.assertRaises(frappe.MandatoryError):
+			self.as_user(self.mostafa, pb.save_stage, self.station.name, PANELS, "Started")
+		self.as_user(
+			self.mostafa,
+			pb.save_stage,
+			self.station.name,
+			PANELS,
+			"Started",
+			unpaid_reason="باتفاق مع الإدارة",
+		)
+		self.assertEqual(self.stage(self.camelia, PANELS)["unpaid_reason"], "باتفاق مع الإدارة")
+		receive(self.station, 100000)
+		self.assertFalse(self.stage(self.camelia, PANELS)["due"])
+		self.as_user(self.mostafa, pb.save_stage, self.station.name, PANELS, "Done")
+		stage = self.stage(self.camelia, PANELS)
+		self.assertEqual((stage["status"], stage["unpaid_reason"]), ("Done", None))
+
+	def test_only_the_contracts_team_ties_a_payment(self):
+		row = self.project(self.camelia)["terms"][0]["name"]
+		for user in (self.camelia, self.mostafa):
+			with self.assertRaises(frappe.PermissionError):
+				self.as_user(user, pb.tie_payment, self.station.name, row, PANELS)
+
+	def test_the_photos_of_a_stage(self):
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(self.camelia, pb.open_stage, self.station.name, PANELS)
+		name = self.as_user(self.mostafa, pb.open_stage, self.station.name, PANELS)
+		self.assertEqual(self.as_user(self.mostafa, pb.open_stage, self.station.name, PANELS), name)
+		photo = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": "sp-pb-photo.txt",
+				"content": f"photo {name}",
+				"attached_to_doctype": "SP Project Stage",
+				"attached_to_name": name,
+				"is_private": 1,
+			}
+		).insert()
+		shown = self.stage(self.camelia, PANELS)["photos"]
+		self.assertEqual([f["name"] for f in shown], [photo.name])
+		doc = frappe.get_doc("SP Project Stage", name)
+		self.assertTrue(pb.stage_has_permission(doc, "read", self.camelia))
+		self.assertFalse(pb.stage_has_permission(doc, "write", self.camelia))
+		self.assertTrue(pb.stage_has_permission(doc, "write", self.mostafa))
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(self.camelia, pb.file, self.station.name, "not-a-file-of-it")
+
+	def test_a_receipt_is_of_the_sale_not_of_the_photos(self):
+		self.assertEqual(
+			lib.audience_of({"kind": lib.RECEIPT_KIND, "file": "/private/files/a.jpg"}), lib.SALE
+		)

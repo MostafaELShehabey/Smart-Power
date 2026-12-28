@@ -1,0 +1,47 @@
+{
+ "creation": "2026-12-28 14:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "icon": "zap",
+ "idx": 0,
+ "modified": "2026-12-28 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SP Stations",
+ "name": "sp-projects",
+ "owner": "Administrator",
+ "page_name": "sp-projects",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "SP Admin"
+  },
+  {
+   "role": "SP Project Manager"
+  },
+  {
+   "role": "SP Installation Manager"
+  },
+  {
+   "role": "SP Customer Followup"
+  },
+  {
+   "role": "SP Followup All"
+  },
+  {
+   "role": "SP Accountant"
+  },
+  {
+   "role": "SP Collection Officer"
+  },
+  {
+   "role": "SP Quote Creator"
+  },
+  {
+   "role": "SP Purchase Officer"
+  }
+ ],
+ "standard": "Yes",
+ "title": "Stations"
+}

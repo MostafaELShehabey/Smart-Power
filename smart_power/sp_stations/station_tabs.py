@@ -62,6 +62,7 @@ TABS = (
 	"history",
 )
 COSTS = "costs"
+PHOTO_RIGHTS = ("see_photos", "add_photos")  # of the projects' stages (project_board.py)
 ALL_TABS_ROLES = ("System Manager",)
 SUPPLIER_PRICE_ROLES = ("SP Admin", "System Manager", "SP Purchase Officer")
 NOT_CANCELLED = ("<", 2)  # sp-allow-number: docstatus 2 is cancelled
@@ -83,7 +84,9 @@ def seed_tab_access(force: bool = False) -> None:
 	settings.set(ACCESS_TABLE, [])
 	for role, profile in seed["roles"].items():
 		if frappe.db.exists("Role", role):
-			settings.append(ACCESS_TABLE, {"role": role, **{f"tab_{t}": 1 for t in seed[profile]}})
+			row = {f"tab_{t}": 1 for t in seed[profile]}
+			photos = {right: 1 for right in PHOTO_RIGHTS if role in seed[right]}
+			settings.append(ACCESS_TABLE, {"role": role, **row, **photos})
 	settings.flags.ignore_permissions = True
 	settings.save()
 

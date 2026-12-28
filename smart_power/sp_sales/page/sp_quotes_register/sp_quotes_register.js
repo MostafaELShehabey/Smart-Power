@@ -700,6 +700,9 @@ class SPQuotesRegister {
 			button(__("The Customer Wants a Change"), () => this.ask_change(q, again));
 		}
 		if (q.can_version) button(__("Make the Changed Version"), () => this.new_version(q));
+		if (q.project && (frappe.boot.page_info || {})["sp-projects"]) {
+			button(`🏗 ${__("The Project's Screen")}`, () => frappe.set_route("sp-projects", "project", q.project.station));
+		}
 		if (q.project && q.project.can_change) {
 			button(__("Change in Execution"), () => frappe.new_doc("SP Change Order", { station: q.project.station }));
 		}

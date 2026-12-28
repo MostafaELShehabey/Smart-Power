@@ -129,6 +129,8 @@
 		"site": ["overview", "scope", "site", "programming", "documents", "warranty"],
 		"money": ["overview", "scope", "agreement", "payments", "documents", "history"],
 		"winch": ["overview", "site"],
+		"see_photos": ["SP Admin", "SP Project Manager", "SP Contract Manager", "SP Installation Manager", "SP Installation Technician", "SP Followup All", "SP Customer Followup", "SP Collection Officer", "SP Quote Creator"],
+		"add_photos": ["SP Admin", "SP Project Manager", "SP Contract Manager", "SP Installation Manager", "SP Installation Technician"],
 		"roles": {
 			"SP Admin": "all",
 			"SP Project Manager": "projects", "SP Contract Manager": "projects", "SP Purchase Officer": "projects",
@@ -464,6 +466,9 @@
 		{"list_name": "Lead Source", "code": "FIELD_VISIT", "value_ar": "زيارة ميدانية", "value_en": "Field visit", "sort_order": 2},
 		{"list_name": "Lead Source", "code": "EXHIBITION", "value_ar": "معرض", "value_en": "Exhibition", "sort_order": 3},
 		{"list_name": "Lead Source", "code": "BANK", "value_ar": "بنك", "value_en": "Bank", "sort_order": 4},
+		{"list_name": "Site Stage", "code": "SURVEY", "value_ar": "المعاينة", "value_en": "Site survey", "sort_order": -1, "_source": "Eng. Mohamed, 28-12-2026: a project's work starts from the survey"},
+		{"list_name": "Site Stage", "code": "SUPPLY", "value_ar": "توريد المهمات", "value_en": "Supply", "sort_order": 0, "_source": "Eng. Mohamed, 28-12-2026"},
+		{"list_name": "Site Stage", "code": "HANDOVER", "value_ar": "التسليم للعميل", "value_en": "Handover", "sort_order": 8, "_source": "Eng. Mohamed, 28-12-2026"},
 		{"list_name": "Site Stage", "code": "FOUNDATION", "value_ar": "قواعد خرسانية", "value_en": "Foundation", "sort_order": 1, "_source": "SP-96: the stages a site daily log records"},
 		{"list_name": "Site Stage", "code": "MOUNTING", "value_ar": "تركيب الشاسيهات", "value_en": "Mounting", "sort_order": 2},
 		{"list_name": "Site Stage", "code": "PANELS", "value_ar": "تركيب الألواح", "value_en": "Panels", "sort_order": 3},

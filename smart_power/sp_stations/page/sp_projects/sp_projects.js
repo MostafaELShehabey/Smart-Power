@@ -1,0 +1,720 @@
+// «المشروعات» (Eng. Mohamed, 28-12-2026): the projects as his account sheet «كشف حساب» keeps them. A year's
+// projects by month, each with its number, its customer and its money; a project opens on its own screen:
+// the costs, estimated against actual; the agreed price and what changed in it; the agreed terms; the
+// customer's payments with their receipts; the stages of the work from the survey to the handover, with
+// their photos. Each part is shown to whom the server sends it (smart_power.sp_stations.project_board).
+//
+//     sp-projects                    the last year
+//     sp-projects/<year>             a year
+//     sp-projects/project/<name>     a project
+const SP_PJ = "sp-projects";
+const SP_PJ_API = "smart_power.sp_stations.project_board";
+const SP_PJ_PROJECT = "project";
+const SP_PJ_TYPING_MS = 400; // sp-allow-number: the search waits for the typing to stop
+const SP_PJ_HALF = 0.5; // sp-allow-number: less than half a pound is a rounding
+const SP_PJ_MONTHS = [
+	"January",
+	"February",
+	"March",
+	"April",
+	"May",
+	"June",
+	"July",
+	"August",
+	"September",
+	"October",
+	"November",
+	"December",
+];
+const SP_PJ_COLOURS = {
+	Open: "blue",
+	Purchasing: "orange",
+	Installing: "orange",
+	"Technically closed": "green",
+	"Financially closed": "green",
+	Cancelled: "red",
+	Paid: "green",
+	Due: "blue",
+	Overdue: "red",
+	Pending: "orange",
+	Confirmed: "green",
+	Rejected: "red",
+	Draft: "gray",
+};
+const SP_PJ_STAGES = {
+	Started: ["Work Started", "orange"],
+	Done: ["Stage Finished", "green"],
+	Skipped: ["Not Needed Here", "gray"],
+};
+const SP_PJ_IMAGE = /^(jpe?g|png|gif|webp|bmp)$/;
+const SP_PJ_VIDEO = /^(mp4|webm|mov|m4v)$/;
+
+frappe.pages[SP_PJ].on_page_load = function (wrapper) {
+	const page = frappe.ui.make_app_page({ parent: wrapper, title: __("Stations"), single_column: true });
+	wrapper.sp_projects = new SPProjects(page);
+};
+
+frappe.pages[SP_PJ].on_page_show = function (wrapper) {
+	if (wrapper.sp_projects) wrapper.sp_projects.show();
+};
+
+class SPProjects {
+	constructor(page) {
+		this.page = page;
+		this.search = "";
+		$(`<style>
+			.sp-pj-years { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+			.sp-pj-years .btn { font-weight: bold; }
+			.sp-pj-years .btn.btn-default.active { background: #1f4678; color: #fff; }
+			.sp-pj-box { border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 14px; overflow-x: auto; }
+			.sp-pj-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; font-weight: bold;
+				color: #1f4678; background: var(--subtle-fg); border-inline-start: 4px solid #f2a23a; }
+			.sp-pj-head .sp-pj-end { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
+			.sp-pj table { margin: 0; }
+			.sp-pj table th { white-space: nowrap; }
+			.sp-pj table td { vertical-align: middle; }
+			.sp-pj table tfoot td { font-weight: bold; background: var(--subtle-fg); }
+			.sp-pj-row { cursor: pointer; }
+			.sp-pj .indicator-pill { white-space: nowrap; }
+			.sp-pj-small { color: var(--text-muted); font-size: 12px; }
+			.sp-pj-chips { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+			.sp-pj-chips div { flex: 1; min-width: 150px; border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 14px; }
+			.sp-pj-chips span { display: block; color: var(--text-muted); font-size: 12px; }
+			.sp-pj-chips b { font-size: 17px; color: #1f4678; }
+			.sp-pj .sp-pj-minus, .sp-pj-chips .sp-pj-minus { color: #c0392b; }
+			.sp-pj .sp-pj-plus { color: #1e7e34; }
+			.sp-pj-facts { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 10px 0; }
+			.sp-pj-facts span { color: var(--text-muted); }
+			.sp-pj-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 0 14px; align-items: start; }
+			.sp-pj-stage { padding: 12px 16px; border-top: 1px solid var(--border-color); }
+			.sp-pj-stage-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+			.sp-pj-stage-top .sp-pj-end { display: flex; gap: 8px; margin-inline-start: auto; }
+			.sp-pj-no { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+				font-weight: bold; border: 2px solid var(--border-color); color: var(--text-muted); }
+			.sp-pj-no.Done { background: #1f4678; border-color: #1f4678; color: #fff; }
+			.sp-pj-no.Started { border-color: #f2a23a; color: #1f4678; }
+			.sp-pj-due { color: #c0392b; font-weight: bold; font-size: 12px; }
+			.sp-pj-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+			.sp-pj-photos button { width: 104px; height: 78px; padding: 0; border: 1px solid var(--border-color); border-radius: 6px;
+				overflow: hidden; background: var(--subtle-fg); font-size: 26px; }
+			.sp-pj-photos img, .sp-pj-photos video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+			@media (max-width: 600px) { .sp-pj-two { grid-template-columns: minmax(0, 1fr); } }
+		</style>`).appendTo(page.main);
+		this.$body = $(`<div class="sp-pj"></div>`).appendTo(page.main);
+	}
+
+	show() {
+		const [, first, second] = frappe.get_route();
+		if (first === SP_PJ_PROJECT && second) return this.show_project(second);
+		return this.show_year(first);
+	}
+
+	async get(method, args) {
+		// only the last screen asked for is drawn: an answer that comes late is left
+		const asked = (this.asked = {});
+		const { message } = await frappe.call({ method: `${SP_PJ_API}.${method}`, args });
+		return asked === this.asked ? message : null;
+	}
+
+	// --- the years and the months ----------------------------------------------------------------
+
+	async show_year(year) {
+		this.from = year;
+		this.page.clear_inner_toolbar();
+		this.page.set_title(__("Stations"));
+		this.page.add_inner_button(__("Projects as a List"), () => frappe.set_route("List", "SP Station", "List"));
+		this.$body.empty();
+		const $search = $(`<input type="search" class="form-control">`)
+			.attr("placeholder", __("Search all the years: the customer, the place or the project's number"))
+			.val(this.search)
+			.appendTo(this.$body);
+		const $list = $("<div></div>").appendTo(this.$body);
+		const load = async () => {
+			const data = await this.get("register", { year: cint(year) || null, search: this.search });
+			if (data) this.draw_year($list.empty(), data);
+		};
+		$search.on("input", () => {
+			this.search = $search.val().trim();
+			clearTimeout(this.typing);
+			this.typing = setTimeout(load, SP_PJ_TYPING_MS);
+		});
+		await load();
+	}
+
+	draw_year($list, data) {
+		if (!this.search) {
+			const $years = $(`<div class="sp-pj-years"></div>`).appendTo($list);
+			data.years.forEach((y) =>
+				$(`<button type="button" class="btn btn-default"></button>`)
+					.toggleClass("active", y === data.year)
+					.text(y)
+					.on("click", () => frappe.set_route(SP_PJ, String(y)))
+					.appendTo($years)
+			);
+		}
+		const all = data.months.flatMap((m) => m.projects);
+		if (!all.length) {
+			const none = this.search
+				? __("No project is found.")
+				: __("No projects yet: a project opens here by itself when its deposit is confirmed.");
+			$(`<div class="text-muted p-4"></div>`).text(none).appendTo($list);
+			return;
+		}
+		if (!this.search) this.chips(this.sums(all, data.rights), __("Projects: {0}", [all.length])).appendTo($list);
+		data.months.forEach((m) => this.draw_month($list, m, data.rights));
+	}
+
+	// a cancelled project is shown, and is not in the totals
+	sums(projects, rights) {
+		const sum = (key) => projects.filter((p) => p.status !== "Cancelled").reduce((t, p) => t + flt(p[key]), 0);
+		return this.money_columns(rights).map(([key, label]) => [label, sum(key)]);
+	}
+
+	money_columns(rights) {
+		return [
+			rights.contract && ["agreed", "Agreed"],
+			rights.payments && ["paid", "Paid"],
+			rights.payments && ["remaining", "Remaining"],
+			rights.costs && ["estimated", "Estimated Cost"],
+			rights.costs && ["actual", "Actual Cost"],
+			rights.costs && ["profit", "Expected Profit"],
+		].filter(Boolean);
+	}
+
+	draw_month($list, { year, month, projects }, rights) {
+		const money = this.money_columns(rights);
+		const $box = this.box(
+			$list,
+			`${__(SP_PJ_MONTHS[month - 1])} ${year}`,
+			$(`<span class="sp-pj-small"></span>`).text(__("Projects: {0}", [projects.length]))
+		);
+		const $table = this.table(["No.", "Customer", "Financing", ...money.map((c) => c[1]), "The Work Now", "Status"]);
+		projects.forEach((p) => {
+			const $tr = $(`<tr class="sp-pj-row"></tr>`).appendTo($table.find("tbody"));
+			this.cell($tr, String(p.number), true).css("font-weight", "bold");
+			const $who = this.cell($tr).append(p.overdue ? "🚩 " : "", $("<b></b>").text(p.customer || p.name));
+			this.small($who, [p.location, p.system].filter(Boolean).join(" · "));
+			this.cell($tr, p.financing);
+			money.forEach(([key]) => {
+				const $td = this.money(this.cell($tr), p[key], key === "profit");
+				if (key === "paid" && p.pending) this.small($td, __("{0} waits to be confirmed", [this.sum(p.pending)]));
+				if (key === "remaining" && p.next_due) {
+					this.small($td, `${__("Next Due")}: ${frappe.datetime.str_to_user(p.next_due)}`);
+				}
+			});
+			const $now = this.cell($tr);
+			if (p.stage) {
+				$now.text(p.stage.label);
+				this.small($now, __(SP_PJ_STAGES[p.stage.status][0]));
+			} else $now.addClass("text-muted").text(__("Not started yet"));
+			this.pill(p.status, SP_PJ_COLOURS[p.status]).appendTo(this.cell($tr));
+			$tr.on("click", () => frappe.set_route(SP_PJ, SP_PJ_PROJECT, p.name));
+		});
+		if (money.length) {
+			const $tr = $("<tr></tr>").appendTo($("<tfoot></tfoot>").appendTo($table));
+			this.cell($tr, __("The Month's Total")).attr("colspan", 3); // sp-allow-number: the columns before the money
+			this.sums(projects, rights).forEach(([label, total]) =>
+				this.money(this.cell($tr), total, label === "Expected Profit")
+			);
+			this.cell($tr).attr("colspan", 2); // sp-allow-number: the columns after the money
+		}
+		$table.appendTo($box);
+	}
+
+	// --- a project ---------------------------------------------------------------------------------
+
+	async show_project(name) {
+		this.page.clear_inner_toolbar();
+		const p = await this.get("project", { station: name });
+		if (!p) return;
+		this.page.set_title(`${__("Project {0}", [`${p.number} / ${p.year}`])} - ${p.customer || p.name}`);
+		this.page.add_inner_button(__("Back to the Projects"), () => frappe.set_route(SP_PJ, String(this.from || p.year)));
+		if (p.case) this.page.add_inner_button(__("Customer's File"), () => this.customer_file(name));
+		this.page.add_inner_button(__("The Project's Full Record"), () => frappe.set_route("Form", "SP Station", name));
+		this.$body.empty();
+		this.draw_facts(p);
+		this.draw_chips(p);
+		if (p.costs) this.draw_costs(p);
+		const $two = $(`<div class="sp-pj-two"></div>`).appendTo(this.$body);
+		if (p.contract) this.draw_contract($two, p);
+		if (p.terms) this.draw_terms($two, p);
+		if (p.payments) this.draw_payments(p);
+		this.draw_stages(p);
+	}
+
+	again(name) {
+		const [page, first, second] = frappe.get_route();
+		if (page === SP_PJ && first === SP_PJ_PROJECT && second === name) return this.show_project(name);
+	}
+
+	async customer_file(station) {
+		const section = await frappe.xcall("smart_power.sp_sales.case_archive.project_folder", { station });
+		frappe.route_options = { section };
+		frappe.set_route("sp-library");
+	}
+
+	draw_facts(p) {
+		const $facts = $(`<div class="sp-pj-facts"></div>`).appendTo(this.$body);
+		const day = (d) => d && frappe.datetime.str_to_user(d);
+		[
+			["Customer", p.customer],
+			["Mobile", p.mobile, true],
+			["Location", p.location],
+			["Kind of Station", p.system],
+			["Financing", p.financing],
+			["Contract Date", day(p.contract_date), true],
+			["Operation Date", day(p.operation_date), true],
+			["Execution Owner", p.execution_owner],
+			["Collection Owner", p.collection_owner],
+		].forEach(([label, value, ltr]) => {
+			if (!value) return;
+			const $value = $("<bdi></bdi>").text(value);
+			if (ltr) $value.attr("dir", "ltr");
+			$("<div></div>")
+				.append($("<span></span>").text(`${__(label)}: `), $("<b></b>").append($value))
+				.appendTo($facts);
+		});
+		$("<div></div>").append(this.pill(p.status, SP_PJ_COLOURS[p.status])).appendTo($facts);
+	}
+
+	draw_chips(p) {
+		const chips = [];
+		if (p.contract) chips.push(["Agreed", p.contract.net]);
+		if (p.payments) chips.push(["Paid", p.payments.paid], ["Remaining", p.payments.remaining]);
+		if (p.costs) {
+			chips.push(["Estimated Cost", p.costs.estimated], ["Actual Cost", p.costs.actual], ["Expected Profit", p.costs.profit]);
+		}
+		if (chips.length) this.chips(chips).appendTo(this.$body);
+	}
+
+	draw_costs(p) {
+		const { costs } = p;
+		const open = p.status !== "Cancelled";
+		const $add = $(`<button type="button" class="btn btn-xs btn-default"></button>`)
+			.text(`＋ ${__("Add a Cost")}`)
+			.on("click", () => this.cost_dialog(p, { extra: true }));
+		const $box = this.box(this.$body, __("Costs: Estimated and Actual"), open && $add);
+		const heads = ["Item", "Unit", "Qty", "Rate", "Estimated Cost", "Actual Cost", "Difference", "Paid to Suppliers", ""];
+		const $table = this.table(heads);
+		costs.lines.forEach((line) => {
+			const $tr = $("<tr></tr>").appendTo($table.find("tbody"));
+			const $item = this.cell($tr, line.item).css("min-width", "240px"); // sp-allow-number: a line's words stay readable
+			if (line.extra) this.small($item, __("Added during the work"));
+			if (line.change_order) this.small($item, __("Added to the contract: {0}", [line.change_order]));
+			if (line.returned) this.small($item, __("Taken off the contract: {0}", [line.returned]));
+			if (line.note) this.small($item, line.note);
+			this.cell($tr, line.uom ? __(line.uom) : "");
+			this.cell($tr, line.extra ? "" : String(line.qty), true);
+			this.money(this.cell($tr), line.extra ? null : line.rate);
+			this.money(this.cell($tr), line.extra ? null : line.estimated);
+			const $actual = this.money(this.cell($tr), line.actual);
+			if (line.done_on) this.small($actual, frappe.datetime.str_to_user(line.done_on));
+			this.saved(this.cell($tr), line.actual === null ? null : line.estimated - line.actual);
+			const $paid = this.money(this.cell($tr), line.supplier_paid || null);
+			if (line.paid_on) this.small($paid, frappe.datetime.str_to_user(line.paid_on));
+			const $do = this.cell($tr);
+			if (open) {
+				$(`<button type="button" class="btn btn-xs btn-default" style="white-space: nowrap"></button>`)
+					.text(`✎ ${__(line.actual === null ? "Write the Actual" : "Edit")}`)
+					.on("click", () => this.cost_dialog(p, line))
+					.appendTo($do);
+			}
+		});
+		const $tr = $("<tr></tr>").appendTo($("<tfoot></tfoot>").appendTo($table));
+		this.cell($tr, __("Total")).attr("colspan", 4); // sp-allow-number: the columns before the money
+		this.money(this.cell($tr), costs.estimated);
+		this.money(this.cell($tr), costs.actual);
+		this.saved(this.cell($tr), costs.estimated - costs.expected);
+		this.money(this.cell($tr), costs.supplier_paid);
+		this.cell($tr);
+		$table.appendTo($box);
+		const $notes = $(`<div class="sp-pj-small" style="padding: 8px 16px"></div>`).appendTo($box);
+		const say = (text) => $("<div></div>").text(text).appendTo($notes);
+		if (costs.waiting) {
+			say(__("{0} lines have no actual cost yet: the profit counts them by their estimate.", [costs.waiting]));
+		}
+		if (costs.commission) say(__("The referrer's commission: {0}", [this.sum(costs.commission)]));
+		say(__("Posted on the project in the books: {0}", [this.sum(costs.books)]));
+	}
+
+	cost_dialog(p, line) {
+		const added = !!line.extra;
+		const dialog = new frappe.ui.Dialog({
+			title: added ? __(line.name ? "Edit the Cost" : "Add a Cost") : __("Write the Actual"),
+			fields: [
+				{ fieldname: "item", fieldtype: "Small Text", label: __("Item"), reqd: 1, read_only: added ? 0 : 1, default: line.item },
+				{
+					fieldname: "estimated",
+					fieldtype: "Currency",
+					label: __("Estimated Cost"),
+					read_only: 1,
+					hidden: added ? 1 : 0,
+					default: line.estimated,
+				},
+				{ fieldname: "s1", fieldtype: "Section Break" },
+				{ fieldname: "actual_amount", fieldtype: "Currency", label: __("Actual Cost"), default: line.actual ?? undefined },
+				{ fieldname: "done_on", fieldtype: "Date", label: __("Finished On"), default: line.done_on || undefined },
+				{ fieldname: "c1", fieldtype: "Column Break" },
+				{ fieldname: "supplier_paid", fieldtype: "Currency", label: __("Paid to Suppliers"), default: line.supplier_paid || undefined },
+				{ fieldname: "paid_on", fieldtype: "Date", label: __("Paid On"), default: line.paid_on || undefined },
+				{ fieldname: "s2", fieldtype: "Section Break" },
+				{ fieldname: "note", fieldtype: "Small Text", label: __("Note"), default: line.note },
+			],
+			primary_action_label: __("Save"),
+			primary_action: async (values) => {
+				await frappe.call({
+					method: `${SP_PJ_API}.save_cost`,
+					args: { station: p.name, values: { ...values, key: line.key, name: line.name } },
+					freeze: true,
+				});
+				dialog.hide();
+				this.again(p.name);
+			},
+		});
+		if (line.name) {
+			dialog.set_secondary_action_label(__("Delete"));
+			dialog.set_secondary_action(() =>
+				frappe.confirm(__("Delete what was written on this line?"), async () => {
+					await frappe.call({ method: `${SP_PJ_API}.delete_cost`, args: { station: p.name, name: line.name } });
+					dialog.hide();
+					this.again(p.name);
+				})
+			);
+		}
+		dialog.show();
+	}
+
+	draw_contract($in, p) {
+		const { contract } = p;
+		const $do = $(`<span></span>`);
+		if (contract.can_change && ["Open", "Purchasing", "Installing"].includes(p.status)) {
+			$(`<button type="button" class="btn btn-xs btn-default"></button>`)
+				.text(`＋ ${__("Add or Take Off Items")}`)
+				.on("click", () => frappe.new_doc("SP Change Order", { station: p.name }))
+				.appendTo($do);
+		}
+		const admin = ["SP Admin", "System Manager"].some((r) => frappe.user.has_role(r));
+		if (admin && p.payments && p.payments.remaining > 0 && p.status !== "Cancelled") {
+			$do.append(" ");
+			$(`<button type="button" class="btn btn-xs btn-default"></button>`)
+				.text(__("Take Money Off"))
+				.on("click", () => this.discount_dialog(p))
+				.appendTo($do);
+		}
+		const $box = this.box($in, __("Agreed with the Customer"), $do);
+		const $table = this.table(["Item", "Date", "Amount"]);
+		const row = (text, date, amount, sign) => {
+			const $tr = $("<tr></tr>").appendTo($table.find("tbody"));
+			const $what = this.cell($tr, text);
+			this.cell($tr, date && frappe.datetime.str_to_user(date), true);
+			this.money(this.cell($tr), amount).toggleClass("sp-pj-minus", !!sign && amount < 0).toggleClass("sp-pj-plus", !!sign && amount > 0);
+			return $what;
+		};
+		const $first = row(__("The Contract"), p.contract_date, contract.original);
+		if (contract.pdf) {
+			$(`<a target="_blank" rel="noopener" class="sp-pj-small"></a>`)
+				.attr("href", contract.pdf)
+				.text(` 📕 ${__("Open the Contract")}`)
+				.appendTo($first);
+		}
+		contract.changes.forEach((c) => {
+			const $what = row(c.reason || __("Change Order"), c.posting_date, c.delta_amount, true).css("cursor", "pointer");
+			c.lines.forEach((l) => this.small($what, `${l.qty > 0 ? "＋" : "－"} ${l.item_name || l.item_code} × ${Math.abs(l.qty)}`));
+			$what.on("click", () => frappe.set_route("Form", "SP Change Order", c.name));
+		});
+		if (contract.discount) row(__("Money Taken Off"), null, -contract.discount, true);
+		const $tr = $("<tr></tr>").appendTo($("<tfoot></tfoot>").appendTo($table));
+		this.cell($tr, __("Total Agreed")).attr("colspan", 2); // sp-allow-number: the columns before the money
+		this.money(this.cell($tr), contract.net);
+		$table.appendTo($box);
+	}
+
+	discount_dialog(p) {
+		const dialog = new frappe.ui.Dialog({
+			title: __("Take Money Off"),
+			fields: [
+				{ fieldname: "amount", fieldtype: "Currency", label: __("Amount"), reqd: 1 },
+				{ fieldname: "reason", fieldtype: "Small Text", label: __("Reason"), reqd: 1 },
+			],
+			primary_action_label: __("Save"),
+			primary_action: async (values) => {
+				await frappe.call({
+					method: "smart_power.sp_stations.station.record_write_off",
+					args: { station: p.name, ...values },
+					freeze: true,
+				});
+				dialog.hide();
+				this.again(p.name);
+			},
+		});
+		dialog.show();
+	}
+
+	draw_terms($in, p) {
+		const $box = this.box($in, __("The Agreed Way of Payment"));
+		if (!p.terms.length) return this.none($box, __("The contract has no payment dates yet."));
+		const $table = this.table(["Payment", "Due On", "Amount", "Before Stage", "Status"]);
+		p.terms.forEach((t, i) => {
+			const $tr = $("<tr></tr>").appendTo($table.find("tbody"));
+			const $what = this.cell($tr, __("Payment {0}", [i + 1]));
+			this.small($what, t.description);
+			this.cell($tr, t.due_date && frappe.datetime.str_to_user(t.due_date), true);
+			const $amount = this.money(this.cell($tr), t.amount);
+			if (t.paid && t.left > SP_PJ_HALF) this.small($amount, __("Left: {0}", [this.sum(t.left)]));
+			const $stage = this.cell($tr);
+			if (p.can_terms) {
+				const $choose = $(`<select class="form-control input-xs"></select>`).attr("aria-label", __("Before Stage"));
+				$("<option></option>").val("").text(__("By its date")).appendTo($choose);
+				p.stages.forEach((s) => $("<option></option>").val(s.stage).text(s.label).appendTo($choose));
+				$choose
+					.val(t.stage || "")
+					.on("change", async () => {
+						await frappe
+							.call({ method: `${SP_PJ_API}.tie_payment`, args: { station: p.name, row: t.name, stage: $choose.val() || null } })
+							.catch(() => {}); // the server's message is shown already
+						this.again(p.name);
+					})
+					.appendTo($stage);
+			} else $stage.text(t.stage_label || __("By its date"));
+			this.pill(t.status, SP_PJ_COLOURS[t.status]).appendTo(this.cell($tr));
+		});
+		$table.appendTo($box);
+	}
+
+	draw_payments(p) {
+		const { payments } = p;
+		const $record =
+			payments.can_record &&
+			$(`<button type="button" class="btn btn-xs btn-primary"></button>`)
+				.text(`💰 ${__("Record Payment")}`)
+				.on("click", () => smart_power.record_payment_dialog({ station: p.name }, () => this.again(p.name)));
+		const $box = this.box(this.$body, __("The Customer's Payments"), $record);
+		const receipts = payments.rows.filter((r) => r.receipt).map((r) => r.receipt);
+		const $table = this.table(["Date", "Amount", "Method", "Received By", "Confirmed By", "Receipt Photo", "Status"]);
+		const $rows = $table.find("tbody");
+		const other = (text, amount) => {
+			const $tr = $("<tr></tr>").appendTo($rows);
+			this.cell($tr);
+			this.money(this.cell($tr), amount);
+			this.cell($tr, text).attr("colspan", 5); // sp-allow-number: the columns left
+		};
+		if (payments.opening) other(__("Paid before the system"), payments.opening);
+		payments.rows.forEach((r) => {
+			const $tr = $("<tr></tr>").appendTo($rows);
+			this.cell($tr, frappe.datetime.str_to_user(r.work_date), true);
+			this.money(this.cell($tr), r.amount);
+			const $method = this.cell($tr, r.method);
+			if (r.is_deposit) this.small($method, __("Deposit"));
+			if (r.third_party) this.small($method, __("Paid to {0} directly", [r.third_party]));
+			this.cell($tr, r.receiver);
+			this.cell($tr, r.confirmer);
+			const $receipt = this.cell($tr);
+			if (r.receipt) {
+				$(`<button type="button" class="btn btn-xs btn-default"></button>`)
+					.text(`🧾 ${__("Open the Receipt")}`)
+					.on("click", () => sp.view_files(receipts, receipts.indexOf(r.receipt)))
+					.appendTo($receipt);
+			}
+			this.pill(r.status, SP_PJ_COLOURS[r.status]).appendTo(this.cell($tr));
+		});
+		if (Math.abs(payments.direct) > SP_PJ_HALF) other(__("Posted in the books directly"), payments.direct);
+		if (!$rows.children().length) this.none($box, __("No payments yet."));
+		else $table.appendTo($box);
+		const $sums = $(`<div class="sp-pj-facts" style="padding: 0 16px"></div>`).appendTo($box);
+		[
+			["Paid", payments.paid],
+			["Pending", payments.pending],
+			["Remaining", payments.remaining],
+		].forEach(([label, amount]) => {
+			if (!amount && label === "Pending") return;
+			$("<div></div>").append($("<span></span>").text(`${__(label)}: `), this.money($("<b></b>"), amount)).appendTo($sums);
+		});
+	}
+
+	// --- the stages of the work --------------------------------------------------------------------
+
+	draw_stages(p) {
+		const $box = this.box(this.$body, __("The Stages of the Work"));
+		const writes = p.rights.add_photos && p.status !== "Cancelled";
+		p.stages.forEach((s, i) => {
+			const $stage = $(`<div class="sp-pj-stage"></div>`).appendTo($box);
+			const $top = $(`<div class="sp-pj-stage-top"></div>`).appendTo($stage);
+			$(`<span class="sp-pj-no"></span>`).addClass(s.status).text(s.status === "Done" ? "✓" : i + 1).appendTo($top);
+			$("<b></b>").text(s.label).appendTo($top);
+			const [said, colour] = SP_PJ_STAGES[s.status] || ["Not started yet", "gray"];
+			this.pill(said, colour).appendTo($top);
+			const day = s.done_on || s.started_on;
+			if (day) $(`<bdi dir="ltr" class="sp-pj-small"></bdi>`).text(frappe.datetime.str_to_user(day)).appendTo($top);
+			if (s.status !== "Skipped" && s.due) {
+				const due = s.due === true ? __("A payment before it is not paid yet") : __("Not paid yet before it: {0}", [this.sum(s.due)]);
+				$(`<span class="sp-pj-due"></span>`).text(`🚩 ${due}`).appendTo($top);
+			} else if (s.tied && s.status !== "Skipped") {
+				$(`<span class="sp-pj-small sp-pj-plus"></span>`).text(`✓ ${__("Its payment is paid")}`).appendTo($top);
+			}
+			if (writes) {
+				const $do = $(`<span class="sp-pj-end"></span>`).appendTo($top);
+				$(`<button type="button" class="btn btn-xs btn-default"></button>`)
+					.text(`📷 ${__("Add Photos")}`)
+					.on("click", () => this.add_photos(p, s))
+					.appendTo($do);
+				$(`<button type="button" class="btn btn-xs btn-default"></button>`)
+					.text(`✎ ${__("The Stage's Status")}`)
+					.on("click", () => this.stage_dialog(p, s))
+					.appendTo($do);
+			}
+			if (s.note) this.small($stage, s.note);
+			if (s.unpaid_reason) this.small($stage, __("Went on before the payment: {0}", [s.unpaid_reason]));
+			if (s.days.length) {
+				this.small($stage, __("In the site's log: {0}", [s.days.map((d) => frappe.datetime.str_to_user(d)).join("، ")]));
+			}
+			if (s.photos.length) this.photos($stage, s.photos);
+		});
+	}
+
+	photos($in, files) {
+		const $photos = $(`<div class="sp-pj-photos"></div>`).appendTo($in);
+		files.forEach((f, i) => {
+			const $button = $(`<button type="button"></button>`)
+				.attr({ title: [f.title, f.by].filter(Boolean).join(" - "), "aria-label": f.title })
+				.on("click", () => sp.view_files(files, i))
+				.appendTo($photos);
+			if (SP_PJ_IMAGE.test(f.type)) $(`<img alt="" loading="lazy">`).attr("src", f.url).appendTo($button);
+			else $button.text(SP_PJ_VIDEO.test(f.type) ? "🎬" : "📄");
+		});
+	}
+
+	async add_photos(p, s) {
+		const { message: docname } = await frappe.call({
+			method: `${SP_PJ_API}.open_stage`,
+			args: { station: p.name, stage: s.stage },
+		});
+		new frappe.ui.FileUploader({
+			doctype: "SP Project Stage",
+			docname,
+			allow_multiple: true,
+			make_attachments_public: false,
+			on_success: (file) => {
+				frappe.show_alert({ message: __("Uploaded: {0}", [file.file_name]), indicator: "green" });
+				// the photos of one press are copied and shown together
+				clearTimeout(this.uploading);
+				this.uploading = setTimeout(async () => {
+					await frappe.call({ method: `${SP_PJ_API}.photos_added`, args: { station: p.name } });
+					this.again(p.name);
+				}, SP_PJ_TYPING_MS);
+			},
+		});
+	}
+
+	stage_dialog(p, s) {
+		const dialog = new frappe.ui.Dialog({
+			title: s.label,
+			fields: [
+				{
+					fieldname: "status",
+					fieldtype: "Select",
+					label: __("The Stage's Status"),
+					options: [
+						{ value: "", label: __("Not started yet") },
+						...Object.entries(SP_PJ_STAGES).map(([value, [label]]) => ({ value, label: __(label) })),
+					],
+					default: s.status || "",
+				},
+				{
+					fieldname: "day",
+					fieldtype: "Date",
+					label: __("Date"),
+					default: s.done_on || s.started_on || frappe.datetime.get_today(),
+					depends_on: "eval:['Started', 'Done'].includes(doc.status)",
+				},
+				{ fieldname: "note", fieldtype: "Small Text", label: __("Note"), default: s.note },
+				{
+					fieldname: "unpaid_reason",
+					fieldtype: "Small Text",
+					label: __("A payment before it is not paid yet: why does the work go on?"),
+					default: s.unpaid_reason,
+					hidden: s.due ? 0 : 1,
+					depends_on: "eval:['Started', 'Done'].includes(doc.status)",
+					mandatory_depends_on: s.due ? "eval:['Started', 'Done'].includes(doc.status)" : "",
+				},
+			],
+			primary_action_label: __("Save"),
+			primary_action: async (values) => {
+				await frappe.call({
+					method: `${SP_PJ_API}.save_stage`,
+					args: { station: p.name, stage: s.stage, ...values },
+					freeze: true,
+				});
+				dialog.hide();
+				this.again(p.name);
+			},
+		});
+		dialog.show();
+	}
+
+	// --- what they are drawn with ------------------------------------------------------------------
+
+	box($in, title, $end) {
+		const $box = $(`<div class="sp-pj-box"></div>`).appendTo($in);
+		const $head = $(`<div class="sp-pj-head"></div>`).append($("<span></span>").text(title)).appendTo($box);
+		if ($end) $(`<span class="sp-pj-end"></span>`).append($end).appendTo($head);
+		return $box;
+	}
+
+	none($box, text) {
+		$(`<div class="text-muted" style="padding: 12px 16px"></div>`).text(text).appendTo($box);
+	}
+
+	chips(chips, first) {
+		const $chips = $(`<div class="sp-pj-chips"></div>`);
+		if (first) $("<div></div>").append($("<b></b>").text(first)).appendTo($chips);
+		chips.forEach(([label, amount]) =>
+			$("<div></div>")
+				.append($("<span></span>").text(__(label)), this.money($("<b></b>"), amount, label === "Expected Profit"))
+				.appendTo($chips)
+		);
+		return $chips;
+	}
+
+	table(heads) {
+		const $table = $(`<table class="table table-hover"><thead><tr></tr></thead><tbody></tbody></table>`);
+		heads.forEach((h) =>
+			$("<th></th>")
+				.text(h ? __(h) : "")
+				.appendTo($table.find("thead tr"))
+		);
+		return $table;
+	}
+
+	// a number, a date or a code is written left to right, whole, in an Arabic line
+	cell($tr, text, ltr) {
+		const $td = $("<td></td>").appendTo($tr);
+		if (ltr) $(`<bdi dir="ltr" style="white-space: nowrap"></bdi>`).text(text || "").appendTo($td);
+		else if (text) $td.text(text);
+		return $td;
+	}
+
+	sum(amount) {
+		return format_currency(flt(amount));
+	}
+
+	// nothing is written where there is no amount; `red`: below zero it is a loss
+	money($in, amount, red) {
+		if (amount === null || amount === undefined) return $in;
+		$(`<bdi dir="ltr" style="white-space: nowrap"></bdi>`).text(this.sum(amount)).appendTo($in);
+		return red && amount < 0 ? $in.addClass("sp-pj-minus") : $in;
+	}
+
+	// the estimate less the actual: saved, or over it
+	saved($td, amount) {
+		if (amount === null || Math.abs(amount) < SP_PJ_HALF) return $td;
+		return this.money($td, amount).addClass(amount < 0 ? "sp-pj-minus" : "sp-pj-plus");
+	}
+
+	small($in, text) {
+		if (text) $(`<div class="sp-pj-small"></div>`).append($("<bdi></bdi>").text(text)).appendTo($in);
+	}
+
+	pill(text, colour) {
+		return $(`<span class="indicator-pill"></span>`).addClass(colour || "gray").text(__(text));
+	}
+}

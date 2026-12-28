@@ -44,6 +44,7 @@ KINDS = (
 	"Report",
 	"Price Quote",
 	"Case File",
+	"Payment Receipt",
 )
 # the pictures a row shows small, and the size they are made at (Eng. Mohamed, 21-12-2026)
 IMAGE_EXTENSIONS = ("jpg", "jpeg", "png", "gif", "webp", "bmp")
@@ -177,7 +178,7 @@ def rights(user: str | None = None, all_sections: dict | None = None) -> dict:
 COST, SALE, MEDIA = "Cost", "Sale", "Media"
 EVERY_AUDIENCE = frozenset((COST, SALE, MEDIA))
 QUOTES_FOLDER = "solar/عروض أسعار"  # the main folder of the customers' folders (case_archive.ROOT_FOLDER)
-CASE_FILE_KIND = "Case File"
+CASE_FILE_KIND, RECEIPT_KIND = "Case File", "Payment Receipt"
 COST_TYPES = ("xlsx", "xlsm", "xls", "xlsb", "ods", "csv")
 MEDIA_TYPES = (
 	*("jpg", "jpeg", "png", "gif", "webp", "heic", "bmp", "tif", "tiff"),
@@ -195,6 +196,8 @@ def audience_of(doc) -> str:
 	"""COST, MEDIA or SALE, by the file's kind and type (the title's, for a file on the Drive)."""
 	if doc.get("kind") == CASE_FILE_KIND:
 		return COST
+	if doc.get("kind") == RECEIPT_KIND:
+		return SALE  # a picture, but of the customer's money
 	type_ = cstr(doc.get("file") or doc.get("title")).rsplit(".", 1)[-1].lower()
 	if type_ in COST_TYPES:
 		return COST

@@ -44,6 +44,8 @@ frappe.ui.form.on("SP Station", {
 		// photos of the finished station, tagged usable for marketing (SP-53)
 		smart_power.site_photos(frm, "photos_html", "");
 		const admin = SP_ST_ADMIN_ROLES.some((r) => frappe.user.has_role(r));
+		// the project's screen: its account, its payments and its stages with their photos (28-12-2026)
+		frm.add_custom_button(__("The Project's Screen"), () => frappe.set_route("sp-projects", "project", frm.doc.name));
 		// the customer's folder in the database: every quote, sheet and the case's history (20-12-2026)
 		if (frm.doc.case) {
 			frm.add_custom_button(__("Customer's File"), async () => {
