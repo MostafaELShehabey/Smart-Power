@@ -5514,3 +5514,19 @@ You do not see the project's costs.,تكاليف المشروع مش ظاهرة 
 You do not see this file of the project.,الملف ده مش ظاهر ليك.
 You do not write the stages of the projects.,مراحل المشروع مش من صلاحياتك.
 The stage of the work this payment is due before (the project's screen).,مرحلة التنفيذ اللي الدفعة دي مطلوبة قبلها (شاشة المشروع).
+Add an Item,إضافة بند
+Add an Item: {0},إضافة بند: {0}
+An Item on the System,بند موجود على السيستم
+Leave it empty to write a new item.,سيبها فاضية علشان تكتب بند جديد.
+The New Item's Name,اسم البند الجديد
+Added to {0},اتضاف في {0}
+Added to the price list,اتضاف في لستة الأسعار
+From This Table Only,من الجدول ده بس
+"The Whole Item, from the System",البند كله من السيستم
+Delete an Item,حذف بند
+Delete It,الحذف
+"Delete {0} with its prices, from every table and from the system? If a quote or an order has it, it stays there and is hidden from new ones.",تمسح {0} بأسعاره من كل الجداول ومن السيستم؟ لو موجود في عرض سعر أو أمر قبل كده، هيفضل فيه، ومش هيظهر في الجديد.
+"Off the price list, and kept in its old quotes",اتشال من اللستة، وفاضل في العروض القديمة
+The item is deleted,البند اتمسح
+"Write the new item's name, group and unit.",اكتب اسم البند الجديد ومجموعته ووحدته.
+"{0} is on the system already, with the code {1}: choose it.",{0} موجود على السيستم بالكود {1}: اختاره من القايمة.

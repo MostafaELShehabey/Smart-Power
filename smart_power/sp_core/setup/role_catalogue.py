@@ -70,7 +70,7 @@ ROLES: tuple[RoleDef, ...] = (
 	RoleDef("quote_creator", "إعداد عروض الأسعار", erpnext_roles=("Sales User",), sees_cost=True),
 	RoleDef("catalog_manager", "الأصناف والكتالوجات", erpnext_roles=("Item Manager",)),
 	# Prices only: Item Price and Price List are edited through Sales Master Manager. No Item
-	# Manager, so only the catalog manager and the admin add or edit items (SP-29).
+	# Manager, so only the catalog managers and the admin add or edit items (SP-29).
 	RoleDef("pricing_manager", "لستة الأسعار", erpnext_roles=("Sales Master Manager",), sees_cost=True),
 	# Contracts, stations, buying
 	RoleDef("contract_manager", "العقود", erpnext_roles=("Sales User",)),
@@ -182,6 +182,7 @@ PROFILES: tuple[ProfileDef, ...] = (
 			"contract_manager",
 			"project_manager",
 			"purchase_officer",
+			"catalog_manager",  # adds and deletes the price list's items (Eng. Mohamed, 28-12-2026)
 			"pricing_manager",
 			"winch_reviewer",
 			"database_manager",  # sees and keeps the whole database, as the owner (Eng. Mohamed, 22-12-2026)

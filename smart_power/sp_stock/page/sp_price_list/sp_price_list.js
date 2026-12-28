@@ -30,6 +30,7 @@ const SP_PRICE_COLUMNS = [
 // and date, the rule under the column titles and a notes column, like the sheet. The last tab,
 // All Items, is the one-row-per-item list with its filters.
 const SP_BOOK_API = "smart_power.sp_stock.price_book";
+const SP_ITEMS_API = "smart_power.sp_stock.price_items";
 const SP_ALL_ITEMS = "__all__";
 // the sheet's column order: customer, companies, Smart Power, list; with each column's rule field
 const SP_BOOK_KEYS = [
@@ -342,6 +343,7 @@ class SPPriceList {
 				$(`<button class="btn btn-xs btn-default" style="margin-inline-start: 4px;">${esc(label)}</button>`)
 					.on("click", action)
 					.appendTo($actions);
+			button(`+ ${__("Add an Item")}`, () => this.add_item(t));
 			button(__("Move Up"), () => this.move_table(t, "up"));
 			button(__("Move Down"), () => this.move_table(t, "down"));
 			if (sees_cost) button(__("Discounts"), () => this.edit_discounts(t));
@@ -451,8 +453,108 @@ class SPPriceList {
 		return $tr;
 	}
 
-	// Deleting a row, a column or a table (smart_power.sp_stock.price_book, Eng. Mohamed, 20-12-2026)
+	// A whole item added to a table with its prices: one of the system's, or a new one
+	// (smart_power.sp_stock.price_items, Eng. Mohamed, 28-12-2026)
+	add_item(t) {
+		const like = t.rows[t.rows.length - 1] || {};
+		const make = this.book.can_make_item;
+		const fresh = "eval:!doc.item_code";
+		const field = (fieldtype, fieldname, label, more) => ({ fieldtype, fieldname, label, ...more });
+		const is_new = (fieldtype, fieldname, label, more) =>
+			field(fieldtype, fieldname, label, { hidden: make ? 0 : 1, depends_on: fresh, ...more });
+		const must = make ? { mandatory_depends_on: fresh } : {};
+		const price = (key, label) => field("Currency", key, label);
+		const sees_cost = this.book.sees_cost;
+		const dialog = new frappe.ui.Dialog({
+			title: __("Add an Item: {0}", [t.title]),
+			fields: [
+				field("Link", "item_code", __("An Item on the System"), {
+					options: "Item",
+					reqd: make ? 0 : 1,
+					description: make ? __("Leave it empty to write a new item.") : "",
+				}),
+				is_new("Small Text", "item_name", __("The New Item's Name"), must),
+				is_new("Section Break", "new_section", ""),
+				is_new("Data", "model", __("Model")),
+				is_new("Link", "brand", __("Brand"), { options: "Brand", default: like.brand }),
+				is_new("Column Break", "new_column", ""),
+				is_new("Link", "item_group", __("Item Group"), {
+					options: "Item Group",
+					default: like.item_group,
+					get_query: () => ({ filters: { is_group: 0 } }),
+					...must,
+				}),
+				is_new("Link", "uom", __("Unit"), { options: "UOM", default: like.uom, ...must }),
+				...(this.book.can_edit_prices
+					? [
+							field("Section Break", "price_section", __("Prices")),
+							price("btc", __("Customer Price")),
+							price("btb", __("Companies Price")),
+							field("Column Break", "price_column", ""),
+							...(sees_cost ? [price("cost", __("Smart Power Price")), price("list", __("List Price"))] : []),
+							field("Date", "price_date", __("Price Date"), { default: frappe.datetime.get_today() }),
+						]
+					: []),
+				field("Section Break", "more_section", ""),
+				...(sees_cost ? [field("Link", "supplier", __("Supplier"), { options: "Supplier", default: t.supplier })] : []),
+				field("Small Text", "note", __("Notes")),
+			],
+			primary_action_label: __("Add"),
+			primary_action: async (values) => {
+				await frappe.call({
+					method: `${SP_ITEMS_API}.add_item`,
+					type: "POST",
+					args: { table: t.name, values },
+					freeze: true,
+					btn: dialog.get_primary_btn(),
+				});
+				dialog.hide();
+				frappe.show_alert({ message: __("Added to {0}", [t.title]), indicator: "green" });
+				this.refresh_tab();
+			},
+		});
+		dialog.show();
+	}
+
+	// Deleting a row: out of its table only, or the whole item off the system
 	delete_row(row) {
+		if (!this.book.can_delete_item) return this.take_out(row);
+		const name = row.description || row.sp_name_ar || row.item_name || row.item_code;
+		const [here, all] = [__("From This Table Only"), __("The Whole Item, from the System")];
+		const dialog = new frappe.ui.Dialog({
+			title: __("Delete an Item"),
+			fields: [
+				{ fieldtype: "HTML", fieldname: "name", options: `<p>${frappe.utils.escape_html(name).bold()}</p>` },
+				{ fieldtype: "Select", fieldname: "what", label: __("Delete It"), options: [here, all], default: here, reqd: 1 },
+			],
+			primary_action_label: __("Delete"),
+			primary_action: ({ what }) => {
+				dialog.hide();
+				what === all ? this.delete_item(row, name) : this.take_out(row);
+			},
+		});
+		dialog.show();
+	}
+
+	delete_item(row, name) {
+		const question = __("Delete {0} with its prices, from every table and from the system? If a quote or an order has it, it stays there and is hidden from new ones.", [
+			frappe.utils.escape_html(name).bold(),
+		]);
+		frappe.confirm(question, async () => {
+			const { message } = await frappe.call({
+				method: `${SP_ITEMS_API}.delete_item`,
+				type: "POST",
+				args: { item_code: row.item_code },
+				freeze: true,
+			});
+			const told = message === "Disabled" ? __("Off the price list, and kept in its old quotes") : __("The item is deleted");
+			frappe.show_alert({ message: told, indicator: "green" });
+			this.refresh_tab();
+		});
+	}
+
+	// Taking out a row, a column or a table (smart_power.sp_stock.price_book, Eng. Mohamed, 20-12-2026)
+	take_out(row) {
 		const name = row.description || row.sp_name_ar || row.item_name || row.item_code;
 		frappe.confirm(__("Take {0} out of this table? The item and its prices stay in the system.", [frappe.utils.escape_html(name).bold()]), async () => {
 			await frappe.call({ method: `${SP_BOOK_API}.delete_row`, type: "POST", args: { row: row.row_name } });
