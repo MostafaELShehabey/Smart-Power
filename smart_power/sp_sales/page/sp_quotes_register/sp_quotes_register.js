@@ -9,10 +9,13 @@
 //     sp-quotes-register                 the last year
 //     sp-quotes-register/<year>          a year
 //     sp-quotes-register/quote/<name>    a quote
+//     sp-quotes-register/case/<name>     a customer's request: its quote, or its own file until it has one
 const SP_QR = "sp-quotes-register";
 const SP_QR_API = "smart_power.sp_sales.quotes_register";
 const SP_QR_QUEUE = "smart_power.sp_sales.quote_queue"; // the requests: taking, asking, starting a quote
+const SP_QR_FILE = "smart_power.sp_sales.request_file"; // a request's data, read and changed from here
 const SP_QR_QUOTE = "quote";
+const SP_QR_CASE = "case";
 const SP_QR_OVERDUE = "Overdue"; // the dashboard's "requests over 24 h" opens on these
 const SP_QR_NOT_SENT = ["Quote", "Send"]; // the steps of a request before its quote is sent
 // the years are the one division; what a month holds is on its line, closed (Eng. Mohamed, 28-12-2026)
@@ -90,7 +93,6 @@ const SP_QR_WAY = [
 const SP_QR_LISTS = [
 	["Customer", "Customers"],
 	["Lead", "Leads"],
-	["SP Case", "All Requests"],
 	["Quotation", "All Quotations", { sp_is_latest: 1 }],
 ];
 // what is typed and what is written, in one spelling (as search_key on the server): أحمد finds احمد
@@ -192,13 +194,14 @@ class SPQuotesRegister {
 	show() {
 		const [, first, second] = frappe.get_route();
 		if (first === SP_QR_QUOTE && second) return this.show_quote(second);
+		if (first === SP_QR_CASE && second) return this.show_case(second);
 		return this.show_year(first);
 	}
 
-	async get(method, args) {
+	async get(method, args, api = SP_QR_API) {
 		// only the last screen asked for is drawn: an answer that comes late is left
 		const asked = (this.asked = {});
-		const { message } = await frappe.call({ method: `${SP_QR_API}.${method}`, args });
+		const { message } = await frappe.call({ method: `${api}.${method}`, args });
 		return asked === this.asked ? message : null;
 	}
 
@@ -449,7 +452,7 @@ class SPQuotesRegister {
 			this.found_by($tr, this.request_marks(r), r.customer_name, r.name, r.mobile, r.system_type, r.requested_by_name, r.taken_by, r.follow_up_owner_name);
 			this.request_actions($(`<div class="sp-qr-actions"></div>`).appendTo(this.cell($tr)), r);
 			if (r.can_open) {
-				$tr.addClass("sp-qr-row").on("click", () => frappe.set_route("Form", "SP Case", r.name));
+				$tr.addClass("sp-qr-row").on("click", () => frappe.set_route(SP_QR, SP_QR_CASE, r.name));
 			}
 		});
 		return $table;
@@ -722,6 +725,7 @@ class SPQuotesRegister {
 		if (q.project && q.project.can_change) {
 			button(__("Change in Execution"), () => frappe.new_doc("SP Change Order", { station: q.project.station }));
 		}
+		this.request_buttons(q, again, button);
 		if (q.can_close) {
 			press.closed = () => this.close_quote(q, again);
 			button(__("Close the Quote"), press.closed);
@@ -730,6 +734,7 @@ class SPQuotesRegister {
 		this.$body.empty();
 		this.draw_way(q);
 		this.draw_facts(q);
+		this.draw_request(q);
 		this.draw_followups(q);
 		if (q.project) this.draw_changes(q.project);
 		this.heading(__("Dates"));
@@ -743,6 +748,187 @@ class SPQuotesRegister {
 			sp.outside_quote.just_saved = null;
 			if (q.can_mark_sent) this.ask_sent(q, again);
 		}
+	}
+
+	// --- a request with no quote yet: the customer's file all the same (Eng. Mohamed, 28-12-2026) ---
+
+	async show_case(name) {
+		this.page.clear_inner_toolbar();
+		this.$body.empty();
+		const q = await this.get("case_file", { case: name }, SP_QR_FILE);
+		if (!q) return;
+		if (q.quote) {
+			// its quote is made: the way back is to the list, not to here
+			frappe.route_flags.replace_route = true;
+			return frappe.set_route(SP_QR, SP_QR_QUOTE, q.quote);
+		}
+		this.presses = {};
+		this.page.set_title(`${__("Customer's File")}: ${q.customer}`);
+		const again = () => this.show_case(name);
+		this.again = again;
+		const button = (label, press) => this.page.add_inner_button(label, press);
+		button(__("Back"), () => frappe.set_route(SP_QR, ...(this.from ? [this.from] : [])));
+		if (q.can_act) button(__("Start the Quote"), () => this.start_quote(name)).addClass("btn-primary");
+		if (q.can_take) button(__("Take"), () => this.take(name));
+		if (q.can_act) button(__("What Does It Need?"), () => this.ask_for(name, q.request.missing_fields));
+		if (q.can_follow) button(__("Log a Follow-up"), () => sp.sales.log_call_dialog(name, again));
+		if (q.can_add) button(__("Add Files"), () => this.add_request_files(name, again));
+		if (q.folder) {
+			button(__("The Folder in the Database"), () => {
+				frappe.route_options = { section: q.folder };
+				frappe.set_route("sp-library");
+			});
+		}
+		this.request_buttons(q, again, button);
+		$(`<div class="sp-qr-now mt-3"></div>`)
+			.toggleClass("late", q.late)
+			.text(`${q.late ? "🚩 " : ""}${q.status === "Lost" ? __("Refused") : __(q.creator ? "The quote is being made" : "Nobody took it yet")}`)
+			.appendTo(this.$body);
+		const $facts = $(`<div class="sp-qr-facts"></div>`).appendTo(this.$body);
+		this.fact($facts, "Request Opened On", frappe.datetime.str_to_user(q.opened));
+		this.fact($facts, "Due On", q.due && frappe.datetime.str_to_user(q.due));
+		this.fact($facts, "Request Opened By", q.opener);
+		this.fact($facts, "Quote Made By", q.creator || __("Not made yet"));
+		this.fact($facts, "Followed Up By", q.owner);
+		this.draw_request(q);
+		this.draw_followups(q);
+		this.heading(__("The Files: the price analysis, the quotes and the photos"));
+		this.draw_files(q.files);
+	}
+
+	// what is done on the customer's request, with a quote or before it
+	request_buttons(q, again, button) {
+		if (q.can_edit) button(__("Change the Request's Data"), () => this.edit_request(q.case, again));
+		if (q.to_contract) button(__("Make Contract"), () => sp.sales.make_contract(q.case, q.to_contract));
+		if (q.can_reassign) {
+			button(__("Who Works on It"), () =>
+				this.choose(__("Who Works on It"), [
+					[__("Change Who Is Responsible"), () => sp.sales.reassign(q.case, again)],
+					[__("Who Follows Up with Them"), () => this.pick_followers(q.case, again)],
+				])
+			);
+		}
+		// it is the colleague's then: back to the list
+		if (q.can_hand_over) button(__("Hand Over the Follow-up"), () => sp.sales.hand_over(q.case, () => frappe.set_route(SP_QR)));
+	}
+
+	draw_request({ request, system, can_edit }) {
+		if (!request) return;
+		this.heading(__("The Request's Data"));
+		const $facts = $(`<div class="sp-qr-facts"></div>`).appendTo(this.$body);
+		this.fact($facts, "Mobile", request.mobile, true);
+		if (!system) this.fact($facts, "Kind of Station", request.system); // a quote says it above
+		request.key_data.forEach((line) => $("<div></div>").append($("<bdi></bdi>").text(line)).appendTo($facts));
+		this.fact($facts, "Location", request.location);
+		this.fact($facts, "Payment Method", request.payment);
+		this.fact($facts, "Indicative Price", request.indicative && format_currency(request.indicative));
+		if (request.survey === "Done") this.pill("Site Survey Done", "green").appendTo($facts);
+		else if (request.site_visit_needed || request.survey) this.pill("Site Visit Needed", "orange").appendTo($facts);
+		// what is missing matters until the quote is sent
+		if (can_edit && request.missing_fields.length) {
+			const $missing = $(`<div class="sp-qr-missing mt-2"></div>`).text(`${__("Missing Fields")}: `).appendTo(this.$body);
+			request.missing_fields.forEach((m) => $(`<span class="indicator-pill red"></span>`).text(m).appendTo($missing));
+		}
+		if (request.notes) {
+			$(`<div class="mt-2" style="white-space: pre-wrap"></div>`)
+				.append($("<b></b>").text(`${__("Request Notes")}: `), $("<bdi></bdi>").text(request.notes))
+				.appendTo(this.$body);
+		}
+	}
+
+	fact($facts, label, value, ltr) {
+		if (!value) return;
+		const $value = $("<bdi></bdi>").text(value);
+		if (ltr) $value.attr("dir", "ltr");
+		$("<div></div>")
+			.append($("<span></span>").text(`${__(label)}: `), $("<b></b>").append($value))
+			.appendTo($facts);
+	}
+
+	async edit_request(name, again) {
+		const { message: now } = await frappe.call({
+			method: `${SP_QR_FILE}.request_form`,
+			args: { case: name },
+			freeze: true,
+		});
+		// the request's own fields apart from the answers, whose names the admin chooses
+		const own = (fieldname) => `request__${fieldname}`;
+		const plain = [
+			["location_text", { fieldtype: "Data", label: __("Location") }],
+			[
+				"payment_method",
+				{
+					fieldtype: "Link",
+					options: "SP List Value",
+					label: __("Payment Method"),
+					get_query: () => ({ filters: { list_name: "Financing Type", is_active: 1 } }),
+				},
+			],
+			["site_visit_needed", { fieldtype: "Check", label: __("Site Visit Needed") }],
+			["request_notes", { fieldtype: "Small Text", label: __("Request Notes") }],
+		];
+		const dialog = new frappe.ui.Dialog({
+			title: __("Change the Request's Data"),
+			fields: [
+				...sp.sales
+					.request_fields(now.fields, now.loads)
+					.map((f) => (f.fieldname in now.details ? { ...f, default: now.details[f.fieldname] } : f)),
+				{ fieldtype: "Section Break" },
+				...plain.map(([key, field]) => ({ ...field, fieldname: own(key), default: now[key] })),
+			],
+			primary_action_label: __("Save"),
+			primary_action: async (values) => {
+				const request = { loads: values.loads || [], details: {} };
+				plain.forEach(([key]) => (request[key] = values[own(key)]));
+				now.fields.forEach((f) => (request.details[f.fieldname] = values[f.fieldname]));
+				await frappe.call({
+					method: `${SP_QR_FILE}.save_request`,
+					args: { case: name, request: JSON.stringify(request) },
+					freeze: true,
+				});
+				dialog.hide();
+				again();
+			},
+		});
+		dialog.show();
+	}
+
+	// the colleagues who follow the customer up with the follow-up owner, in the order picked
+	async pick_followers(name, again) {
+		const { message: now } = await frappe.call({ method: `${SP_QR_FILE}.co_followers`, args: { case: name }, freeze: true });
+		const dialog = new frappe.ui.Dialog({
+			title: __("Who Follows Up with Them"),
+			fields: [
+				{
+					fieldname: "users",
+					fieldtype: "MultiSelectList",
+					label: __("Co-followers"),
+					default: now.users,
+					get_data: () => now.team.map((u) => ({ value: u.name, label: u.full_name || u.name, description: "" })),
+				},
+			],
+			primary_action_label: __("Save"),
+			primary_action: async ({ users }) => {
+				await frappe.call({
+					method: `${SP_QR_FILE}.set_co_followers`,
+					args: { case: name, users: JSON.stringify(users || []) },
+					freeze: true,
+				});
+				dialog.hide();
+				again();
+			},
+		});
+		dialog.show();
+	}
+
+	add_request_files(name, again) {
+		new frappe.ui.FileUploader({
+			doctype: "SP Case",
+			docname: name,
+			allow_multiple: true,
+			make_attachments_public: false,
+			on_success: again,
+		});
 	}
 
 	// the accepted quote's deposit: recorded, then confirmed by the admin, which makes its project

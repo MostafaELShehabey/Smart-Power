@@ -115,7 +115,7 @@ class SPHome {
 	open_late(r) {
 		if (r.station) return frappe.set_route("Form", "SP Station", r.station);
 		if (r.quote) return frappe.set_route("sp-quotes-register", "quote", r.quote);
-		frappe.set_route("Form", "SP Case", r.case);
+		sp.sales.open_case(r.case);
 	}
 
 	async load_cards() {

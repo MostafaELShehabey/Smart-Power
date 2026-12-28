@@ -375,3 +375,121 @@ async function sp_quote_share(r, channel, quotation) {
 	link.download = r.file_name;
 	link.click();
 }
+
+// Whatever opens a customer's request opens the customer's file in «عروض الأسعار» (Eng. Mohamed,
+// 28-12-2026: no request screen). `instead`: in place of the request's form, which is then not in the
+// way back. A user without that page keeps the form. Returns whether the file opened.
+sp.sales.open_case = function (case_name, instead) {
+	if (!(frappe.boot.page_info || {})["sp-quotes-register"]) {
+		if (!instead) frappe.set_route("Form", "SP Case", case_name);
+		return false;
+	}
+	if (instead) frappe.route_flags.replace_route = true;
+	frappe.set_route("sp-quotes-register", "case", case_name);
+	return true;
+};
+
+// The questions of a kind of station as form fields: the new request's, and the change of its data.
+sp.sales.request_fields = function (fields, loads) {
+	const label = (f) => (frappe.boot.lang === "ar" && f.label_ar ? f.label_ar : __(f.label || f.fieldname));
+	const column = (fieldname, fieldtype, text, more) => ({ fieldname, fieldtype, label: text, in_list_view: 1, ...more });
+	return fields.map((f) =>
+		f.fieldtype === "Load Table"
+			? {
+					fieldname: "loads",
+					fieldtype: "Table",
+					label: label(f),
+					reqd: f.reqd,
+					in_place_edit: true,
+					data: loads || [],
+					fields: [
+						column("device", "Data", __("Device"), { reqd: 1 }),
+						column("qty", "Int", __("Qty"), { default: 1 }),
+						column("watts", "Float", __("Watts")),
+						column("day_hours", "Float", __("Day Hours")),
+						column("night_hours", "Float", __("Night Hours")),
+					],
+			  }
+			: {
+					fieldname: f.fieldname,
+					fieldtype: f.fieldtype,
+					options: f.options,
+					// required unless another field is filled: the pump power, when the flow is given
+					reqd: f.reqd && !f.reqd_unless ? 1 : 0,
+					mandatory_depends_on: f.reqd && f.reqd_unless ? `eval:!doc.${f.reqd_unless}` : undefined,
+					label: label(f),
+			  }
+	);
+};
+
+// The owner changes only with a reason, kept in the owner history (SP-46; the admin).
+sp.sales.reassign = function (case_name, on_done) {
+	const dialog = new frappe.ui.Dialog({
+		title: __("Reassign"),
+		fields: [
+			{
+				fieldname: "owner_field",
+				fieldtype: "Select",
+				label: __("Owner"),
+				reqd: 1,
+				default: "follow_up_owner",
+				options: [
+					{ value: "follow_up_owner", label: __("Follow-up Owner") },
+					{ value: "quote_creator", label: __("Quote Creator") },
+					{ value: "requested_by", label: __("Requested By") },
+				],
+			},
+			{ fieldname: "to_user", fieldtype: "Link", label: __("To"), options: "User" },
+			{ fieldname: "reason", fieldtype: "Small Text", label: __("Reason"), reqd: 1 },
+		],
+		primary_action_label: __("Reassign"),
+		primary_action: async (values) => {
+			await frappe.call({
+				method: "smart_power.sp_sales.case.reassign",
+				args: { case: case_name, ...values },
+				freeze: true,
+			});
+			dialog.hide();
+			on_done();
+		},
+	});
+	dialog.show();
+};
+
+// F5 Hand over (SP-69): the follow-up owner gives the customer to a colleague at once, no approval. The
+// open call tasks and the board card move with it; the admin uses Reassign instead.
+sp.sales.hand_over = async function (case_name, on_done) {
+	const { message: opts } = await frappe.call("smart_power.sp_sales.followup.hand_over_options", { case: case_name });
+	if (!opts.allowed) return;
+	const dialog = new frappe.ui.Dialog({
+		title: __("Hand over"),
+		fields: [
+			{ fieldname: "to_user", fieldtype: "Select", label: __("To"), reqd: 1, options: opts.users },
+			{ fieldname: "note", fieldtype: "Small Text", label: __("Note") },
+		],
+		primary_action_label: __("Hand over"),
+		primary_action: async (values) => {
+			await frappe.call({
+				method: "smart_power.sp_sales.followup.hand_over",
+				args: { case: case_name, ...values },
+				freeze: true,
+			});
+			dialog.hide();
+			frappe.show_alert({ message: __("The case is handed over."), indicator: "green" });
+			on_done();
+		},
+	});
+	dialog.show();
+};
+
+// The contract (Sales Order) and the station, made once from the approved version (SP-74).
+sp.sales.make_contract = function (case_name, version) {
+	frappe.confirm(__("Make the contract (Sales Order) and the station from the approved version {0}?", [version]), async () => {
+		const { message: result } = await frappe.call({
+			method: "smart_power.sp_stations.contract.make_contract",
+			args: { case: case_name },
+			freeze: true,
+		});
+		frappe.set_route("Form", "Sales Order", result.sales_order);
+	});
+};

@@ -451,6 +451,7 @@ def quote(name: str) -> dict:
 def _closed_by(doc, row, versions) -> dict:
 	"""What this user may do on the quote now, and why it was refused."""
 	from smart_power.sp_sales.quotation import _can_approve
+	from smart_power.sp_sales.request_file import of_case
 
 	if not doc.get("sp_case"):
 		return {}
@@ -461,6 +462,7 @@ def _closed_by(doc, row, versions) -> dict:
 	creates = admin or case.quote_creator == frappe.session.user
 	reason = case.lost_reason and frappe.get_cached_value("SP List Value", case.lost_reason, "value_ar")
 	return {
+		**of_case(case),  # its request's data, and who changes them
 		"can_finish": row.step in (MAKING, REVISING) and not cint(row.docstatus) and creates,
 		# what the request still needs: its data or a site survey (quote_queue)
 		"can_ask": creates and case.status in OPEN_STATUSES and not case.quote_sent_at,

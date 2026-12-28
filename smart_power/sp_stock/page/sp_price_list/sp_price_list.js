@@ -980,7 +980,7 @@ class SPPriceList {
 						fieldname: "case",
 						fieldtype: "Link",
 						options: "SP Case",
-						label: __("Case"),
+						label: __("Customer"),
 						reqd: 1,
 						description: esc(__("The file goes to the case's folder in «عروض الأسعار».")),
 					},

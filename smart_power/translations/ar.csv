@@ -4349,7 +4349,7 @@ To do,للتنفيذ
 SP Installed Capacity,بيان القدرات المركبة
 Open,فتح,action
 Check,فحص,SP Opening Balance
-Case,طلب العميل,SP Site Survey
+Case,ملف العميل,SP Site Survey
 Status,حالة المعاينة,SP Site Survey
 Weighed item: type the scale weight in kg under Good.,صنف يُوزن: اكتب وزن الميزان بالكيلو في خانة «سليم».
 Scale weight {0} kg against a theoretical {1} kg,وزن الميزان {0} كجم مقابل وزن نظري {1} كجم
@@ -4391,7 +4391,7 @@ SP Site,الموقع والتنفيذ
 Logged,مسجلة,SP Supplier Claim
 Sent,مُرسلة,SP Supplier Claim
 Rejected,مرفوضة,SP Supplier Claim
-Case,طلب العميل,SP Station
+Case,ملف العميل,SP Station
 A draft quote of a case.,عرض سعر مسودة لطلب.
 Add Load,إضافة جهاز
 Add at least one load with its watts.,أضف جهازًا واحدًا على الأقل بقدرته بالوات.
@@ -5542,3 +5542,9 @@ Accepted: {0},مقبول: {0}
 Refused: {0},مرفوض: {0}
 "The deposit is recorded, and waits for the admin to confirm it: then the project opens in the projects.",الدفعة المقدمة متسجلة ومستنية تأكيد الأدمن، وبعدها المشروع بيفتح في «المشروعات».
 "The customer accepted. Record the deposit, and when it is confirmed the project opens in the projects.",العميل وافق. سجّل الدفعة المقدمة، ولما تتأكد المشروع بيفتح لوحده في «المشروعات».
+Change the Request's Data,تعديل بيانات الطلب
+The Request's Data,بيانات الطلب
+Who Works on It,مين شغال عليه
+Change Who Is Responsible,تغيير المسؤول
+Who Follows Up with Them,مين بيتابع معاه
+Hand Over the Follow-up,تسليم المتابعة لزميل

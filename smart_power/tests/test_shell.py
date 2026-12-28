@@ -56,15 +56,17 @@ class TestShell(IntegrationTestCase):
 		unused = {"Campaigns", "Import Leads", "Media Library"}
 		admin = make_user("sp.shell.admin@example.com", ("admin",))
 		marketing = make_user("sp.shell.marketing@example.com", profile_keys("SP Marketing and Quotes"))
-		for user in ("Administrator", admin, marketing):
+		# محمد حسين follows customers up: their file is in the quotes only (28-12-2026)
+		hussein = make_user("sp.shell.hussein@example.com", profile_keys("SP Showroom and Winch"))
+		for user in ("Administrator", admin, marketing, hussein):
 			groups = rail(user)
 			self.assertIn("Quotes", groups, user)
 			self.assertNotIn("Requests & Customers", groups, user)  # the quotes have its work
-		# محمد حسين takes requests and has no quotes menu: he keeps it
-		hussein = make_user("sp.shell.hussein@example.com", profile_keys("SP Showroom and Winch"))
-		items = set(rail(hussein)["Requests & Customers"])
-		self.assertFalse(unused & items)
-		self.assertLessEqual({"Cases", "Customers", "Leads"}, items)
+		# whoever has no quotes menu keeps the customers, without a screen for the requests
+		sales = make_user("sp.shell.sales@example.com", ("showroom_sales",))
+		items = set(rail(sales)["Requests & Customers"])
+		self.assertFalse({*unused, "Cases"} & items)
+		self.assertIn("Customers", items)
 
 	def test_the_store_keeper_sees_only_home_inventory_purchasing_and_his_tasks(self):
 		# محمد جابر: main store keeper and installation technician
