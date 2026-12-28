@@ -1473,7 +1473,7 @@ Reconcile,مطابقة
 Record,السجل
 Record a payment,سجّل دفعة
 "Record a storage fee, a small income or a one-off expense.",سجّل رسوم تخزين أو إيرادًا صغيرًا أو مصروفًا لمرة واحدة.
-Record Deposit,تسجيل عربون
+Record Deposit,تسجيل الدفعة المقدمة
 Record Payment,تسجيل دفعة
 Record spend,تسجيل مصروف
 Record the Agri Bank advance for station {0} ({1}),سجّل سلفة البنك الزراعي للمحطة {0} ({1})
@@ -5437,3 +5437,4 @@ This browser cannot record. Open the system in Chrome or Edge.,المتصفح د
 A voice note is in the customer's file.,فيه ملاحظة بالصوت في ملف العميل.
 Only who follows the customer up writes a follow-up.,تسجيل المتابعة لمسؤول المتابعة ومعدّ العرض والأدمن بس.
 Last Follow-up,آخر متابعة
+Review and Confirm the Deposit,مراجعة وتأكيد الدفعة المقدمة

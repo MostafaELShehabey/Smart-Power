@@ -40,6 +40,7 @@ from frappe.utils import cint, cstr, get_datetime, getdate, now_datetime
 
 from smart_power.sp_core import library as lib
 from smart_power.sp_core.setup.role_catalogue import COST_ROLES
+from smart_power.sp_finance.customer_payment import PAYMENT, PENDING, can_record
 from smart_power.sp_sales import case_archive
 from smart_power.sp_sales.followers import cases_of
 from smart_power.sp_sales.followup import RESULTS, VOICE, WANTS_REVISION, entries, last_entries, may_log
@@ -203,7 +204,7 @@ def _progress(rows: list) -> None:
 
 	among = {"name": ("in", list(of_case) or [""])}
 	fields = ["name", "creation", "won_on", "lost_on", "status", "intends_to_proceed_on"]
-	fields += ["requested_by", "owner", "mobile", "quote_creator"]
+	fields += ["requested_by", "owner", "mobile", "quote_creator", "accepted_quotation"]
 	asked_by: dict = {}
 	for c in frappe.get_all(CASE, among, fields):
 		asked_by[c.name] = c
@@ -250,6 +251,9 @@ def _progress(rows: list) -> None:
 	at = positions(list(of_case))
 	user, admin = frappe.session.user, lib.is_admin()
 	followed_up = set() if admin else set(cases_of(user))
+	records = can_record()
+	waiting = {"case": ("in", list(of_case) or [""]), "is_deposit": 1, "status": PENDING}
+	pending = dict(frappe.get_all(PAYMENT, waiting, ["case", "name"], as_list=True))
 	for r in rows:
 		request = asked_by.get(r.sp_case) or frappe._dict()
 		r.opener, r.mobile = request.requested_by or request.owner, request.mobile
@@ -290,6 +294,11 @@ def _progress(rows: list) -> None:
 		# the customer may have it before it is marked done here: the same people say so at any time
 		# (Eng. Mohamed, 26-12-2026)
 		r.can_mark_sent = bool(open_draft)
+		# accepted: its deposit is recorded from here (Eng. Mohamed, 28-12-2026), once; the admin then
+		# opens it to confirm it, and the project is made
+		paid = pending.get(r.sp_case)
+		r.can_deposit = bool(r.closing == ACCEPTED and request.accepted_quotation and records and not paid)
+		r.deposit = paid if admin and r.closing == ACCEPTED else None
 
 
 def _change_orders(cases: list[str]) -> list:
@@ -331,6 +340,9 @@ def _shown(r) -> dict:
 		"closing": r.closing,
 		"can_send": r.can_send,
 		"can_mark_sent": r.can_mark_sent,
+		"case": r.sp_case,
+		"can_deposit": r.can_deposit,
+		"deposit": r.deposit,  # recorded, and waiting for the admin
 		"mobile": r.mobile,
 		"opener": _name(r.opener),
 		"creator": _name(r.sp_quote_creator),

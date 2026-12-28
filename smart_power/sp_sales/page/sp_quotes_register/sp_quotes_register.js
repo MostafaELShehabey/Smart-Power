@@ -587,6 +587,12 @@ class SPQuotesRegister {
 			};
 			if (q.can_send) button(`📤 ${__("Send to Customer")}`, "btn-primary").on("click", send(false));
 			if (q.can_mark_sent) button(`✔ ${__("Sent to the Customer")}`, "btn-default").on("click", send(true));
+			if (q.can_deposit || q.deposit) {
+				button(this.deposit_label(q), "btn-primary").on("click", (e) => {
+					e.stopPropagation();
+					this.deposit(q, () => this.again());
+				});
+			}
 			button(`📁 ${__("Customer's File")}`, "btn-default"); // the row opens it
 			$tr.on("click", () => frappe.set_route(SP_QR, SP_QR_QUOTE, q.name));
 		});
@@ -682,6 +688,9 @@ class SPQuotesRegister {
 			press.sent = () => this.ask_sent(q, again);
 			button(`✔ ${__("Sent to the Customer")}`, () => sp.sales.send_quote(q.name, 0, again, true));
 		}
+		if (q.can_deposit || q.deposit) {
+			button(this.deposit_label(q), () => this.deposit(q, again)).addClass("btn-primary");
+		}
 		if (q.can_ask) button(__("What Does It Need?"), () => this.ask_for(q.case));
 		if (q.can_follow) {
 			press.followed = () => sp.sales.log_call_dialog(q.case, again);
@@ -715,6 +724,17 @@ class SPQuotesRegister {
 			sp.outside_quote.just_saved = null;
 			if (q.can_mark_sent) this.ask_sent(q, again);
 		}
+	}
+
+	// the accepted quote's deposit: recorded, then confirmed by the admin, which makes its project
+	// (Eng. Mohamed, 28-12-2026)
+	deposit_label(q) {
+		return `💰 ${q.deposit ? __("Review and Confirm the Deposit") : __("Record Deposit")}`;
+	}
+
+	deposit(q, again) {
+		if (q.deposit) return frappe.set_route("Form", "SP Customer Payment", q.deposit);
+		return smart_power.record_payment_dialog({ case_name: q.case, is_deposit: true }, again);
 	}
 
 	// it went from the user's own WhatsApp before, or it goes now (Eng. Mohamed, 26-12-2026)

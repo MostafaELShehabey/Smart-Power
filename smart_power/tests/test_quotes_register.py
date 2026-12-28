@@ -325,6 +325,26 @@ class TestQuotesRegister(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		self.assertNotIn(doc.name, self.waiting())
 
+	def test_the_deposit_of_an_accepted_quote_is_recorded_once_then_confirmed(self):
+		"""Eng. Mohamed, 28-12-2026: from «عروض الأسعار» itself, not from the request's own screen."""
+		doc = self.quote()
+		doc.submit()
+		self.assertFalse(quotes_register.quote(doc.name)["can_deposit"])  # not accepted yet
+		intends_to_proceed(doc.sp_case, doc.name)
+		data = quotes_register.quote(doc.name)
+		self.assertEqual((data["can_deposit"], data["deposit"]), (True, None))
+		payment = frappe.get_doc(
+			{"doctype": "SP Customer Payment", "case": doc.sp_case, "is_deposit": 1, "amount": 100}
+		)
+		payment.flags.ignore_validate = payment.flags.ignore_mandatory = True
+		payment.insert()
+		payment.db_set({"status": "Pending", "docstatus": 1})
+		data = quotes_register.quote(doc.name)
+		self.assertEqual((data["can_deposit"], data["deposit"]), (False, payment.name))
+		frappe.set_user(self.owner)
+		data = quotes_register.quote(doc.name)
+		self.assertEqual((data["can_deposit"], data["deposit"]), (False, None))  # the admin confirms
+
 	def test_a_closed_quote_still_opens_to_everyone_who_could_open_it(self):
 		"""Eng. Mohamed, 24-12-2026: closing ends the work, not the reading. Refused, accepted or in
 		the projects, whoever saw the quote and its files sees them still, each by their own rights."""
