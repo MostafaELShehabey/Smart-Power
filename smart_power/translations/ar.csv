@@ -5536,3 +5536,9 @@ The Total of All the Years,إجمالي كل السنين
 Total Expected Profit,إجمالي الأرباح المتوقعة
 {0}% of the agreed,{0}% من المتفق عليه
 Projects Count,عدد المشروعات
+New Requests: {0},طلبات جديدة: {0}
+Open: {0},مفتوح: {0}
+Accepted: {0},مقبول: {0}
+Refused: {0},مرفوض: {0}
+"The deposit is recorded, and waits for the admin to confirm it: then the project opens in the projects.",الدفعة المقدمة متسجلة ومستنية تأكيد الأدمن، وبعدها المشروع بيفتح في «المشروعات».
+"The customer accepted. Record the deposit, and when it is confirmed the project opens in the projects.",العميل وافق. سجّل الدفعة المقدمة، ولما تتأكد المشروع بيفتح لوحده في «المشروعات».

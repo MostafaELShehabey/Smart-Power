@@ -105,7 +105,7 @@ class TestFollowUp(IntegrationTestCase):
 		self.assertEqual((data["followups"][0]["voice"], data["followups"][0]["note"]), (url, ""))
 		self.assertNotIn(url, [f["url"] for f in data["files"]])  # beside its follow-up only
 		register = quotes_register.register()
-		rows = [q for m in register["months"] for q in m["quotes"]] + register["older"]
+		rows = [q for m in register["months"] for q in m["quotes"]]
 		said = next(q["said"] for q in rows if q["name"] == self.quote.name)
 		self.assertEqual((said["result"], said["voice"]), ("جاري التفاوض مع العميل", True))
 		follower = frappe.db.get_value("SP Case", self.case, "follow_up_owner")
