@@ -258,7 +258,10 @@ class TestOutsideQuote(IntegrationTestCase):
 		doc, _made = self.create()
 		frappe.set_user(self.owner)
 		row = next(
-			q for m in quotes_register.register()["months"] for q in m["quotes"] if q["name"] == doc.name
+			q
+			for m in quotes_register.register(search=doc.name)["months"]
+			for q in m["quotes"]
+			if q["name"] == doc.name
 		)
 		self.assertTrue(row["can_send"])  # its buttons are in its row
 		with self.assertRaises(frappe.ValidationError):

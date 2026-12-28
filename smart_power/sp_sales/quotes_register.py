@@ -1,8 +1,11 @@
-"""«عروض الأسعار», the quotes by year and month (Eng. Mohamed, 24-12-2026): the customers' requests that have
-no quote yet, to be taken and quoted; then the open quotes, of every year; in a year its months with every quote, open and closed together by their day, the newest first; a quote opens on the
-customer's file: the price analysis, the quotes, the photos and whatever was uploaded.
+"""«عروض الأسعار», the quotes by year and month (Eng. Mohamed, 24-12-2026): each year has its months with
+every quote, open and closed together by their day, the newest first. It opens on the last year (27-12-2026:
+one place for all of it, not the open ones in a tab and the year in another), and over its months are
+the customers' requests that have no quote yet, to be taken and quoted, and the quotes of the years
+before that are still open. A quote opens on the customer's file: the price analysis, the quotes, the
+photos and whatever was uploaded.
 
-    register(year, search)      the requests and the open quotes, or a year's; a search looks in every year
+    register(year, search)      a year's quotes, the last one's first; a search looks in every year
     quote(name)                 a quote: its steps, the customer's quotes and files
     finish(name)                its creator says it is done: whoever follows it up is told
     ask_change(name, note)      the customer wants the quote changed: it goes round again
@@ -11,8 +14,7 @@ customer's file: the price analysis, the quotes, the photos and whatever was upl
 
 A quote goes through steps: made, sent, followed up, closed. It is closed by whoever follows it up or by
 its creator: refused, with the reason (followup.mark_lost), or accepted (board.intends_to_proceed), and
-then the confirmed deposit takes it to the projects. A closed quote leaves the open ones and stays in
-its month, and whoever could open it and its files still does, each by their own rights: closing ends
+then the confirmed deposit takes it to the projects. A closed quote stays in its month, and whoever could open it and its files still does, each by their own rights: closing ends
 the work with the customer, not the reading.
 
 A change goes round the same way (Eng. Mohamed, 24-12-2026): asked for after the sending, or after the
@@ -40,8 +42,9 @@ from smart_power.sp_core import library as lib
 from smart_power.sp_core.setup.role_catalogue import COST_ROLES
 from smart_power.sp_sales import case_archive
 from smart_power.sp_sales.followers import cases_of
-from smart_power.sp_sales.followup import RESULTS, WANTS_REVISION
+from smart_power.sp_sales.followup import RESULTS, VOICE, WANTS_REVISION, entries, last_entries, may_log
 from smart_power.sp_sales.late import changing_since, positions
+from smart_power.sp_sales.quotation import NEEDS_REPRICING
 from smart_power.sp_sales.quote_queue import OPEN_STATUSES, get_queue
 
 QUOTATION, CASE = "Quotation", "SP Case"
@@ -69,6 +72,7 @@ FIELDS = [
 	"grand_total",
 	"rounded_total",
 	"sp_status",
+	"sp_repricing_note",
 	"status",
 	"sp_is_approved",
 	"sp_quote_creator",
@@ -85,21 +89,24 @@ FIELDS = [
 @frappe.whitelist()
 def register(year: int | str | None = None, search: str | None = None) -> dict:
 	rows = _rows(cstr(search).strip())
-	years: dict = {}
-	for r in rows:
-		years[r.opened.year] = years.get(r.opened.year, 0) + 1
-	newest = sorted(years, reverse=True)
-	still_open = [r for r in rows if not r.closing]
-	year = cint(year) if cint(year) in years else None
-	shown = rows if search else [r for r in rows if r.opened.year == year] if year else still_open
-	_progress(shown)
+	years = sorted({r.opened.year for r in rows}, reverse=True)
+	last = years[0] if years else None
+	year = cint(year) if cint(year) in years else last
+	shown = rows if search else [r for r in rows if r.opened.year == year]
+	# the work that waits is over the last year's months, however old it is
+	now = bool(search) or year == last
+	older = [r for r in rows if not r.closing and r.opened.year != year] if now and not search else []
+	_progress(shown + older)
+	said = last_entries([r.sp_case for r in shown + older if r.sp_case])
+	for r in shown + older:
+		r.said = said.get(r.sp_case)
 	months: dict = {}
 	for r in shown:  # open and closed together, by their day, the newest first
 		months.setdefault((r.opened.year, r.opened.month), []).append(_shown(r))
 	return {
-		"requests": [] if year else _requests(cstr(search).strip()),
-		"open": len(still_open),
-		"years": [{"year": y, "count": years[y]} for y in newest],
+		"requests": _requests(cstr(search).strip()) if now else [],
+		"older": [_shown(r) for r in older],
+		"years": years,
 		"year": year,
 		"months": [
 			{"year": y, "month": m, "quotes": months[(y, m)]} for y, m in sorted(months, reverse=True)
@@ -310,6 +317,8 @@ def _shown(r) -> dict:
 		"size": r.sp_size,
 		"total": r.rounded_total or r.grand_total,
 		"status": r.sp_status or r.status,
+		# «منتهي الصلاحية»: the main items whose prices changed
+		"ended": r.sp_repricing_note if r.sp_status == NEEDS_REPRICING else None,
 		"agreed": bool(r.sp_is_approved),
 		"opened": str(r.opened),
 		"events": r.events,
@@ -317,6 +326,7 @@ def _shown(r) -> dict:
 		"changing": r.changing,
 		"step": r.step,
 		"now": r.now,
+		"said": r.get("said"),  # the last follow-up
 		"done": r.done,
 		"closing": r.closing,
 		"can_send": r.can_send,
@@ -392,6 +402,7 @@ def quote(name: str) -> dict:
 		"files": (_folder_files(folder) if opens else [])
 		+ _attached(doc.get("sp_case"), [v.name for v in versions] or [doc.name], folder),
 		"can_add": _can_add(doc),
+		"followups": entries(doc.sp_case) if doc.get("sp_case") else [],
 	}
 
 
@@ -404,7 +415,7 @@ def _closed_by(doc, row, versions) -> dict:
 	case = frappe.get_doc(CASE, doc.sp_case)
 	of_quote = [cint(v.sp_version) for v in versions if (v.sp_root or v.name) == (row.sp_root or row.name)]
 	newest = cint(row.docstatus) == 1 and cint(row.sp_version) >= max(of_quote, default=0)
-	handles, admin = _can_add(doc), lib.is_admin()
+	handles, admin, logs = _can_add(doc), lib.is_admin(), may_log(case)
 	creates = admin or case.quote_creator == frappe.session.user
 	reason = case.lost_reason and frappe.get_cached_value("SP List Value", case.lost_reason, "value_ar")
 	return {
@@ -413,8 +424,8 @@ def _closed_by(doc, row, versions) -> dict:
 		"can_ask": creates and case.status in OPEN_STATUSES and not case.quote_sent_at,
 		# the next version of a quote the customer has
 		"can_version": newest and not row.closing and creates and frappe.has_permission(QUOTATION, "create"),
-		"can_change": newest and handles and row.closing in (None, ACCEPTED) and not row.changing,
-		"can_follow": handles and not row.closing and row.done["sent"],
+		"can_change": newest and handles and logs and row.closing in (None, ACCEPTED) and not row.changing,
+		"can_follow": logs and not row.closing and row.done["sent"],
 		"can_close": handles and not row.closing,
 		# the agreed quote is marked by the admin and whoever follows it up (Eng. Mohamed, 24-12-2026):
 		# its creator closes it as accepted once it is marked
@@ -484,8 +495,20 @@ def _attached(case: str | None, quotes: list[str], folder: str | None) -> list[d
 		if doctype == CASE and names and not frappe.has_permission(CASE, "read", doc=case):
 			continue
 		for f in frappe.get_all(
-			"File", attached, ["file_name", "file_url", "content_hash", "creation", "owner", "thumbnail_url"]
+			"File",
+			attached,
+			[
+				"file_name",
+				"file_url",
+				"content_hash",
+				"creation",
+				"owner",
+				"thumbnail_url",
+				"attached_to_field",
+			],
 		):
+			if f.attached_to_field == VOICE:  # it plays beside its follow-up
+				continue
 			if f.content_hash and f.content_hash in there:
 				continue
 			audience = lib.audience_of({"file": f.file_url, "title": f.file_name})

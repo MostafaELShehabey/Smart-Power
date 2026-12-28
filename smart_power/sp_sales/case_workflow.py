@@ -29,6 +29,17 @@ ACTIONS = (
 )
 
 
+def move(case, action: str, state: str):
+	"""The step a send or a follow-up brings with it. Who may do that work was checked before; when the
+	step itself is not theirs in the workflow, the case moves on by itself (Eng. Mohamed, 27-12-2026)."""
+	from frappe.model.workflow import apply_workflow, get_transitions
+
+	if any(step.action == action for step in get_transitions(case)):
+		return apply_workflow(case, action)
+	case.db_set("status", state)
+	return case
+
+
 def ensure_workflow_masters() -> None:
 	"""Create the workflow states and actions that are missing (admin changes are kept)."""
 	for state, style in STATES.items():

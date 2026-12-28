@@ -74,7 +74,9 @@ class TestBoard(IntegrationTestCase):
 		now = frappe.utils.get_datetime(f"{today()} 04:00:00")
 		self.assertEqual(_expiry(today(), "Follow-up", now)["expiry"], "red")  # 20 h left
 		self.assertEqual(_expiry(add_days(today(), 2), "Follow-up", now)["expiry"], "ok")
-		self.assertEqual(_expiry(add_days(today(), -1), "Follow-up", now)["expiry"], "expired")
+		self.assertIsNone(_expiry(add_days(today(), -1), "Follow-up", now)["expiry"])
+		# expired is for the main items' new prices (Eng. Mohamed, 27-12-2026)
+		self.assertEqual(_expiry(add_days(today(), 2), "Follow-up", now, 1)["expiry"], "expired")
 		self.assertIsNone(_expiry(today(), "Won", now)["expiry"])
 
 	def test_filters(self):

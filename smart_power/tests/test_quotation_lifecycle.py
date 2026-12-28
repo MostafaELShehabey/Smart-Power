@@ -5,7 +5,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, getdate, today
 
 from smart_power.sp_core.services.lists import by_code
-from smart_power.sp_sales.quotation import approve_version, expire_quotes, mark_needs_repricing, new_version
+from smart_power.sp_sales.quotation import approve_version, mark_needs_repricing, new_version
 from smart_power.tests.test_quotation_case import case_for_test_customer, quote_for
 from smart_power.tests.utils import set_setting
 
@@ -46,16 +46,11 @@ class TestQuotationLifecycle(IntegrationTestCase):
 			q.save()
 		self.assertEqual(frappe.get_doc("Quotation", new_version(q.name)).docstatus, 0)
 
-	def test_needs_repricing_and_expired(self):
+	def test_needs_repricing(self):
 		q = quote_for(self.case)
 		q.submit()
 		mark_needs_repricing(q.name, "تغير السعر")
 		self.assertEqual(status(q.name), "Needs repricing")
-		other = quote_for(case_for_test_customer())
-		other.submit()
-		frappe.db.set_value("Quotation", other.name, "valid_till", add_days(today(), -1))
-		expire_quotes()
-		self.assertEqual(status(other.name), "Expired")
 
 	def test_lost_case_marks_its_quotes_lost_and_reopen_restores(self):
 		q = quote_for(self.case)

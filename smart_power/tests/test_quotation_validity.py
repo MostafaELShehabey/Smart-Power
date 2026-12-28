@@ -37,9 +37,15 @@ class TestQuotationValidity(IntegrationTestCase):
 		v2.submit()
 		approve_version(v2.name)
 
-	def test_expired_version_is_not_approved(self):
+	def test_a_version_is_approved_after_its_days(self):
+		"""Only a main item's new price ends it (Eng. Mohamed, 27-12-2026)."""
 		q = quote_for(self.case)
 		q.submit()
 		frappe.db.set_value("Quotation", q.name, "valid_till", add_days(today(), -1))
-		with self.assertRaises(frappe.ValidationError):
-			approve_version(q.name)
+		approve_version(q.name)
+		self.assertEqual(frappe.db.get_value("Quotation", q.name, "sp_status"), "Approved")
+
+	def test_a_quote_is_valid_for_a_week(self):
+		from smart_power.sp_core.setup.seed import defaults
+
+		self.assertEqual(defaults()["settings"]["validity_days"]["value"], 7)

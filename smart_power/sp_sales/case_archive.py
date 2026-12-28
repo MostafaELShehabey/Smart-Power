@@ -108,10 +108,12 @@ def _archive(case) -> str | None:
 		for row in frappe.get_all(
 			"File",
 			{"attached_to_doctype": doctype, "attached_to_name": ("in", names or [""]), "is_folder": 0},
-			["name", "file_name", "creation"],
+			["name", "file_name", "creation", "attached_to_field"],
 		):
 			if row.name not in sent:
 				title = os.path.splitext(cstr(row.file_name))[0]
+				if row.attached_to_field == "voice_note":
+					title = "{0} - {1}".format(_("Voice Note"), _stamp(row.creation))
 				_try_copy(case, folder, row.name, PLAIN_KIND, title, getdate(row.creation))
 	_case_file(case, quotes, folder)
 	return folder

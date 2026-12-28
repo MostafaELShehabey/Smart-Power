@@ -7,11 +7,17 @@ A logged call (SP Call Log):
 - "Wants revision" tells the quote creator, with the note;
 - "Lost" is followed by the lost dialog on the form (mark_lost), with the case's lost reason.
 
+It is logged by whoever follows the customer up, the admin and the quote's maker (Eng. Mohamed,
+27-12-2026): a call, a meeting, a time the customer asked for. What was said is typed or spoken: the
+recording is kept (upload_voice) beside the words. The customer's file lists them all (entries) for
+everyone who may open it.
+
 case_view(case) gives the F2 screen its call timeline and the quote at sale prices only.
 """
 
 import frappe
 from frappe import _
+from frappe.model.docstatus import DocStatus
 from frappe.utils import get_fullname, now_datetime
 
 from smart_power.sp_core.services.audit import audited
@@ -22,6 +28,7 @@ CALL_TASK, TASK_OPEN, TASK_DONE, TASK_CANCELLED = "Follow-up Call", "Open", "Don
 RESULTS = "Call Result"
 WANTS_REVISION, LOST = "WANTS_REVISION", "LOST"
 SENT, FOLLOW_UP, CLOSED = "Sent to customer", "Follow-up", ("Won", "Lost")
+VOICE = "voice_note"
 
 
 def _code(result: str | None) -> str | None:
@@ -46,12 +53,19 @@ def validate_call(doc) -> None:
 	doc.logged_by = doc.logged_by or frappe.session.user
 
 
+def _said(doc) -> str:
+	"""What was said, or where to hear it."""
+	return doc.note or (_("A voice note is in the customer's file.") if doc.get(VOICE) else "")
+
+
 def after_call(doc) -> None:
 	if doc.get("station"):
 		_after_station_call(doc)
 		return
 	case = frappe.get_doc(CASE, doc.case)
-	_close_call_tasks(case.name)
+	# a word added by the quote's maker, with no next date, leaves the follower's own date as it is
+	if doc.next_call_at or not _only_made_the_quote(case):
+		_close_call_tasks(case.name)
 	if doc.next_call_at and case.follow_up_owner:
 		frappe.get_doc(
 			{
@@ -62,13 +76,13 @@ def after_call(doc) -> None:
 				"due_at": doc.next_call_at,
 				"reference_doctype": CASE,
 				"reference_name": case.name,
-				"description": doc.note,
+				"description": _said(doc),
 			}
 		).insert(ignore_permissions=True)
 	if case.status == SENT:
-		from frappe.model.workflow import apply_workflow
+		from smart_power.sp_sales.case_workflow import move
 
-		apply_workflow(case, "Start Follow-up")
+		move(case, "Start Follow-up", FOLLOW_UP)
 	touch(case.name)
 	from smart_power.sp_sales.board import publish_update
 
@@ -77,7 +91,7 @@ def after_call(doc) -> None:
 		_notify(
 			case,
 			case.quote_creator,
-			_("{0} wants the quote revised: {1}").format(case.customer_name or case.customer, doc.note or ""),
+			_("{0} wants the quote revised: {1}").format(case.customer_name or case.customer, _said(doc)),
 			"revision_requested",
 		)
 
@@ -143,14 +157,122 @@ def _notify(case, user: str, subject: str, event: str) -> None:
 
 
 @frappe.whitelist(methods=["POST"])
-def log_call(case: str, result: str, note: str | None = None, next_call_at: str | None = None) -> dict:
-	"""F3: log a call on a case (the follow-up owner, the admin or the follow-up lead).
-	`lost` tells the form to open the lost dialog."""
-	frappe.get_doc(CASE, case).check_permission("write")
+def log_call(
+	case: str,
+	result: str,
+	note: str | None = None,
+	next_call_at: str | None = None,
+	voice: str | None = None,
+) -> dict:
+	"""F3: log a call on a case (the follow-up owner, the admin, the follow-up lead or the quote's maker).
+	voice: what upload_voice gave. `lost` tells the form to open the lost dialog."""
+	doc = frappe.get_doc(CASE, case)
+	doc.check_permission("write")
+	if voice and not frappe.db.exists("File", {**_voice_of(case), "file_url": voice}):
+		frappe.throw(_("Record the voice note first."))
 	call = frappe.get_doc(
-		{"doctype": CALL, "case": case, "result": result, "note": note, "next_call_at": next_call_at}
-	).insert()
+		{
+			"doctype": CALL,
+			"case": case,
+			"result": result,
+			"note": note,
+			"next_call_at": next_call_at,
+			VOICE: voice,
+		}
+	).insert(ignore_permissions=_made_the_quote(doc))
 	return {"name": call.name, "lost": _code(result) == LOST}
+
+
+def _voice_of(case: str) -> dict:
+	"""How a voice note hangs on its case: whoever reads the case hears it."""
+	return {"attached_to_doctype": CASE, "attached_to_name": case, "attached_to_field": VOICE}
+
+
+@frappe.whitelist(methods=["POST"])
+def upload_voice(case: str) -> str:
+	"""What was said, recorded (the request's `file`), for the follow-up saved after it. Private."""
+	from smart_power.sp_winch.field_page import save_voice
+
+	if not may_log(frappe.get_doc(CASE, case)):
+		frappe.throw(_("Only who follows the customer up writes a follow-up."), frappe.PermissionError)
+	upload = frappe.request.files.get("file") if frappe.request else None
+	if not upload:
+		frappe.throw(_("Record the voice note first."))
+	url = save_voice(upload.filename, upload.mimetype, upload.stream.read())
+	hang_voice(case, url)
+	return url
+
+
+def hang_voice(case: str, url: str) -> None:
+	name = frappe.db.get_value("File", {"file_url": url, "attached_to_name": ("is", "not set")})
+	frappe.db.set_value("File", name, _voice_of(case), update_modified=False)
+
+
+def _made_the_quote(case) -> bool:
+	"""The case's quote creator, or whoever made one of its quotes."""
+	user = frappe.session.user
+	made = {"sp_case": case.name, "sp_quote_creator": user, "docstatus": ("<", DocStatus.cancelled())}
+	return user == case.quote_creator or bool(frappe.db.exists("Quotation", made))
+
+
+def _only_made_the_quote(case) -> bool:
+	from smart_power.sp_sales.quotation import _can_approve
+
+	return _made_the_quote(case) and not _can_approve(case)
+
+
+def may_log(case) -> bool:
+	"""Whether this user logs a follow-up on the case, as log_call lets them."""
+	if not frappe.has_permission(CASE, "write", doc=case):
+		return False
+	return _made_the_quote(case) or bool(frappe.has_permission(CALL, "create"))
+
+
+def entries(case: str) -> list[dict]:
+	"""Every follow-up of the customer's quote, the newest first: when, who wrote it, how it ended, what
+	was said and the next date. Whoever calls it checks that the user may open the case or its quote."""
+	calls = frappe.get_all(
+		CALL,
+		filters={"case": case, "station": ("is", "not set")},
+		fields=["name", "call_time", "result", "note", VOICE, "next_call_at", "logged_by"],
+		order_by="call_time desc",
+	)
+	among = {"name": ("in", [c.result for c in calls] or [""])}
+	labels = dict(frappe.get_all("SP List Value", among, ["name", "value_ar"], as_list=True))
+	return [
+		{
+			"name": c.name,
+			"when": str(c.call_time),
+			"by": get_fullname(c.logged_by) if c.logged_by else "",
+			"result": labels.get(c.result) or c.result,
+			"note": c.note or "",
+			"voice": c.get(VOICE),
+			"next": str(c.next_call_at) if c.next_call_at else None,
+		}
+		for c in calls
+	]
+
+
+def last_entries(cases: list[str]) -> dict[str, dict]:
+	"""{case: its last follow-up}, for the list of the quotes: its day, how it ended and what was said."""
+	calls = frappe.get_all(
+		CALL,
+		filters={"case": ("in", cases or [""]), "station": ("is", "not set")},
+		fields=["case", "call_time", "result", "note", VOICE],
+		order_by="call_time asc",
+	)
+	last = {c.case: c for c in calls}
+	among = {"name": ("in", [c.result for c in last.values()] or [""])}
+	labels = dict(frappe.get_all("SP List Value", among, ["name", "value_ar"], as_list=True))
+	return {
+		case: {
+			"when": str(c.call_time),
+			"result": labels.get(c.result) or c.result,
+			"note": c.note or "",
+			"voice": bool(c.get(VOICE)),
+		}
+		for case, c in last.items()
+	}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -183,7 +305,7 @@ def case_view(case: str) -> dict:
 	calls = frappe.get_all(
 		CALL,
 		filters={"case": case},
-		fields=["name", "call_time", "result", "note", "next_call_at", "logged_by"],
+		fields=["name", "call_time", "result", "note", VOICE, "next_call_at", "logged_by"],
 		order_by="call_time desc",
 	)
 	labels = dict(

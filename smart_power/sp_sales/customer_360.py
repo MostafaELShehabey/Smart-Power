@@ -67,7 +67,7 @@ def customer_360(customer: str) -> dict:
 	calls = frappe.get_all(
 		CALL,
 		filters={"case": ("in", names)},
-		fields=["name", "case", "call_time", "result", "note", "logged_by", "next_call_at"],
+		fields=["name", "case", "call_time", "result", "note", "voice_note", "logged_by", "next_call_at"],
 		order_by="call_time desc",
 	)
 	call_labels = _labels([c.result for c in calls])

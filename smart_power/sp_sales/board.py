@@ -173,7 +173,7 @@ def _cards(rows: list[dict]) -> list[dict]:
 				"next_call_at": None
 				if row.status in (WON, LOST)
 				else next_calls.get(row.name) or call.get("next_call_at"),
-				**_expiry(quote.get("valid_till"), row.status, now),
+				**_expiry(quote.get("valid_till"), row.status, now, quote.get("ended")),
 				"moves": _moves(row, transitions)
 				+ (["won"] if quote.get("name") and _may_intend(row) else []),
 			}
@@ -213,7 +213,7 @@ def _quotes(rows: list[dict]) -> dict[str, dict]:
 	quotes = frappe.get_all(
 		QUOTE,
 		{"sp_case": ("in", [r.name for r in rows]), "docstatus": 1},
-		["name", "sp_case", "valid_till", "rounded_total", "grand_total", "currency"],
+		["name", "sp_case", "valid_till", "sp_needs_repricing", "rounded_total", "grand_total", "currency"],
 		order_by="sp_version desc, modified desc",
 	)
 	accepted = {r.name: r.accepted_quotation for r in rows if r.accepted_quotation}
@@ -224,6 +224,7 @@ def _quotes(rows: list[dict]) -> dict[str, dict]:
 		out[q.sp_case] = {
 			"name": q.name,
 			"valid_till": q.valid_till,
+			"ended": q.sp_needs_repricing,
 			"total": q.rounded_total or q.grand_total,
 			"currency": q.currency,
 		}
@@ -263,15 +264,18 @@ def _next_calls(names: list[str]) -> dict[str, str]:
 	return out
 
 
-def _expiry(valid_till, status: str, now) -> dict:
-	"""How long the quote is still valid: red under a day, expired once its day is over."""
+def _expiry(valid_till, status: str, now, ended=False) -> dict:
+	"""How long the week of the quote still runs: red under a day, nothing once it is over. Expired is for
+	a quote whose main items' prices changed (Eng. Mohamed, 27-12-2026)."""
+	if ended and status not in (WON, LOST):
+		return {"expires_at": None, "expiry": "expired"}
 	if not valid_till or status in (WON, LOST):
 		return {"expires_at": None, "expiry": None}
 	expires_at = get_datetime(add_days(getdate(valid_till), 1))  # valid through its last day
 	left = expires_at - now
 	if left <= timedelta(0):
-		state = "expired"
-	elif left < timedelta(days=1):
+		return {"expires_at": None, "expiry": None}
+	if left < timedelta(days=1):
 		state = "red"
 	else:
 		state = "ok"

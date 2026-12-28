@@ -6,7 +6,7 @@
 const SP_FB_API = "smart_power.sp_sales.board";
 const SP_FB_TICK_MS = 60000; // sp-allow-number: the expiry countdown redraws every minute
 const SP_FB_REFRESH_MS = 1500; // sp-allow-number: realtime updates are grouped for this long
-const SP_FB_CHIPS = { red: "red", ok: "green", expired: "gray" };
+const SP_FB_CHIPS = { red: "red", ok: "green", expired: "red" };
 
 frappe.pages["sp-followup-board"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({
@@ -26,10 +26,12 @@ function sp_fb_ms_until(datetime) {
 	return frappe.datetime.str_to_obj(datetime) - frappe.datetime.str_to_obj(frappe.datetime.now_datetime());
 }
 
-// "2d 5h", "20h 10m" or "45m" until the quote expires
-function sp_fb_left(expires_at) {
-	const ms = sp_fb_ms_until(expires_at);
-	if (ms <= 0) return __("Expired");
+// "2d 5h", "20h 10m" or "45m" until the week of the quote is over; expired when its prices changed
+function sp_fb_left(card) {
+	const state = sp_fb_expiry_state(card);
+	if (!state) return "";
+	if (state === "expired") return __("Expired");
+	const ms = sp_fb_ms_until(card.expires_at);
 	const minutes = Math.floor(ms / 60000); // sp-allow-number: ms per minute
 	const days = Math.floor(minutes / 1440); // sp-allow-number: minutes per day
 	const hours = Math.floor((minutes % 1440) / 60); // sp-allow-number: minutes per day / hour
@@ -40,9 +42,10 @@ function sp_fb_left(expires_at) {
 
 function sp_fb_expiry_state(card) {
 	// the server's state, kept up to date between refreshes as time passes
+	if (card.expiry === "expired") return card.expiry;
 	if (!card.expires_at) return null;
 	const ms = sp_fb_ms_until(card.expires_at);
-	if (ms <= 0) return "expired";
+	if (ms <= 0) return null;
 	return ms < 86400000 ? "red" : "ok"; // sp-allow-number: ms per day
 }
 
@@ -180,7 +183,7 @@ class SPFollowupBoard {
 		if (!state) return;
 		$chip.append(
 			`<span class="indicator-pill ${SP_FB_CHIPS[state]}">${frappe.utils.escape_html(
-				sp_fb_left(card.expires_at)
+				sp_fb_left(card)
 			)}</span>`
 		);
 	}
@@ -275,7 +278,7 @@ class SPFollowupBoard {
 				<td class="text-right">${c.total ? esc(format_currency(c.total, c.currency)) : ""}</td>
 				<td>${esc(c.last_call || "")}</td>
 				<td>${esc(c.next_call_at ? frappe.datetime.str_to_user(c.next_call_at) : "")}</td>
-				<td>${c.expires_at ? esc(sp_fb_left(c.expires_at)) : ""}</td>
+				<td>${esc(sp_fb_left(c))}</td>
 				<td>${esc(c.follow_up_owner_name || "")}</td>
 			</tr>`
 			)

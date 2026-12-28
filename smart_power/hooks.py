@@ -67,6 +67,8 @@ app_include_js = [
 	_fresh("/assets/smart_power/js/sp_viewer.js"),
 	# «إرسال» of a file: WhatsApp, Drive, Bluetooth or another app (24-12-2026)
 	_fresh("/assets/smart_power/js/sp_send.js"),
+	# A note spoken in place of typing it, on a follow-up (27-12-2026)
+	_fresh("/assets/smart_power/js/sp_voice.js"),
 	_fresh("/assets/smart_power/js/sp_sales.js"),
 	# «تحديث من الدرايف»: the price list from the Drive sheet (26-12-2026)
 	_fresh("/assets/smart_power/js/sp_price_sync.js"),
@@ -488,9 +490,7 @@ scheduler_events = {
 		"smart_power.sp_core.automation.run_daily",
 		# campaign results, for what changed outside a doc event (SP-52)
 		"smart_power.sp_sales.campaigns.refresh_active",
-		# sent quote versions past Valid Till become Expired (SP-54)
-		"smart_power.sp_sales.quotation.expire_quotes",
-		# expired or price-changed quotes before the deposit: Needs repricing, with alerts (SP-170)
+		# quotes whose main items' prices changed before the deposit: Needs repricing, with alerts (SP-170)
 		"smart_power.sp_quotes.repricing.check_quotes",
 		# open cases with no action for Case Inactivity Alert days: the owner and the admin (SP-71)
 		"smart_power.sp_sales.followup.check_inactivity",
