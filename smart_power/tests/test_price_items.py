@@ -13,8 +13,6 @@ from smart_power.tests.utils import load_erpnext_test_data, make_quotation, make
 
 load_erpnext_test_data()
 
-NAME = "بند تجربة جديد 28-12"
-
 
 class TestPriceItems(IntegrationTestCase):
 	@classmethod
@@ -29,12 +27,14 @@ class TestPriceItems(IntegrationTestCase):
 		self.addCleanup(frappe.set_user, "Administrator")
 		self.tab = make_tab("_SP PI tab").name
 		self.table = make_table(self.tab, "Pumps", supplier=SUPPLIER).name
+		# the tests of a class share the database, and a name is on the system once
+		self.item_name = f"بند تجربة جديد {frappe.generate_hash(length=8)}"
 
 	def codes(self, table=None):
 		return [r.item_code for r in frappe.get_doc(book.TABLE, table or self.table).items]
 
 	def new(self, **kw):
-		values = {"item_name": NAME, "item_group": GROUP, "uom": UOM, "model": "PI 30/4", **kw}
+		values = {"item_name": self.item_name, "item_group": GROUP, "uom": UOM, "model": "PI 30/4", **kw}
 		return price_items.add_item(self.table, values)
 
 	def test_the_projects_manager_adds_and_deletes_items(self):
@@ -44,7 +44,7 @@ class TestPriceItems(IntegrationTestCase):
 		self.assertTrue(tabs["can_make_item"] and tabs["can_delete_item"])
 		code = self.new(cost=900, btc=1000, note="تجربة")
 		self.assertEqual(self.codes(), [code])
-		self.assertEqual(frappe.db.get_value("Item", code, "sp_name_ar"), NAME)
+		self.assertEqual(frappe.db.get_value("Item", code, "sp_name_ar"), self.item_name)
 		self.assertEqual(latest_price(code, COST, supplier=SUPPLIER).rate, 900)
 		self.assertEqual(latest_price(code, BTC).rate, 1000)
 		with self.assertRaises(frappe.ValidationError):

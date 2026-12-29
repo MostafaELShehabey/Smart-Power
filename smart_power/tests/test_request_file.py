@@ -10,6 +10,7 @@ from smart_power.tests.test_quotation_case import case_for_test_customer, quote_
 from smart_power.tests.utils import make_user
 
 PUMP = "System Type-PUMP"
+PUMP_REQUEST = {"hp": 20, "well_depth_m": 120, "water_level_m": 40}  # what a pump request must have
 
 
 class TestRequestFile(IntegrationTestCase):
@@ -25,7 +26,7 @@ class TestRequestFile(IntegrationTestCase):
 
 	def request(self, **kw):
 		values = {"follow_up_owner": self.owner, "quote_creator": self.creator}
-		values.update(system_types=[{"system_type": PUMP}], request_details={"hp": 20}, **kw)
+		values.update(system_types=[{"system_type": PUMP}], request_details=PUMP_REQUEST, **kw)
 		return case_for_test_customer(**values)
 
 	def test_a_request_has_its_file_until_its_quote_is_made(self):
@@ -56,7 +57,7 @@ class TestRequestFile(IntegrationTestCase):
 		self.assertEqual(form["details"]["hp"], 20)
 		self.assertIn("hp", {f["fieldname"] for f in form["fields"]})
 		request = {
-			"details": {"hp": 30, "well_depth_m": 90},
+			"details": {"hp": 30, "well_depth_m": 90, "water_level_m": 40},
 			"location_text": "Assiut",
 			"site_visit_needed": 1,
 		}
@@ -64,6 +65,8 @@ class TestRequestFile(IntegrationTestCase):
 		data = request_file.request_form(case.name)
 		self.assertEqual((data["details"]["hp"], data["details"]["well_depth_m"]), (30, 90))
 		self.assertEqual((data["location_text"], data["site_visit_needed"]), ("Assiut", 1))
+		with self.assertRaises(frappe.MandatoryError):  # a pump request keeps its well depth
+			request_file.save_request(case.name, json.dumps({**request, "details": {"hp": 30}}))
 		frappe.db.set_value("SP Case", case.name, "status", "Lost")
 		with self.assertRaises(frappe.ValidationError):  # no longer open
 			request_file.save_request(case.name, json.dumps(request))
