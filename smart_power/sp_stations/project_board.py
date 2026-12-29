@@ -728,7 +728,7 @@ def totals() -> dict:
 
 
 @frappe.whitelist()
-def register(year: int | None = None, search: str | None = None) -> dict:
+def register(year: int | str | None = None, search: str | None = None) -> dict:
 	"""{"years", "year", "months": [{"year", "month", "projects"}], "rights"}: a year's projects, the
 	newest month first; or, searching, those found in all the years."""
 	rows = _register_rows()

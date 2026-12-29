@@ -143,6 +143,9 @@ class TestProjectBoard(IntegrationTestCase):
 		self.assertFalse({"agreed", "paid", "profit"} & set(mine(self.mostafa)))
 		year = self.as_user(self.admin, pb.register, year=admin["year"])
 		self.assertEqual((year["year"], admin["number"]), (admin["year"], pb._number(self.station.name)))
+		# the screen opens on no year, and the browser sends that as an empty text
+		opened = self.as_user(self.admin, pb.register, year="", search="")
+		self.assertEqual(opened["year"], opened["years"][0])
 
 	def test_the_total_of_every_year(self):
 		def mine(user):
