@@ -1473,7 +1473,7 @@ Reconcile,مطابقة
 Record,السجل
 Record a payment,سجّل دفعة
 "Record a storage fee, a small income or a one-off expense.",سجّل رسوم تخزين أو إيرادًا صغيرًا أو مصروفًا لمرة واحدة.
-Record Deposit,تسجيل عربون
+Record Deposit,تسجيل الدفعة المقدمة
 Record Payment,تسجيل دفعة
 Record spend,تسجيل مصروف
 Record the Agri Bank advance for station {0} ({1}),سجّل سلفة البنك الزراعي للمحطة {0} ({1})
@@ -4349,7 +4349,7 @@ To do,للتنفيذ
 SP Installed Capacity,بيان القدرات المركبة
 Open,فتح,action
 Check,فحص,SP Opening Balance
-Case,طلب العميل,SP Site Survey
+Case,ملف العميل,SP Site Survey
 Status,حالة المعاينة,SP Site Survey
 Weighed item: type the scale weight in kg under Good.,صنف يُوزن: اكتب وزن الميزان بالكيلو في خانة «سليم».
 Scale weight {0} kg against a theoretical {1} kg,وزن الميزان {0} كجم مقابل وزن نظري {1} كجم
@@ -4391,7 +4391,7 @@ SP Site,الموقع والتنفيذ
 Logged,مسجلة,SP Supplier Claim
 Sent,مُرسلة,SP Supplier Claim
 Rejected,مرفوضة,SP Supplier Claim
-Case,طلب العميل,SP Station
+Case,ملف العميل,SP Station
 A draft quote of a case.,عرض سعر مسودة لطلب.
 Add Load,إضافة جهاز
 Add at least one load with its watts.,أضف جهازًا واحدًا على الأقل بقدرته بالوات.
@@ -5437,3 +5437,114 @@ This browser cannot record. Open the system in Chrome or Edge.,المتصفح د
 A voice note is in the customer's file.,فيه ملاحظة بالصوت في ملف العميل.
 Only who follows the customer up writes a follow-up.,تسجيل المتابعة لمسؤول المتابعة ومعدّ العرض والأدمن بس.
 Last Follow-up,آخر متابعة
+Review and Confirm the Deposit,مراجعة وتأكيد الدفعة المقدمة
+A payment before it is not paid yet,فيه دفعة قبلها لسه ما اتدفعتش
+A payment before it is not paid yet: why does the work go on?,فيه دفعة قبلها لسه ما اتدفعتش: ليه الشغل هيكمل؟
+Add a Cost,إضافة تكلفة
+Edit the Cost,تعديل التكلفة
+Add or Take Off Items,إضافة أو خصم بنود
+Added during the work,اتضاف أثناء التنفيذ
+Added to the contract: {0},اتضاف على العقد: {0}
+Back to the Projects,رجوع للمشروعات
+Before Stage,قبل مرحلة
+By its date,بتاريخها
+Costs: Estimated and Actual,التكاليف: التقديرية والفعلية
+Delete what was written on this line?,تمسح اللي مكتوب على البند ده؟
+Finished On,تاريخ الانتهاء
+In the site's log: {0},في يومية الموقع: {0}
+Its payment is paid,دفعتها اتدفعت
+Left: {0},باقي: {0}
+Money Taken Off,خصم مبلغ
+No project is found.,مفيش مشروع بالبحث ده.
+No projects yet: a project opens here by itself when its deposit is confirmed.,مفيش مشروعات لسه: المشروع بيفتح هنا لوحده لما الدفعة المقدمة تتأكد.
+Not paid yet before it: {0},لسه ما اتدفعش قبلها: {0}
+Not started yet,لسه ما بدأتش
+Open the Contract,فتح العقد
+Open the Receipt,فتح الإيصال
+Paid before the system,مدفوع قبل السيستم
+Paid to {0} directly,مدفوع لـ {0} مباشرة
+Posted in the books directly,متسجل في الحسابات مباشرة
+Posted on the project in the books: {0},المتسجل على المشروع في الحسابات: {0}
+Project {0},مشروع {0}
+Projects as a List,المشروعات في لستة
+Projects: {0},المشروعات: {0}
+"Search all the years: the customer, the place or the project's number",دوّر في كل السنين: العميل أو المكان أو رقم المشروع
+Take Money Off,خصم مبلغ
+Taken off the contract: {0},اتخصم من العقد: {0}
+The Agreed Way of Payment,طريقة الدفع المتفق عليها
+The Contract,العقد
+The Customer's Payments,دفعات العميل
+The Month's Total,إجمالي الشهر
+The Project's Full Record,السجل الكامل للمشروع
+The Project's Screen,شاشة المشروع
+The Stage's Status,موقف المرحلة
+The Stages of the Work,مراحل التنفيذ
+The Work Now,التنفيذ وصل لفين
+The contract has no payment dates yet.,العقد لسه مفيهوش مواعيد دفع.
+The referrer's commission: {0},عمولة الوسيط: {0}
+Total Agreed,إجمالي المتفق عليه
+Went on before the payment: {0},كمّل قبل الدفعة: {0}
+Went On Before the Payment,كمّل قبل الدفعة
+Write the Actual,كتابة الفعلي
+Work Started,شغالة
+Stage Finished,خلصت
+Not Needed Here,مش محتاجها
+Started,شغالة
+Skipped,مش محتاجها
+Started On,تاريخ البداية
+See Photos,يشوف الصور
+Line of the Estimate,بند التكلفة التقديرية
+SP Project Stage,مرحلة مشروع
+SP Project Cost,تكلفة مشروع
+{0} lines have no actual cost yet: the profit counts them by their estimate.,{0} بند لسه ما اتكتبتش تكلفته الفعلية: الربح حاسبهم بالتقديري.
+{0} waits to be confirmed,{0} مستني التأكيد
+A payment due before this stage is not paid yet: write why the work goes on without it.,فيه دفعة قبل المرحلة دي لسه ما اتدفعتش: اكتب ليه الشغل هيكمل من غيرها.
+Choose the stage from the list.,اختار المرحلة من القايمة.
+Choose the stage's status from the list.,اختار موقف المرحلة من القايمة.
+Only the contracts team changes the payment terms.,طريقة الدفع بيعدلها مسؤول العقود والأدمن بس.
+Project {0} is cancelled.,المشروع {0} ملغي.
+The payment before the stage,الدفعة اللي قبل المرحلة
+The payment due on {0} is before the stage: {1},الدفعة المستحقة يوم {0} قبل مرحلة: {1}
+The project has this stage already.,المرحلة دي موجودة في المشروع.
+This line is not in the project's costs.,البند ده مش في تكاليف المشروع.
+This payment is not in the project's contract.,الدفعة دي مش في عقد المشروع.
+What was paid cannot be below zero.,المدفوع ما ينفعش يكون أقل من صفر.
+Write what the added cost is for.,اكتب التكلفة المضافة دي بتاعة إيه.
+You do not see the project's costs.,تكاليف المشروع مش ظاهرة ليك.
+You do not see this file of the project.,الملف ده مش ظاهر ليك.
+You do not write the stages of the projects.,مراحل المشروع مش من صلاحياتك.
+The stage of the work this payment is due before (the project's screen).,مرحلة التنفيذ اللي الدفعة دي مطلوبة قبلها (شاشة المشروع).
+Add an Item,إضافة بند
+Add an Item: {0},إضافة بند: {0}
+An Item on the System,بند موجود على السيستم
+Leave it empty to write a new item.,سيبها فاضية علشان تكتب بند جديد.
+The New Item's Name,اسم البند الجديد
+Added to {0},اتضاف في {0}
+Added to the price list,اتضاف في لستة الأسعار
+From This Table Only,من الجدول ده بس
+"The Whole Item, from the System",البند كله من السيستم
+Delete an Item,حذف بند
+Delete It,الحذف
+"Delete {0} with its prices, from every table and from the system? If a quote or an order has it, it stays there and is hidden from new ones.",تمسح {0} بأسعاره من كل الجداول ومن السيستم؟ لو موجود في عرض سعر أو أمر قبل كده، هيفضل فيه، ومش هيظهر في الجديد.
+"Off the price list, and kept in its old quotes",اتشال من اللستة، وفاضل في العروض القديمة
+The item is deleted,البند اتمسح
+"Write the new item's name, group and unit.",اكتب اسم البند الجديد ومجموعته ووحدته.
+"{0} is on the system already, with the code {1}: choose it.",{0} موجود على السيستم بالكود {1}: اختاره من القايمة.
+All the Years,كل السنين
+The Total of {0},إجمالي سنة {0}
+The Total of All the Years,إجمالي كل السنين
+Total Expected Profit,إجمالي الأرباح المتوقعة
+{0}% of the agreed,{0}% من المتفق عليه
+Projects Count,عدد المشروعات
+New Requests: {0},طلبات جديدة: {0}
+Open: {0},مفتوح: {0}
+Accepted: {0},مقبول: {0}
+Refused: {0},مرفوض: {0}
+"The deposit is recorded, and waits for the admin to confirm it: then the project opens in the projects.",الدفعة المقدمة متسجلة ومستنية تأكيد الأدمن، وبعدها المشروع بيفتح في «المشروعات».
+"The customer accepted. Record the deposit, and when it is confirmed the project opens in the projects.",العميل وافق. سجّل الدفعة المقدمة، ولما تتأكد المشروع بيفتح لوحده في «المشروعات».
+Change the Request's Data,تعديل بيانات الطلب
+The Request's Data,بيانات الطلب
+Who Works on It,مين شغال عليه
+Change Who Is Responsible,تغيير المسؤول
+Who Follows Up with Them,مين بيتابع معاه
+Hand Over the Follow-up,تسليم المتابعة لزميل

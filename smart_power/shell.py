@@ -27,7 +27,14 @@ EVERYONE = None
 GROUP_ROLES = {
 	"Smart Power": EVERYONE,
 	"Follow-up": ("SP Customer Followup", "SP Followup All", "SP Collection Officer", *ADMIN),
-	"Quotes": ("SP Quote Creator", "SP System Designer", "SP Followup All", "SP Pricing Manager", *ADMIN),
+	"Quotes": (
+		"SP Quote Creator",
+		"SP System Designer",
+		"SP Customer Followup",  # the customer's file is there only (Eng. Mohamed, 28-12-2026)
+		"SP Followup All",
+		"SP Pricing Manager",
+		*ADMIN,
+	),
 	"Requests & Customers": (
 		"SP Lead Intake",
 		"SP Customer Followup",
@@ -119,6 +126,7 @@ ITEM_ROLES = {
 # (group, item label) hidden from everyone, the admin too: screens the company does not use now
 # (Eng. Mohamed, 24-12-2026). The screens and their data stay; take a line out to show it again.
 HIDDEN_ITEMS = (
+	("Requests & Customers", "Cases"),  # each request is read in «عروض الأسعار» (28-12-2026)
 	("Requests & Customers", "Campaigns"),
 	("Requests & Customers", "Import Leads"),
 	("Requests & Customers", "Media Library"),

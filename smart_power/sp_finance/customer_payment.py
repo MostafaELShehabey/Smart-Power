@@ -223,6 +223,10 @@ def post_confirmed(doc) -> str:
 	doc.db_set({"status": CONFIRMED, "confirmed_by": frappe.session.user})
 	_close_tasks(doc)
 	_refresh(doc)
+	if doc.receipt_photo:
+		from smart_power.sp_sales.case_archive import queue_project_files
+
+		queue_project_files(doc.case)  # a copy of the receipt in the customer's file
 	owner = frappe.db.get_value(STATION, doc.station, "collection_owner") if doc.station else None
 	_notify(
 		doc,

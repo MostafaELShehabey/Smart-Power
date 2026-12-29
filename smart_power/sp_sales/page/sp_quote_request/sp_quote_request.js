@@ -204,37 +204,9 @@ class SPQuoteRequest {
 		if (!system_type) return;
 		const { message: fields } = await frappe.call(`${SP_QR_API}.get_request_fields`, { system_type });
 		if (!fields || !fields.length) return;
-		const arabic = frappe.boot.lang === "ar";
-		const label = (f) => (arabic && f.label_ar ? f.label_ar : __(f.label || f.fieldname));
 		this.details = new frappe.ui.FieldGroup({
 			parent: area,
-			fields: fields.map((f) =>
-				f.fieldtype === "Load Table"
-					? {
-							fieldname: "loads",
-							fieldtype: "Table",
-							label: label(f),
-							reqd: f.reqd,
-							in_place_edit: true,
-							data: [],
-							fields: [
-								{ fieldname: "device", fieldtype: "Data", label: __("Device"), in_list_view: 1, reqd: 1 },
-								{ fieldname: "qty", fieldtype: "Int", label: __("Qty"), in_list_view: 1, default: 1 },
-								{ fieldname: "watts", fieldtype: "Float", label: __("Watts"), in_list_view: 1 },
-								{ fieldname: "day_hours", fieldtype: "Float", label: __("Day Hours"), in_list_view: 1 },
-								{ fieldname: "night_hours", fieldtype: "Float", label: __("Night Hours"), in_list_view: 1 },
-							],
-					  }
-					: {
-							fieldname: f.fieldname,
-							fieldtype: f.fieldtype,
-							options: f.options,
-							// required unless another field is filled: the pump power, when the flow is given
-							reqd: f.reqd && !f.reqd_unless ? 1 : 0,
-							mandatory_depends_on: f.reqd && f.reqd_unless ? `eval:!doc.${f.reqd_unless}` : undefined,
-							label: label(f),
-					  }
-			),
+			fields: sp.sales.request_fields(fields),
 		});
 		this.details.make();
 	}
@@ -319,7 +291,7 @@ class SPQuoteRequest {
 			freeze_message: __("Saving the request…"),
 		});
 		frappe.show_alert({ message: __("Request {0} saved", [r.case]), indicator: "green" });
-		frappe.set_route("Form", "SP Case", r.case);
+		sp.sales.open_case(r.case);
 	}
 
 	// Optional photos: uploaded as private files now, attached to the case when it is saved.

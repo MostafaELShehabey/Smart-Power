@@ -1,7 +1,7 @@
 // «عروض الأسعار» (the quotes register, Eng. Mohamed, 24-12-2026): the quotes of each year by the month they
-// were opened in, the newest first, the open and the closed together, and buttons that leave only the
-// open, the late, the accepted or the refused. Over the last year's months: the customers' requests that
-// have no quote yet, to be taken and quoted, and what is still open of the years before. A quote opens on
+// were opened in, the newest first, the open and the closed together, with the customers' requests that
+// have no quote yet, to be taken and quoted. The months are closed, and each says how many of it are new
+// requests, late, open, accepted or refused: a press on a number opens the month on them only. A quote opens on
 // the customer's file: its steps, the price analysis sheet, the quotes, the photos, whatever was
 // uploaded. It is done, followed up and closed from there. The rules and who sees which file are on
 // the server (smart_power.sp_sales.quotes_register).
@@ -9,20 +9,24 @@
 //     sp-quotes-register                 the last year
 //     sp-quotes-register/<year>          a year
 //     sp-quotes-register/quote/<name>    a quote
+//     sp-quotes-register/case/<name>     a customer's request: its quote, or its own file until it has one
 const SP_QR = "sp-quotes-register";
 const SP_QR_API = "smart_power.sp_sales.quotes_register";
 const SP_QR_QUEUE = "smart_power.sp_sales.quote_queue"; // the requests: taking, asking, starting a quote
+const SP_QR_FILE = "smart_power.sp_sales.request_file"; // a request's data, read and changed from here
 const SP_QR_QUOTE = "quote";
+const SP_QR_CASE = "case";
 const SP_QR_OVERDUE = "Overdue"; // the dashboard's "requests over 24 h" opens on these
 const SP_QR_NOT_SENT = ["Quote", "Send"]; // the steps of a request before its quote is sent
-// one screen for all the quotes, and what is left of them by where they are (Eng. Mohamed, 27-12-2026)
+// the years are the one division; what a month holds is on its line, closed (Eng. Mohamed, 28-12-2026)
 const SP_QR_ALL = "all";
-const SP_QR_FILTERS = [
-	[SP_QR_ALL, "All"],
-	["open", "Still Open"],
-	["late", "Late Quotes"],
-	["accepted", "Accepted Quotes"],
-	["refused", "Refused Quotes"],
+const SP_QR_MARKS = [
+	["request", "📥", "New Requests: {0}"],
+	["late", "🚩", "Late: {0}"],
+	["open", "", "Open: {0}"],
+	["accepted", "", "Accepted: {0}"],
+	["refused", "", "Refused: {0}"],
+	[SP_QR_ALL, "", "Quotes: {0}"],
 ];
 const SP_QR_TYPING_MS = 400; // sp-allow-number: the search waits for the typing to stop
 const SP_QR_MONTHS = [
@@ -89,7 +93,6 @@ const SP_QR_WAY = [
 const SP_QR_LISTS = [
 	["Customer", "Customers"],
 	["Lead", "Leads"],
-	["SP Case", "All Requests"],
 	["Quotation", "All Quotations", { sp_is_latest: 1 }],
 ];
 // what is typed and what is written, in one spelling (as search_key on the server): أحمد finds احمد
@@ -115,9 +118,7 @@ frappe.pages[SP_QR].on_page_show = function (wrapper) {
 	const view = frappe.route_options && frappe.route_options.view;
 	frappe.route_options = null;
 	if (!wrapper.sp_quotes_register) return;
-	const register = wrapper.sp_quotes_register;
-	if (view === SP_QR_OVERDUE) register.filter = SP_QR_OVERDUE;
-	else if (register.filter === SP_QR_OVERDUE) register.filter = SP_QR_ALL; // the dashboard's only
+	wrapper.sp_quotes_register.overdue = view === SP_QR_OVERDUE; // the dashboard's only
 	wrapper.sp_quotes_register.show();
 };
 
@@ -125,8 +126,9 @@ class SPQuotesRegister {
 	constructor(page) {
 		this.page = page;
 		this.search = "";
-		this.filter = SP_QR_ALL;
+		this.overdue = false; // only the requests past their hours and not sent yet, of all the years
 		this.folded = {}; // the months the user opened or closed, kept while the page is open
+		this.picks = {}; // the number pressed on a month's line, kept the same way
 		this.looks = {}; // what is searched for in a tab or in one group of it, kept the same way
 		$(`<style>
 			.sp-qr-years { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
@@ -136,9 +138,16 @@ class SPQuotesRegister {
 			.sp-qr-month { border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 10px; overflow-x: auto; }
 			.sp-qr-month-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-inline-end: 12px;
 				background: var(--subtle-fg); border-inline-start: 4px solid #f2a23a; }
-			.sp-qr-fold { display: flex; flex: 1; align-items: center; gap: 10px; border: 0; padding: 12px 16px;
+			.sp-qr-fold { display: flex; align-items: center; gap: 10px; border: 0; padding: 12px 16px;
 				font-weight: bold; color: #1f4678; background: none; text-align: start; }
-			.sp-qr-fold .sp-qr-count { margin-inline-start: auto; color: var(--text-muted); font-size: 12px; }
+			.sp-qr-count { color: var(--text-muted); font-size: 12px; }
+			.sp-qr-marks { display: flex; flex: 1; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
+			.sp-qr-marks .btn { border-radius: 14px; font-weight: bold; }
+			.sp-qr-marks .btn.late { color: #c0392b; }
+			.sp-qr-marks .btn.open { color: #1f4678; }
+			.sp-qr-marks .btn.accepted { color: #1e7e34; }
+			.sp-qr-marks .btn.active { background: #f2a23a; color: #1f4678; }
+			.sp-qr-part { padding: 8px 16px; font-weight: bold; color: #1f4678; }
 			.sp-qr table { margin: 0; }
 			.sp-qr table th { white-space: nowrap; }
 			.sp-qr table td { vertical-align: middle; }
@@ -151,11 +160,12 @@ class SPQuotesRegister {
 			.sp-qr-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 			.sp-qr-step bdi[dir="ltr"] { white-space: nowrap; }
 			.sp-qr-missing { display: flex; flex-wrap: wrap; gap: 4px; }
-			.sp-qr-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
-			.sp-qr-filters .btn { border-radius: 16px; }
-			.sp-qr-filters .btn.btn-default.active { background: #f2a23a; color: #1f4678; font-weight: bold; }
-			.sp-qr-filters .sp-qr-look { margin-inline-start: auto; }
+			.sp-qr-years { align-items: center; }
+			.sp-qr-years .btn small { font-weight: normal; }
+			.sp-qr-years .sp-qr-look { margin-inline-start: auto; }
 			.sp-qr-late { color: #c0392b; font-size: 12px; font-weight: bold; margin-top: 4px; }
+			.sp-qr-deposit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;
+				padding: 14px 18px; margin-bottom: 12px; border: 2px solid #f2a23a; border-radius: 8px; font-weight: bold; color: #1f4678; }
 			.sp-qr-now { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 12px; }
 			.sp-qr-now.late { border: 2px solid #c0392b; color: #c0392b; font-weight: bold; }
 			.sp-qr-step { color: var(--text-muted); font-size: 12px; margin-top: 4px; }
@@ -184,13 +194,14 @@ class SPQuotesRegister {
 	show() {
 		const [, first, second] = frappe.get_route();
 		if (first === SP_QR_QUOTE && second) return this.show_quote(second);
+		if (first === SP_QR_CASE && second) return this.show_case(second);
 		return this.show_year(first);
 	}
 
-	async get(method, args) {
+	async get(method, args, api = SP_QR_API) {
 		// only the last screen asked for is drawn: an answer that comes late is left
 		const asked = (this.asked = {});
-		const { message } = await frappe.call({ method: `${SP_QR_API}.${method}`, args });
+		const { message } = await frappe.call({ method: `${api}.${method}`, args });
 		return asked === this.asked ? message : null;
 	}
 
@@ -220,7 +231,8 @@ class SPQuotesRegister {
 		const $list = $("<div></div>").appendTo(this.$body);
 		this.again = () => this.show_year(year);
 		const load = async () => {
-			const data = await this.get("register", { year: cint(year) || null, search: this.search });
+			const waiting = this.overdue && !this.search ? 1 : 0;
+			const data = await this.get("register", { year: cint(year) || null, search: this.search, waiting });
 			if (data) this.draw_year($list.empty(), data);
 		};
 		$search.on("input", () => {
@@ -234,52 +246,47 @@ class SPQuotesRegister {
 	draw_year($list, data) {
 		this.groups = [];
 		this.tab = `tab-${data.year}`;
-		if (!this.search) {
-			const $years = $(`<div class="sp-qr-years"></div>`).appendTo($list);
-			data.years.forEach((y) =>
-				$(`<button type="button" class="btn btn-default"></button>`)
-					.toggleClass("active", y === data.year)
-					.text(y)
-					.on("click", () => frappe.set_route(SP_QR, String(y)))
-					.appendTo($years)
-			);
-		}
-		this.draw_filters($list, data);
+		if (!this.search) this.draw_years($list, data);
 		this.$none = $(`<div class="text-muted p-4"></div>`).text(__("No quotes here.")).hide().appendTo($list);
-		if (data.requests.length) this.draw_requests($list, data.requests);
-		if (data.older.length) this.draw_older($list, data.older);
-		// a year opens on its last month
-		data.months.forEach((m, i) => this.draw_month($list, m, i === 0));
+		data.months.forEach((m) => this.draw_month($list, m));
 		this.look();
 	}
 
-	// all of them, or only those still open, late, accepted or refused, each with its number
-	draw_filters($list, data) {
-		const $filters = $(`<div class="sp-qr-filters"></div>`).appendTo($list);
-		const quotes = [...data.older, ...data.months.flatMap((m) => m.quotes)];
-		const marks = [...data.requests.map((r) => this.request_marks(r)), ...quotes.map((q) => this.quote_marks(q))];
-		const filters = [...SP_QR_FILTERS];
-		// the dashboard opens on what is past its hours and not sent yet
-		if (this.filter === SP_QR_OVERDUE) filters.push([SP_QR_OVERDUE, "Late Requests"]);
-		filters.forEach(([key, name]) => {
-			const count = marks.filter((m) => m.includes(key)).length;
-			const flag = [SP_QR_OVERDUE, "late"].includes(key) && count ? "🚩 " : "";
-			$(`<button type="button" class="btn btn-default btn-sm"></button>`)
-				.text(`${flag}${__(name)} (${count})`)
-				.toggleClass("active", key === this.filter)
-				.attr("aria-pressed", String(key === this.filter))
-				.on("click", (e) => {
-					this.filter = key;
-					$filters.find(".btn").removeClass("active").attr("aria-pressed", "false");
-					$(e.currentTarget).addClass("active").attr("aria-pressed", "true");
-					this.look();
+	// the years, each with what is open and late in it, and the search in the one that is open
+	draw_years($list, data) {
+		const $years = $(`<div class="sp-qr-years"></div>`).appendTo($list);
+		data.years.forEach((y) => {
+			const { quotes, requests, open, late } = data.counts[y];
+			const $year = $(`<button type="button" class="btn btn-default"></button>`)
+				.toggleClass("active", y === data.year)
+				.text(`${y} (${quotes}) `)
+				.on("click", () => {
+					this.overdue = false;
+					// the year that is open already is drawn again: the dashboard's view is over
+					if (String(this.from || "") === String(y)) this.again();
+					else frappe.set_route(SP_QR, String(y));
 				})
-				.appendTo($filters);
+				.appendTo($years);
+			const waits = [
+				requests && `📥 ${requests}`,
+				open && __("Open: {0}", [open]),
+				late && `🚩 ${__("Late: {0}", [late])}`,
+			].filter(Boolean);
+			if (waits.length) $("<small></small>").text(waits.join(" · ")).appendTo($year);
 		});
-		if (!this.search && data.year) this.look_box(this.tab, data.year).appendTo($filters);
+		if (data.year) this.look_box(this.tab, data.year).appendTo($years);
+		if (!this.overdue) return;
+		$(`<button type="button" class="btn btn-default active"></button>`)
+			.text(`🚩 ${__("Late Requests")} ✕`)
+			.attr("title", __("Show All"))
+			.on("click", () => {
+				this.overdue = false;
+				this.again();
+			})
+			.appendTo($years);
 	}
 
-	// the buttons a row is shown under
+	// the numbers of its month a row is counted in
 	quote_marks(q) {
 		const late = !!(q.now && q.now.late);
 		return [
@@ -293,7 +300,7 @@ class SPQuotesRegister {
 	}
 
 	request_marks(r) {
-		return [SP_QR_ALL, "open", ...(r.state === SP_QR_OVERDUE ? ["late", SP_QR_OVERDUE] : [])];
+		return ["request", ...(r.state === SP_QR_OVERDUE ? ["late", SP_QR_OVERDUE] : [])];
 	}
 
 	// a search in one tab, or in one month of it: only its own rows, as they are typed
@@ -309,25 +316,34 @@ class SPQuotesRegister {
 	}
 
 	look() {
-		// the search in all the years shows whatever it found, of the kind chosen
+		// the search in all the years shows whatever it found
 		const all = this.search ? "" : sp_qr_key(this.looks[this.tab]);
-		const filtered = this.filter !== SP_QR_ALL;
 		let any = false;
 		this.groups.forEach((g) => {
 			const own = this.search ? "" : sp_qr_key(this.looks[g.key]);
+			const pick = this.overdue ? SP_QR_OVERDUE : this.picks[g.key];
 			let found = 0;
-			g.$table.find("tbody tr").each((i, tr) => {
-				const text = $(tr).data("look");
-				const shown = text.includes(all) && text.includes(own) && $(tr).data("marks").includes(this.filter);
-				$(tr).toggle(shown);
-				if (shown) found += 1;
+			g.$parts.each((_i, part) => {
+				let here = 0;
+				$(part)
+					.find("tbody tr")
+					.each((_j, tr) => {
+						const text = $(tr).data("look");
+						const marked = !pick || $(tr).data("marks").includes(pick);
+						const shown = marked && text.includes(all) && text.includes(own);
+						$(tr).toggle(shown);
+						if (shown) here += 1;
+					});
+				$(part).toggle(here > 0);
+				found += here;
 			});
-			const looking = !!(all || own || filtered);
-			g.$count.text(looking ? __("Found {0} of {1}", [found, g.rows]) : g.count);
-			const kept = found > 0 || !!own || !(all || filtered);
+			const looking = !!(all || own);
+			g.$count.text(looking ? __("Found {0} of {1}", [found, g.rows]) : "");
+			g.$marks.find(".btn").each((_i, b) => $(b).toggleClass("active", !this.overdue && $(b).data("mark") === pick));
+			const kept = found > 0 || !!own || !(all || this.overdue);
 			any = any || kept;
 			g.$group.toggle(kept); // the months without any are left out
-			g.fold(looking || g.open());
+			g.fold(looking || this.overdue || g.open());
 		});
 		this.$none.toggle(!any);
 	}
@@ -338,56 +354,55 @@ class SPQuotesRegister {
 		$tr.data("look", sp_qr_key(texts.filter(Boolean).join(" | ")));
 	}
 
-	draw_month($list, m, open_first) {
-		const title = ["", `${__(SP_QR_MONTHS[m.month - 1])} ${m.year}`];
-		this.draw_quotes($list, `${m.year}-${m.month}`, title, m.quotes, open_first);
-	}
-
-	// what is not finished of the years before is not left in them
-	draw_older($list, quotes) {
-		this.draw_quotes($list, "older", ["⏳ ", __("Still Open From the Years Before")], quotes, true);
-	}
-
-	draw_quotes($list, key, title, quotes, open_first) {
-		const late = quotes.filter((q) => q.now && q.now.late).length;
-		const count = `${late ? `🚩 ${__("Late: {0}", [late])} · ` : ""}${__("Quotes: {0}", [quotes.length])}`;
-		this.draw_group($list, key, title, count, this.quotes_table(quotes), open_first);
-	}
-
-	draw_requests($list, requests) {
-		const late = requests.filter((r) => r.state === SP_QR_OVERDUE).length;
-		this.draw_group(
-			$list,
-			"requests",
-			["📥 ", __("New Requests, No Quote Made Yet")],
-			`${late ? `🚩 ${__("Late: {0}", [late])} · ` : ""}${__("Requests: {0}", [requests.length])}`,
-			this.requests_table(requests),
-			true
-		);
-	}
-
-	// a table under a heading that opens and closes it
-	draw_group($list, key, [sign, title], count, $table, open_first) {
-		const open = () => (this.search ? true : this.folded[key] ?? open_first);
+	// a month's line, closed: its numbers are read from outside, and the arrow opens all of it
+	draw_month($list, { year, month, requests, quotes }) {
+		const key = `${year}-${month}`;
+		const title = `${__(SP_QR_MONTHS[month - 1])} ${year}`;
+		const open = () => !!this.search || !!this.folded[key];
 		const $month = $(`<div class="sp-qr-month"></div>`).appendTo($list);
 		const $bar = $(`<div class="sp-qr-month-head"></div>`).appendTo($month);
 		const $head = $(`<button type="button" class="sp-qr-fold"></button>`).appendTo($bar);
 		const $sign = $("<span></span>").appendTo($head);
-		$("<span></span>").text(`${sign}${title}`).appendTo($head);
-		const $count = $(`<span class="sp-qr-count"></span>`).text(count).appendTo($head);
-		const short = key === "requests" ? __("the new requests") : title;
-		if (!this.search) this.look_box(key, short).appendTo($bar);
-		$table.appendTo($month);
+		$("<span></span>").text(title).appendTo($head);
+		const $marks = $(`<div class="sp-qr-marks"></div>`).appendTo($bar);
+		const $count = $(`<span class="sp-qr-count"></span>`).appendTo($marks);
+		if (!this.search) this.look_box(key, title).appendTo($bar);
+		const $inside = $("<div></div>").appendTo($month);
+		const part = (heading, $table) =>
+			$("<div></div>")
+				.append(heading ? $(`<div class="sp-qr-part"></div>`).text(heading) : "", $table)
+				.appendTo($inside);
+		if (requests.length) part(`📥 ${__("New Requests, No Quote Made Yet")}`, this.requests_table(requests));
+		if (quotes.length) part(requests.length ? __("Quotes") : "", this.quotes_table(quotes));
 		const fold = (shown) => {
 			$sign.text(shown ? "▾" : "◂");
 			$head.attr("aria-expanded", String(shown));
-			$table.toggle(shown);
+			$inside.toggle(shown);
 		};
-		fold(open());
-		const rows = $table.find("tbody tr").length;
-		this.groups.push({ key, $group: $month, $table, $count, count, rows, fold, open });
+		const marks = [...requests.map((r) => this.request_marks(r)), ...quotes.map((q) => this.quote_marks(q))];
+		SP_QR_MARKS.forEach(([mark, sign, words]) => {
+			const count = marks.filter((m) => m.includes(mark)).length;
+			if (!count) return;
+			$(`<button type="button" class="btn btn-default btn-xs"></button>`)
+				.addClass(mark)
+				.data("mark", mark)
+				.text(`${sign} ${__(words, [count])}`.trim())
+				.on("click", () => {
+					// pressed again, or «all of them»: the whole month
+					const same = this.picks[key] === mark || mark === SP_QR_ALL;
+					if (same) delete this.picks[key];
+					else this.picks[key] = mark;
+					this.folded[key] = true;
+					this.look();
+				})
+				.appendTo($marks);
+		});
+		this.groups.push({ key, $group: $month, $parts: $inside.children(), $marks, $count, rows: marks.length, fold, open });
 		$head.on("click", () => {
 			this.folded[key] = $head.attr("aria-expanded") !== "true";
+			// the arrow gives all of the month
+			if (this.folded[key]) delete this.picks[key];
+			this.look();
 			fold(this.folded[key]);
 		});
 	}
@@ -437,7 +452,7 @@ class SPQuotesRegister {
 			this.found_by($tr, this.request_marks(r), r.customer_name, r.name, r.mobile, r.system_type, r.requested_by_name, r.taken_by, r.follow_up_owner_name);
 			this.request_actions($(`<div class="sp-qr-actions"></div>`).appendTo(this.cell($tr)), r);
 			if (r.can_open) {
-				$tr.addClass("sp-qr-row").on("click", () => frappe.set_route("Form", "SP Case", r.name));
+				$tr.addClass("sp-qr-row").on("click", () => frappe.set_route(SP_QR, SP_QR_CASE, r.name));
 			}
 		});
 		return $table;
@@ -587,6 +602,12 @@ class SPQuotesRegister {
 			};
 			if (q.can_send) button(`📤 ${__("Send to Customer")}`, "btn-primary").on("click", send(false));
 			if (q.can_mark_sent) button(`✔ ${__("Sent to the Customer")}`, "btn-default").on("click", send(true));
+			if (q.can_deposit || q.deposit) {
+				button(this.deposit_label(q), "btn-primary").on("click", (e) => {
+					e.stopPropagation();
+					this.deposit(q, () => this.again());
+				});
+			}
 			button(`📁 ${__("Customer's File")}`, "btn-default"); // the row opens it
 			$tr.on("click", () => frappe.set_route(SP_QR, SP_QR_QUOTE, q.name));
 		});
@@ -682,6 +703,13 @@ class SPQuotesRegister {
 			press.sent = () => this.ask_sent(q, again);
 			button(`✔ ${__("Sent to the Customer")}`, () => sp.sales.send_quote(q.name, 0, again, true));
 		}
+		if (q.can_deposit || q.deposit) {
+			press.closed = () => this.deposit(q, again); // «accepted, waiting for the deposit»
+			button(this.deposit_label(q), press.closed).addClass("btn-primary");
+		}
+		if (q.project && q.project.can_pay) {
+			button(`💰 ${__("Record Payment")}`, () => smart_power.record_payment_dialog({ station: q.project.station }, again)).addClass("btn-primary");
+		}
 		if (q.can_ask) button(__("What Does It Need?"), () => this.ask_for(q.case));
 		if (q.can_follow) {
 			press.followed = () => sp.sales.log_call_dialog(q.case, again);
@@ -691,9 +719,13 @@ class SPQuotesRegister {
 			button(__("The Customer Wants a Change"), () => this.ask_change(q, again));
 		}
 		if (q.can_version) button(__("Make the Changed Version"), () => this.new_version(q));
+		if (q.project && (frappe.boot.page_info || {})["sp-projects"]) {
+			button(`🏗 ${__("The Project's Screen")}`, () => frappe.set_route("sp-projects", "project", q.project.station));
+		}
 		if (q.project && q.project.can_change) {
 			button(__("Change in Execution"), () => frappe.new_doc("SP Change Order", { station: q.project.station }));
 		}
+		this.request_buttons(q, again, button);
 		if (q.can_close) {
 			press.closed = () => this.close_quote(q, again);
 			button(__("Close the Quote"), press.closed);
@@ -702,6 +734,7 @@ class SPQuotesRegister {
 		this.$body.empty();
 		this.draw_way(q);
 		this.draw_facts(q);
+		this.draw_request(q);
 		this.draw_followups(q);
 		if (q.project) this.draw_changes(q.project);
 		this.heading(__("Dates"));
@@ -715,6 +748,198 @@ class SPQuotesRegister {
 			sp.outside_quote.just_saved = null;
 			if (q.can_mark_sent) this.ask_sent(q, again);
 		}
+	}
+
+	// --- a request with no quote yet: the customer's file all the same (Eng. Mohamed, 28-12-2026) ---
+
+	async show_case(name) {
+		this.page.clear_inner_toolbar();
+		this.$body.empty();
+		const q = await this.get("case_file", { case: name }, SP_QR_FILE);
+		if (!q) return;
+		if (q.quote) {
+			// its quote is made: the way back is to the list, not to here
+			frappe.route_flags.replace_route = true;
+			return frappe.set_route(SP_QR, SP_QR_QUOTE, q.quote);
+		}
+		this.presses = {};
+		this.page.set_title(`${__("Customer's File")}: ${q.customer}`);
+		const again = () => this.show_case(name);
+		this.again = again;
+		const button = (label, press) => this.page.add_inner_button(label, press);
+		button(__("Back"), () => frappe.set_route(SP_QR, ...(this.from ? [this.from] : [])));
+		if (q.can_act) button(__("Start the Quote"), () => this.start_quote(name)).addClass("btn-primary");
+		if (q.can_take) button(__("Take"), () => this.take(name));
+		if (q.can_act) button(__("What Does It Need?"), () => this.ask_for(name, q.request.missing_fields));
+		if (q.can_follow) button(__("Log a Follow-up"), () => sp.sales.log_call_dialog(name, again));
+		if (q.can_add) button(__("Add Files"), () => this.add_request_files(name, again));
+		if (q.folder) {
+			button(__("The Folder in the Database"), () => {
+				frappe.route_options = { section: q.folder };
+				frappe.set_route("sp-library");
+			});
+		}
+		this.request_buttons(q, again, button);
+		$(`<div class="sp-qr-now mt-3"></div>`)
+			.toggleClass("late", q.late)
+			.text(`${q.late ? "🚩 " : ""}${q.status === "Lost" ? __("Refused") : __(q.creator ? "The quote is being made" : "Nobody took it yet")}`)
+			.appendTo(this.$body);
+		const $facts = $(`<div class="sp-qr-facts"></div>`).appendTo(this.$body);
+		this.fact($facts, "Request Opened On", frappe.datetime.str_to_user(q.opened));
+		this.fact($facts, "Due On", q.due && frappe.datetime.str_to_user(q.due));
+		this.fact($facts, "Request Opened By", q.opener);
+		this.fact($facts, "Quote Made By", q.creator || __("Not made yet"));
+		this.fact($facts, "Followed Up By", q.owner);
+		this.draw_request(q);
+		this.draw_followups(q);
+		this.heading(__("The Files: the price analysis, the quotes and the photos"));
+		this.draw_files(q.files);
+	}
+
+	// what is done on the customer's request, with a quote or before it
+	request_buttons(q, again, button) {
+		if (q.can_edit) button(__("Change the Request's Data"), () => this.edit_request(q.case, again));
+		if (q.to_contract) button(__("Make Contract"), () => sp.sales.make_contract(q.case, q.to_contract));
+		if (q.can_reassign) {
+			button(__("Who Works on It"), () =>
+				this.choose(__("Who Works on It"), [
+					[__("Change Who Is Responsible"), () => sp.sales.reassign(q.case, again)],
+					[__("Who Follows Up with Them"), () => this.pick_followers(q.case, again)],
+				])
+			);
+		}
+		// it is the colleague's then: back to the list
+		if (q.can_hand_over) button(__("Hand Over the Follow-up"), () => sp.sales.hand_over(q.case, () => frappe.set_route(SP_QR)));
+	}
+
+	draw_request({ request, system, can_edit }) {
+		if (!request) return;
+		this.heading(__("The Request's Data"));
+		const $facts = $(`<div class="sp-qr-facts"></div>`).appendTo(this.$body);
+		this.fact($facts, "Mobile", request.mobile, true);
+		if (!system) this.fact($facts, "Kind of Station", request.system); // a quote says it above
+		request.key_data.forEach((line) => $("<div></div>").append($("<bdi></bdi>").text(line)).appendTo($facts));
+		this.fact($facts, "Location", request.location);
+		this.fact($facts, "Payment Method", request.payment);
+		this.fact($facts, "Indicative Price", request.indicative && format_currency(request.indicative));
+		if (request.survey === "Done") this.pill("Site Survey Done", "green").appendTo($facts);
+		else if (request.site_visit_needed || request.survey) this.pill("Site Visit Needed", "orange").appendTo($facts);
+		// what is missing matters until the quote is sent
+		if (can_edit && request.missing_fields.length) {
+			const $missing = $(`<div class="sp-qr-missing mt-2"></div>`).text(`${__("Missing Fields")}: `).appendTo(this.$body);
+			request.missing_fields.forEach((m) => $(`<span class="indicator-pill red"></span>`).text(m).appendTo($missing));
+		}
+		if (request.notes) {
+			$(`<div class="mt-2" style="white-space: pre-wrap"></div>`)
+				.append($("<b></b>").text(`${__("Request Notes")}: `), $("<bdi></bdi>").text(request.notes))
+				.appendTo(this.$body);
+		}
+	}
+
+	fact($facts, label, value, ltr) {
+		if (!value) return;
+		const $value = $("<bdi></bdi>").text(value);
+		if (ltr) $value.attr("dir", "ltr");
+		$("<div></div>")
+			.append($("<span></span>").text(`${__(label)}: `), $("<b></b>").append($value))
+			.appendTo($facts);
+	}
+
+	async edit_request(name, again) {
+		const { message: now } = await frappe.call({
+			method: `${SP_QR_FILE}.request_form`,
+			args: { case: name },
+			freeze: true,
+		});
+		// the request's own fields apart from the answers, whose names the admin chooses
+		const own = (fieldname) => `request__${fieldname}`;
+		const plain = [
+			["location_text", { fieldtype: "Data", label: __("Location") }],
+			[
+				"payment_method",
+				{
+					fieldtype: "Link",
+					options: "SP List Value",
+					label: __("Payment Method"),
+					get_query: () => ({ filters: { list_name: "Financing Type", is_active: 1 } }),
+				},
+			],
+			["site_visit_needed", { fieldtype: "Check", label: __("Site Visit Needed") }],
+			["request_notes", { fieldtype: "Small Text", label: __("Request Notes") }],
+		];
+		const dialog = new frappe.ui.Dialog({
+			title: __("Change the Request's Data"),
+			fields: [
+				...sp.sales
+					.request_fields(now.fields, now.loads)
+					.map((f) => (f.fieldname in now.details ? { ...f, default: now.details[f.fieldname] } : f)),
+				{ fieldtype: "Section Break" },
+				...plain.map(([key, field]) => ({ ...field, fieldname: own(key), default: now[key] })),
+			],
+			primary_action_label: __("Save"),
+			primary_action: async (values) => {
+				const request = { loads: values.loads || [], details: {} };
+				plain.forEach(([key]) => (request[key] = values[own(key)]));
+				now.fields.forEach((f) => (request.details[f.fieldname] = values[f.fieldname]));
+				await frappe.call({
+					method: `${SP_QR_FILE}.save_request`,
+					args: { case: name, request: JSON.stringify(request) },
+					freeze: true,
+				});
+				dialog.hide();
+				again();
+			},
+		});
+		dialog.show();
+	}
+
+	// the colleagues who follow the customer up with the follow-up owner, in the order picked
+	async pick_followers(name, again) {
+		const { message: now } = await frappe.call({ method: `${SP_QR_FILE}.co_followers`, args: { case: name }, freeze: true });
+		const dialog = new frappe.ui.Dialog({
+			title: __("Who Follows Up with Them"),
+			fields: [
+				{
+					fieldname: "users",
+					fieldtype: "MultiSelectList",
+					label: __("Co-followers"),
+					default: now.users,
+					get_data: () => now.team.map((u) => ({ value: u.name, label: u.full_name || u.name, description: "" })),
+				},
+			],
+			primary_action_label: __("Save"),
+			primary_action: async ({ users }) => {
+				await frappe.call({
+					method: `${SP_QR_FILE}.set_co_followers`,
+					args: { case: name, users: JSON.stringify(users || []) },
+					freeze: true,
+				});
+				dialog.hide();
+				again();
+			},
+		});
+		dialog.show();
+	}
+
+	add_request_files(name, again) {
+		new frappe.ui.FileUploader({
+			doctype: "SP Case",
+			docname: name,
+			allow_multiple: true,
+			make_attachments_public: false,
+			on_success: again,
+		});
+	}
+
+	// the accepted quote's deposit: recorded, then confirmed by the admin, which makes its project
+	// (Eng. Mohamed, 28-12-2026)
+	deposit_label(q) {
+		return `💰 ${q.deposit ? __("Review and Confirm the Deposit") : __("Record Deposit")}`;
+	}
+
+	deposit(q, again) {
+		if (q.deposit) return frappe.set_route("Form", "SP Customer Payment", q.deposit);
+		return smart_power.record_payment_dialog({ case_name: q.case, is_deposit: true }, again);
 	}
 
 	// it went from the user's own WhatsApp before, or it goes now (Eng. Mohamed, 26-12-2026)
@@ -807,7 +1032,7 @@ class SPQuotesRegister {
 		SP_QR_WAY.forEach(([part, name]) => {
 			const label = part === "made" && (q.changing || q.version > 1) ? "Changing the Quote" : name;
 			const last = part === "closed" && q.closing;
-			const press = !q.done[part] && this.presses[part];
+			const press = (!q.done[part] || last) && this.presses[part];
 			const $part = $("<div></div>")
 				.toggleClass("done", q.done[part])
 				.toggleClass("now", !!now && now[0] === part)
@@ -822,6 +1047,7 @@ class SPQuotesRegister {
 					.on("keydown", (e) => e.key === "Enter" && press());
 			}
 		});
+		if (q.can_deposit || q.deposit_waits) this.draw_deposit(q);
 		if (q.now) {
 			$(`<div class="sp-qr-now"></div>`)
 				.toggleClass("late", q.now.late)
@@ -834,6 +1060,20 @@ class SPQuotesRegister {
 				.append($("<bdi></bdi>").text([q.refused.reason, q.refused.note].filter(Boolean).join(" - ")))
 				.appendTo(this.$body);
 		}
+	}
+
+	// what takes an accepted quote to the projects, said and pressed in the middle of the file: the button
+	// among the others on top was not found (Eng. Mohamed, 28-12-2026)
+	draw_deposit(q) {
+		const text = q.deposit_waits
+			? __("The deposit is recorded, and waits for the admin to confirm it: then the project opens in the projects.")
+			: __("The customer accepted. Record the deposit, and when it is confirmed the project opens in the projects.");
+		const $box = $(`<div class="sp-qr-deposit"></div>`).append($("<span></span>").text(text)).appendTo(this.$body);
+		if (!this.presses.closed) return;
+		$(`<button type="button" class="btn btn-primary"></button>`)
+			.text(this.deposit_label(q))
+			.on("click", this.presses.closed)
+			.appendTo($box);
 	}
 
 	// the step the customer waits at, on whom, and its day

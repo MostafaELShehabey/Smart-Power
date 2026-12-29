@@ -1,11 +1,12 @@
 """«عروض الأسعار», the quotes by year and month (Eng. Mohamed, 24-12-2026): each year has its months with
-every quote, open and closed together by their day, the newest first. It opens on the last year (27-12-2026:
-one place for all of it, not the open ones in a tab and the year in another), and over its months are
-the customers' requests that have no quote yet, to be taken and quoted, and the quotes of the years
-before that are still open. A quote opens on the customer's file: the price analysis, the quotes, the
+every quote, open and closed together by their day, the newest first, and the customers' requests that
+have no quote yet, to be taken and quoted. It opens on the last year. The years are the one division
+(28-12-2026: not the open ones in a place and the year in another): each year and each closed month
+says how many of it are open and late. A quote opens on the customer's file: the price analysis, the quotes, the
 photos and whatever was uploaded.
 
     register(year, search)      a year's quotes, the last one's first; a search looks in every year
+    register(waiting=1)         what waits in all the years: the dashboard's late requests
     quote(name)                 a quote: its steps, the customer's quotes and files
     finish(name)                its creator says it is done: whoever follows it up is told
     ask_change(name, note)      the customer wants the quote changed: it goes round again
@@ -40,12 +41,13 @@ from frappe.utils import cint, cstr, get_datetime, getdate, now_datetime
 
 from smart_power.sp_core import library as lib
 from smart_power.sp_core.setup.role_catalogue import COST_ROLES
+from smart_power.sp_finance.customer_payment import PAYMENT, PENDING, can_record
 from smart_power.sp_sales import case_archive
 from smart_power.sp_sales.followers import cases_of
 from smart_power.sp_sales.followup import RESULTS, VOICE, WANTS_REVISION, entries, last_entries, may_log
 from smart_power.sp_sales.late import changing_since, positions
 from smart_power.sp_sales.quotation import NEEDS_REPRICING
-from smart_power.sp_sales.quote_queue import OPEN_STATUSES, get_queue
+from smart_power.sp_sales.quote_queue import OPEN_STATUSES, OVERDUE, get_queue
 
 QUOTATION, CASE = "Quotation", "SP Case"
 CANCELLED = DocStatus.cancelled()
@@ -87,31 +89,58 @@ FIELDS = [
 
 
 @frappe.whitelist()
-def register(year: int | str | None = None, search: str | None = None) -> dict:
-	rows = _rows(cstr(search).strip())
-	years = sorted({r.opened.year for r in rows}, reverse=True)
-	last = years[0] if years else None
-	year = cint(year) if cint(year) in years else last
-	shown = rows if search else [r for r in rows if r.opened.year == year]
-	# the work that waits is over the last year's months, however old it is
-	now = bool(search) or year == last
-	older = [r for r in rows if not r.closing and r.opened.year != year] if now and not search else []
-	_progress(shown + older)
-	said = last_entries([r.sp_case for r in shown + older if r.sp_case])
-	for r in shown + older:
-		r.said = said.get(r.sp_case)
+def register(year: int | str | None = None, search: str | None = None, waiting: int = 0) -> dict:
+	search = cstr(search).strip()
+	rows, requests = _rows(search), _requests(search)
+	years = sorted(
+		{r.opened.year for r in rows} | {getdate(r["opened"]).year for r in requests}, reverse=True
+	)
+	year = cint(year) if cint(year) in years else (years[0] if years else None)
+	if search or cint(waiting):
+		year = None
+
+	def in_view(day) -> bool:
+		return year is None or day.year == year
+
+	shown = [r for r in rows if in_view(r.opened) and not (cint(waiting) and r.closing)]
+	# what is not finished of the other years is counted on their buttons
+	unfinished = [r for r in rows if r not in shown and r.closing not in (WON, LOST)]
+	_progress(shown + unfinished)
+	said = last_entries([r.sp_case for r in shown if r.sp_case])
 	months: dict = {}
+
+	def month_of(day) -> dict:
+		return months.setdefault((day.year, day.month), {"requests": [], "quotes": []})
+
+	for r in requests:
+		if in_view(getdate(r["opened"])):
+			month_of(getdate(r["opened"]))["requests"].append(r)
 	for r in shown:  # open and closed together, by their day, the newest first
-		months.setdefault((r.opened.year, r.opened.month), []).append(_shown(r))
+		r.said = said.get(r.sp_case)
+		month_of(r.opened)["quotes"].append(_shown(r))
 	return {
-		"requests": _requests(cstr(search).strip()) if now else [],
-		"older": [_shown(r) for r in older],
 		"years": years,
+		"counts": _counts(rows, requests),
 		"year": year,
-		"months": [
-			{"year": y, "month": m, "quotes": months[(y, m)]} for y, m in sorted(months, reverse=True)
-		],
+		"months": [{"year": y, "month": m, **months[(y, m)]} for y, m in sorted(months, reverse=True)],
 	}
+
+
+def _counts(rows: list, requests: list) -> dict:
+	"""{year: {"quotes", "open", "late", "requests"}}: what a year holds, seen without opening it."""
+	counts: dict = {}
+
+	def add(year: int, *keys) -> None:
+		of_year = counts.setdefault(year, {"quotes": 0, "open": 0, "late": 0, "requests": 0})
+		for key in keys:
+			of_year[key] += 1
+
+	for r in rows:
+		late = (r.now or {}).get("late")
+		add(r.opened.year, "quotes", *(["open"] if not r.closing else []), *(["late"] if late else []))
+	for r in requests:
+		add(getdate(r["opened"]).year, "requests", *(["late"] if r["state"] == OVERDUE else []))
+	return counts
 
 
 def _requests(search: str) -> list:
@@ -203,7 +232,7 @@ def _progress(rows: list) -> None:
 
 	among = {"name": ("in", list(of_case) or [""])}
 	fields = ["name", "creation", "won_on", "lost_on", "status", "intends_to_proceed_on"]
-	fields += ["requested_by", "owner", "mobile", "quote_creator"]
+	fields += ["requested_by", "owner", "mobile", "quote_creator", "accepted_quotation"]
 	asked_by: dict = {}
 	for c in frappe.get_all(CASE, among, fields):
 		asked_by[c.name] = c
@@ -250,6 +279,9 @@ def _progress(rows: list) -> None:
 	at = positions(list(of_case))
 	user, admin = frappe.session.user, lib.is_admin()
 	followed_up = set() if admin else set(cases_of(user))
+	records = can_record()
+	waiting = {"case": ("in", list(of_case) or [""]), "is_deposit": 1, "status": PENDING}
+	pending = dict(frappe.get_all(PAYMENT, waiting, ["case", "name"], as_list=True))
 	for r in rows:
 		request = asked_by.get(r.sp_case) or frappe._dict()
 		r.opener, r.mobile = request.requested_by or request.owner, request.mobile
@@ -290,6 +322,12 @@ def _progress(rows: list) -> None:
 		# the customer may have it before it is marked done here: the same people say so at any time
 		# (Eng. Mohamed, 26-12-2026)
 		r.can_mark_sent = bool(open_draft)
+		# accepted: its deposit is recorded from here (Eng. Mohamed, 28-12-2026), once; the admin then
+		# opens it to confirm it, and the project is made
+		paid = pending.get(r.sp_case)
+		r.can_deposit = bool(r.closing == ACCEPTED and request.accepted_quotation and records and not paid)
+		r.deposit_waits = bool(paid and r.closing == ACCEPTED)
+		r.deposit = paid if admin and r.deposit_waits else None
 
 
 def _change_orders(cases: list[str]) -> list:
@@ -331,6 +369,10 @@ def _shown(r) -> dict:
 		"closing": r.closing,
 		"can_send": r.can_send,
 		"can_mark_sent": r.can_mark_sent,
+		"case": r.sp_case,
+		"can_deposit": r.can_deposit,
+		"deposit": r.deposit,  # recorded, and waiting for the admin
+		"deposit_waits": r.deposit_waits,
 		"mobile": r.mobile,
 		"opener": _name(r.opener),
 		"creator": _name(r.sp_quote_creator),
@@ -409,6 +451,7 @@ def quote(name: str) -> dict:
 def _closed_by(doc, row, versions) -> dict:
 	"""What this user may do on the quote now, and why it was refused."""
 	from smart_power.sp_sales.quotation import _can_approve
+	from smart_power.sp_sales.request_file import of_case
 
 	if not doc.get("sp_case"):
 		return {}
@@ -419,6 +462,7 @@ def _closed_by(doc, row, versions) -> dict:
 	creates = admin or case.quote_creator == frappe.session.user
 	reason = case.lost_reason and frappe.get_cached_value("SP List Value", case.lost_reason, "value_ar")
 	return {
+		**of_case(case),  # its request's data, and who changes them
 		"can_finish": row.step in (MAKING, REVISING) and not cint(row.docstatus) and creates,
 		# what the request still needs: its data or a site survey (quote_queue)
 		"can_ask": creates and case.status in OPEN_STATUSES and not case.quote_sent_at,
@@ -448,6 +492,7 @@ def _project(doc, row) -> dict | None:
 	return {
 		"station": station.name,
 		"agreed": station.agreed_amount,
+		"can_pay": can_record() and station.status != "Cancelled",
 		"can_change": bool(station.sales_order)
 		and station.status not in CLOSED
 		and frappe.has_permission(CHANGE_ORDER, "create"),

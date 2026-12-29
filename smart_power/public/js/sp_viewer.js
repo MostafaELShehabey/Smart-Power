@@ -7,7 +7,7 @@
 // in its list (Eng. Mohamed, 21-12-2026), the keyboard's too, and Esc closes. A press with Ctrl, or the
 // middle button, still opens a new tab; «Download» gives the file itself, to change it in Excel.
 //
-//     sp.view_files([{title, url}], at)      a link to a file does it by itself: data-title names it
+//     sp.view_files([{title, url, type}], at)      a link to a file does it by itself: data-title names it
 frappe.provide("sp");
 
 sp.viewer = {
@@ -162,7 +162,7 @@ sp.view_files = function (list, at = 0) {
 	</div>`).appendTo(document.body));
 	const show = () => {
 		const file = list[at];
-		const type = viewer.type(file.url);
+		const type = file.type || viewer.type(file.url); // a file the server sends by its own address says its type
 		const page = viewer.PAGE.test(type);
 		$viewer.find(".sp-viewer-title").text(file.title);
 		$viewer.find(".sp-viewer-count").text(list.length > 1 ? `${at + 1} / ${list.length}` : "");

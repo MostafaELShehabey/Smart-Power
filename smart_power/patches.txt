@@ -132,3 +132,5 @@ smart_power.patches.quote_senders
 smart_power.patches.suppliers_menu
 smart_power.patches.followup_results
 smart_power.patches.quote_week
+smart_power.patches.projects_screen
+smart_power.patches.no_request_screen

@@ -4,7 +4,7 @@
  "doctype": "Page",
  "icon": "calendar",
  "idx": 0,
- "modified": "2026-12-24 21:00:00.000000",
+ "modified": "2026-12-28 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Sales",
  "name": "sp-quotes-register",
@@ -16,6 +16,9 @@
   },
   {
    "role": "SP System Designer"
+  },
+  {
+   "role": "SP Customer Followup"
   },
   {
    "role": "SP Followup All"

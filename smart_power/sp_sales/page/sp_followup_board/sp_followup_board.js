@@ -165,7 +165,7 @@ class SPFollowupBoard {
 			${line(__("Follow-up Owner"), card.follow_up_owner_name)}
 		</div>`);
 		this.draw_expiry($card, card);
-		$card.on("click", () => frappe.set_route("Form", "SP Case", card.name));
+		$card.on("click", () => sp.sales.open_case(card.name));
 		$card.on("dragstart", (e) => {
 			this.dragging = card;
 			e.originalEvent.dataTransfer.setData("text/plain", card.name);

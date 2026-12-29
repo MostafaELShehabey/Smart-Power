@@ -6,6 +6,7 @@ The folder: عروض الأسعار / <year> / <month> / <customer> - <case>, th
 case's request. A case whose deposit is confirmed is a project: its folder moves by itself to
 عروض الأسعار / مشروعات (Eng. Mohamed, 24-12-2026), and back when the win is undone. It holds:
 - every PDF the customer was sent, each send of each version;
+- a copy of the project's photos, stage by stage, and of the receipts of the customer's payments;
 - every file attached to the case, to its quote versions and to its calls: the Excel sheets,
   the price analysis, the photos, the voice notes;
 - the case file (Case File): the customer and the request, the owners and their changes, every
@@ -31,6 +32,7 @@ from smart_power.sp_core.setup.role_catalogue import COST_ROLES
 
 CASE, QUOTE, SEND_LOG = "SP Case", "Quotation", "SP Quote Send Log"
 CALL, STATION = "SP Call Log", "SP Station"
+PROJECT_STAGE, PAYMENT = "SP Project Stage", "SP Customer Payment"
 ROOT_FOLDER = "solar/عروض أسعار"
 WON, LOST = "Won", "Lost"
 CLOSED = (WON, LOST)
@@ -115,8 +117,45 @@ def _archive(case) -> str | None:
 				if row.attached_to_field == "voice_note":
 					title = "{0} - {1}".format(_("Voice Note"), _stamp(row.creation))
 				_try_copy(case, folder, row.name, PLAIN_KIND, title, getdate(row.creation))
+	_project_files(case, folder)
 	_case_file(case, quotes, folder)
 	return folder
+
+
+def queue_project_files(case: str | None) -> None:
+	"""A copy of the project's photos and receipts in the customer's folder, after this request."""
+	if case:
+		frappe.enqueue(
+			"smart_power.sp_sales.case_archive.copy_project_files",
+			case=case,
+			enqueue_after_commit=True,
+			now=bool(frappe.flags.in_test),
+		)
+
+
+def copy_project_files(case: str) -> None:
+	doc = frappe.get_doc(CASE, case)
+	folder = folder_of(doc)
+	if folder:
+		_project_files(doc, folder)
+
+
+def _project_files(case, folder: str) -> None:
+	"""The photos of the project's stages and the receipts of its payments (Eng. Mohamed, 28-12-2026):
+	they are in «المشروعات», and a copy of them here."""
+	stages = {}
+	stations = frappe.get_all(STATION, {"case": case.name}, pluck="name")
+	for r in frappe.get_all(PROJECT_STAGE, {"station": ("in", stations or [""])}, ["name", "stage"]):
+		stages[r.name] = frappe.db.get_value("SP List Value", r.stage, "value_ar") or r.stage
+	among = {"attached_to_doctype": PROJECT_STAGE, "attached_to_name": ("in", list(stages) or [""])}
+	for f in frappe.get_all("File", among, ["name", "file_name", "creation", "attached_to_name"]):
+		title = "{0} - {1}".format(stages[f.attached_to_name], os.path.splitext(cstr(f.file_name))[0])
+		_try_copy(case, folder, f.name, PLAIN_KIND, title, getdate(f.creation))
+	paid = {"case": case.name, "status": "Confirmed", "receipt_photo": ("is", "set")}
+	for r in frappe.get_all(PAYMENT, paid, ["name", "work_date", "receipt_photo"]):
+		file = frappe.db.get_value("File", {"file_url": r.receipt_photo})
+		title = "{0} {1} - {2}".format(_(lib.RECEIPT_KIND), r.work_date.strftime("%d-%m-%Y"), r.name)
+		_try_copy(case, folder, file, lib.RECEIPT_KIND, title, r.work_date)
 
 
 @frappe.whitelist()

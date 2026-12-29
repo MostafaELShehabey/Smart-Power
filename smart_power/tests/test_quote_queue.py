@@ -111,7 +111,9 @@ class TestQuoteQueue(IntegrationTestCase):
 		# Eng. Mohamed, 24-12-2026: one screen; whoever opened the queue opens the register
 		self.assertFalse(frappe.db.exists("Page", "sp-quote-queue"))
 		roles = {r.role for r in frappe.get_doc("Page", "sp-quotes-register").roles}
-		self.assertLessEqual({"SP Quote Creator", "SP Followup All", "SP Admin", "System Manager"}, roles)
+		self.assertLessEqual(
+			{"SP Quote Creator", "SP Customer Followup", "SP Admin", "System Manager"}, roles
+		)
 
 
 class TestQueueColumns(IntegrationTestCase):

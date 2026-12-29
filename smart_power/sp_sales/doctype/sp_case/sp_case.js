@@ -4,11 +4,6 @@
 // SP Case (SP-46): the rules are on the server (sp_sales/case.py). After the case opens, an
 // owner changes only through "Reassign", which asks for a reason and writes the owner history.
 const SP_REASSIGN_ROLES = ["SP Admin", "System Manager"];
-const SP_OWNERS = [
-	{ fieldname: "follow_up_owner", label: "Follow-up Owner" },
-	{ fieldname: "quote_creator", label: "Quote Creator" },
-	{ fieldname: "requested_by", label: "Requested By" },
-];
 
 // the case's «+ Quotation» starts the quote as the queue does (BUG-24): the request is taken and
 // its draft opens in the Quote Builder, not ERPNext's plain quote form. A later quote is a new
@@ -34,6 +29,14 @@ frappe.ui.form.on("SP Case", {
 		};
 	},
 	refresh(frm) {
+		// the customer's file in «عروض الأسعار» is the one screen (Eng. Mohamed, 28-12-2026)
+		// only the form on the screen: one left behind is refreshed too when its document changes
+		const [view, doctype, name] = frappe.get_route();
+		const on_screen = view === "Form" && doctype === "SP Case" && name === frm.doc.name;
+		if (on_screen && frm.is_new() && (frappe.boot.page_info || {})["sp-quote-request"]) {
+			return frappe.set_route("sp-quote-request");
+		}
+		if (on_screen && !frm.is_new() && sp.sales.open_case(frm.doc.name, true)) return;
 		// after the contract: read-only, with whom the case is now (SP-35)
 		if (frm.doc.__onload?.sp_read_only) {
 			frm.set_intro(frm.doc.__onload.sp_read_only, "orange");
@@ -56,38 +59,9 @@ frappe.ui.form.on("SP Case", {
 			frm.add_custom_button(__("Intends to Proceed"), () => sp.sales.intends_to_proceed(frm.doc.name, () => frm.reload_doc()));
 		}
 		if (frm.is_new() || !SP_REASSIGN_ROLES.some((r) => frappe.user.has_role(r))) return;
-		frm.add_custom_button(__("Reassign"), () => sp_reassign_dialog(frm));
+		frm.add_custom_button(__("Reassign"), () => sp.sales.reassign(frm.doc.name, () => frm.reload_doc()));
 	},
 });
-
-function sp_reassign_dialog(frm) {
-	const dialog = new frappe.ui.Dialog({
-		title: __("Reassign"),
-		fields: [
-			{
-				fieldname: "owner_field",
-				fieldtype: "Select",
-				label: __("Owner"),
-				reqd: 1,
-				default: "follow_up_owner",
-				options: SP_OWNERS.map((o) => ({ value: o.fieldname, label: __(o.label) })),
-			},
-			{ fieldname: "to_user", fieldtype: "Link", label: __("To"), options: "User" },
-			{ fieldname: "reason", fieldtype: "Small Text", label: __("Reason"), reqd: 1 },
-		],
-		primary_action_label: __("Reassign"),
-		primary_action: async (values) => {
-			await frappe.call({
-				method: "smart_power.sp_sales.case.reassign",
-				args: { case: frm.doc.name, ...values },
-				freeze: true,
-			});
-			dialog.hide();
-			frm.reload_doc();
-		},
-	});
-	dialog.show();
-}
 
 // Quote history (SP-61): every version, its status and total, and the PDF of every send.
 async function sp_quote_history(frm) {
@@ -222,33 +196,9 @@ async function sp_hand_over_button(frm) {
 		case: frm.doc.name,
 	});
 	if (!opts.allowed) return;
-	frm.add_custom_button(__("Hand over"), () => {
-		const dialog = new frappe.ui.Dialog({
-			title: __("Hand over"),
-			fields: [
-				{
-					fieldname: "to_user",
-					fieldtype: "Select",
-					label: __("To"),
-					reqd: 1,
-					options: opts.users,
-				},
-				{ fieldname: "note", fieldtype: "Small Text", label: __("Note") },
-			],
-			primary_action_label: __("Hand over"),
-			primary_action: async (values) => {
-				await frappe.call({
-					method: "smart_power.sp_sales.followup.hand_over",
-					args: { case: frm.doc.name, ...values },
-					freeze: true,
-				});
-				dialog.hide();
-				frappe.show_alert({ message: __("The case is handed over."), indicator: "green" });
-				frappe.set_route("sp-followup-board");
-			},
-		});
-		dialog.show();
-	});
+	frm.add_custom_button(__("Hand over"), () =>
+		sp.sales.hand_over(frm.doc.name, () => frappe.set_route("sp-followup-board"))
+	);
 }
 
 // The contract (SP-74): made once from the approved version, with the station; shared with the
@@ -275,14 +225,7 @@ async function sp_contract_buttons(frm, case_name) {
 	}
 	if (!info.sales_order && info.approved && info.can_make) {
 		frm.add_custom_button(__("Make Contract"), () =>
-			frappe.confirm(__("Make the contract (Sales Order) and the station from the approved version {0}?", [info.approved]), async () => {
-				const { message: result } = await frappe.call({
-					method: "smart_power.sp_stations.contract.make_contract",
-					args: { case: case_name },
-					freeze: true,
-				});
-				frappe.set_route("Form", "Sales Order", result.sales_order);
-			})
+			sp.sales.make_contract(case_name, info.approved)
 		);
 	}
 }

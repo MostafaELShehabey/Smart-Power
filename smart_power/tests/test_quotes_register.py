@@ -65,10 +65,9 @@ class TestQuotesRegister(IntegrationTestCase):
 		return {q["name"]: (m["year"], m["month"]) for m in data["months"] for q in m["quotes"]}
 
 	def waiting(self) -> set:
-		"""The open quotes of the first screen: the last year's, and those of the years before."""
-		data = quotes_register.register()
-		rows = [q for m in data["months"] for q in m["quotes"]] + data["older"]
-		return {q["name"] for q in rows if not q["closing"]}
+		"""The open quotes of all the years."""
+		data = quotes_register.register(waiting=1)
+		return {q["name"] for m in data["months"] for q in m["quotes"]}
 
 	def upload(self, name: str, content: bytes) -> str:
 		if name.endswith(
@@ -84,7 +83,7 @@ class TestQuotesRegister(IntegrationTestCase):
 		data = quotes_register.register(year=2025)
 		years = data["years"]
 		self.assertEqual(years, sorted(years, reverse=True))
-		self.assertEqual((data["year"], data["requests"], data["older"]), (2025, [], []))
+		self.assertEqual(data["year"], 2025)
 		self.assertLessEqual({2024, 2025}, set(years))
 		months = [m["month"] for m in data["months"]]
 		self.assertEqual(months, sorted(months, reverse=True))
@@ -92,16 +91,21 @@ class TestQuotesRegister(IntegrationTestCase):
 		self.assertEqual((shown[march.name], shown[may.name]), ((2025, 3), (2025, 5)))
 		self.assertNotIn(old.name, shown)
 
-	def test_it_opens_on_the_last_year_with_what_is_still_open_of_the_others(self):
-		"""Eng. Mohamed, 27-12-2026: one place for all the quotes, not two tabs."""
+	def test_the_years_are_the_one_division_each_with_its_counts(self):
+		"""Eng. Mohamed, 28-12-2026: the open ones are in their months, not in a place of their own."""
+		none = {"quotes": 0, "open": 0, "late": 0, "requests": 0}
+		before = quotes_register.register()["counts"].get(2024, none)
 		now, old, refused = self.quote(), self.quote("2024-05-10"), self.quote("2024-05-11")
 		mark_lost(refused.sp_case, "Lost Reason-REFUSED", "price")
 		data = quotes_register.register()
 		self.assertEqual(data["year"], data["years"][0])
+		self.assertIn(now.name, self.places())
+		self.assertNotIn(old.name, self.places())
+		counts = data["counts"][2024]
+		self.assertEqual((counts["quotes"] - before["quotes"], counts["open"] - before["open"]), (2, 1))
+		self.assertEqual(counts, quotes_register.register(year=2024)["counts"][2024])
 		self.assertLessEqual({now.name, old.name}, self.waiting())
-		older = {q["name"] for q in data["older"]}
-		self.assertIn(old.name, older)
-		self.assertNotIn(refused.name, older)
+		self.assertNotIn(refused.name, self.waiting())
 		# the closed one is in its own year, with the open one
 		self.assertLessEqual({old.name, refused.name}, set(self.places(year=2024)))
 
@@ -230,8 +234,12 @@ class TestQuotesRegister(IntegrationTestCase):
 		quotes_register.reopen(closed.name)
 		self.assertIn(closed.name, self.waiting())
 
-	def test_a_request_is_on_top_until_its_quote_is_made(self):
-		requests = lambda **kw: [r["name"] for r in quotes_register.register(**kw)["requests"]]  # noqa: E731
+	def requests(self, **kw) -> list:
+		months = quotes_register.register(**kw)["months"]
+		return [r for m in months for r in m["requests"]]
+
+	def test_a_request_is_in_its_month_until_its_quote_is_made(self):
+		requests = lambda **kw: [r["name"] for r in self.requests(**kw)]  # noqa: E731
 		case = case_for_test_customer(follow_up_owner=self.owner, quote_creator=self.creator)
 		frappe.set_user(self.creator)
 		self.assertIn(case.name, requests())
@@ -250,7 +258,7 @@ class TestQuotesRegister(IntegrationTestCase):
 		case = case_for_test_customer(follow_up_owner=self.owner, quote_creator=self.creator)
 		frappe.db.set_value("SP Case", case.name, "requested_by", self.owner)
 		frappe.set_user(self.creator)
-		request = next(r for r in quotes_register.register()["requests"] if r["name"] == case.name)
+		request = next(r for r in self.requests() if r["name"] == case.name)
 		self.assertEqual(
 			(request["requested_by_name"], request["taken_by"]), (name(self.owner), name(self.creator))
 		)
@@ -324,6 +332,27 @@ class TestQuotesRegister(IntegrationTestCase):
 		self.assertEqual(quotes_register.quote(doc.name)["step"], "Accepted")
 		frappe.set_user("Administrator")
 		self.assertNotIn(doc.name, self.waiting())
+
+	def test_the_deposit_of_an_accepted_quote_is_recorded_once_then_confirmed(self):
+		"""Eng. Mohamed, 28-12-2026: from «عروض الأسعار» itself, not from the request's own screen."""
+		doc = self.quote()
+		doc.submit()
+		self.assertFalse(quotes_register.quote(doc.name)["can_deposit"])  # not accepted yet
+		intends_to_proceed(doc.sp_case, doc.name)
+		data = quotes_register.quote(doc.name)
+		self.assertEqual((data["can_deposit"], data["deposit"]), (True, None))
+		payment = frappe.get_doc(
+			{"doctype": "SP Customer Payment", "case": doc.sp_case, "is_deposit": 1, "amount": 100}
+		)
+		payment.flags.ignore_validate = payment.flags.ignore_mandatory = True
+		payment.insert()
+		payment.db_set({"status": "Pending", "docstatus": 1})
+		data = quotes_register.quote(doc.name)
+		self.assertEqual((data["can_deposit"], data["deposit"]), (False, payment.name))
+		frappe.set_user(self.owner)
+		data = quotes_register.quote(doc.name)
+		self.assertEqual((data["can_deposit"], data["deposit"]), (False, None))  # the admin confirms
+		self.assertTrue(data["deposit_waits"])
 
 	def test_a_closed_quote_still_opens_to_everyone_who_could_open_it(self):
 		"""Eng. Mohamed, 24-12-2026: closing ends the work, not the reading. Refused, accepted or in

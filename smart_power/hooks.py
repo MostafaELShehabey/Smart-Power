@@ -567,6 +567,8 @@ permission_query_conditions = {
 	# a customer payment: its recorder, its collector and the admin (SP-35)
 	"Payment Entry": "smart_power.permissions.payment_query_conditions",
 	"SP Customer Payment": "smart_power.permissions.customer_payment_query_conditions",
+	# the stages of a project's work and their photos (28-12-2026)
+	"SP Project Stage": "smart_power.sp_stations.project_board.stage_query_conditions",
 	# a custody holder sees only their own custody and settlements (SP-122)
 	"SP Custody": "smart_power.sp_finance.custody.custody_query",
 	"SP Custody Settlement": "smart_power.sp_finance.custody.settlement_query",
@@ -598,6 +600,7 @@ has_permission = {
 	],
 	"Payment Entry": "smart_power.permissions.payment_has_permission",
 	"SP Customer Payment": "smart_power.permissions.customer_payment_has_permission",
+	"SP Project Stage": "smart_power.sp_stations.project_board.stage_has_permission",
 	"SP Custody": "smart_power.sp_finance.custody.has_permission",
 	"SP Custody Settlement": "smart_power.sp_finance.custody.has_permission",
 	"SP Service Ticket": "smart_power.sp_core.row_rules.has_permission",  # SP-131
