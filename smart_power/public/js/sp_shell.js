@@ -246,7 +246,10 @@ smart_power.menu = {
 				.attr("href", address)
 				.toggleClass("active", this.is_open(item))
 				.text(__(item.label))
-				.on("click", () => frappe.is_mobile() && frappe.app.sidebar.close())
+				.on("click", () => {
+					// returns nothing: a handler that returns false keeps the link from opening
+					if (frappe.is_mobile()) frappe.app.sidebar.close();
+				})
 				.appendTo($list);
 		});
 		return $list;
