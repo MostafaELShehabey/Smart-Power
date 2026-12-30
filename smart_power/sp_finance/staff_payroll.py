@@ -3,7 +3,7 @@ winch and Jumbo crew, whose salaries stay in the winch's Crew Salary (SP-181).
 
 One payroll (SP Staff Payroll) a month, a line for each employee: the basic salary (the employee's
 monthly salary when a new line leaves it empty; a zero that was typed stays zero), the incentives,
-the deductions and the net. Each line is on the
+what is due to them of the projects' incentives (sp_stations.project_incentive), the deductions and the net. Each line is on the
 employee's center: Indirect (the office), Projects, Showroom, Winch or Jumbo, so each center's
 profit carries its people (SP Center PnL).
 
@@ -39,6 +39,7 @@ PENNY = 0.005  # sp-allow-number: half a piastre, rounding
 
 def validate(doc) -> None:
 	from smart_power.sp_core.workers import fill_worker
+	from smart_power.sp_stations.project_incentive import due_for
 
 	doc.month = get_first_day(getdate(doc.month))
 	if not doc.lines:
@@ -54,7 +55,10 @@ def validate(doc) -> None:
 		fresh = doc.is_new() or not row.name or not frappe.db.exists(LINE, row.name)
 		if fresh and row.get("basic_salary") is None:
 			row.basic_salary = _monthly_salary(row.employee)
-		row.net_amount = flt(row.basic_salary) + flt(row.incentives) - flt(row.deductions)
+		# the shares of the projects' incentives that became due and are not paid yet (30-12-2026)
+		row.project_incentives = due_for(row.employee, doc.month)
+		earned = flt(row.basic_salary) + flt(row.incentives) + flt(row.project_incentives)
+		row.net_amount = earned - flt(row.deductions)
 		if flt(row.basic_salary) < 0 or flt(row.incentives) < 0 or flt(row.deductions) < 0:
 			frappe.throw(_("{0}: no amount below zero.").format(row.employee_name or row.employee))
 		if row.net_amount < -PENNY:
@@ -63,7 +67,7 @@ def validate(doc) -> None:
 			)
 		_paid_once(doc, row)
 	doc.total_basic = sum(flt(r.basic_salary) for r in doc.lines)
-	doc.total_incentives = sum(flt(r.incentives) for r in doc.lines)
+	doc.total_incentives = sum(flt(r.incentives) + flt(r.project_incentives) for r in doc.lines)
 	doc.total_deductions = sum(flt(r.deductions) for r in doc.lines)
 	doc.total_net = sum(flt(r.net_amount) for r in doc.lines)
 	if doc.docstatus == 0 and not _may_pay_from(doc):
@@ -98,7 +102,16 @@ def _paid_once(doc, row) -> None:
 		frappe.throw(_("{0} already has the crew salary of {1}: {2}.").format(who, month, crew))
 
 
+def on_cancel(doc) -> None:
+	from smart_power.sp_stations.project_incentive import unmark
+
+	unmark(doc)
+
+
 def on_submit(doc) -> None:
+	from smart_power.sp_stations.project_incentive import mark
+
+	mark(doc)
 	month = frappe.format(doc.month, "Date")
 	frappe.flags.sp_system_posting = True  # the posting is the system's (SP-26)
 	try:
@@ -135,15 +148,18 @@ def employees(company: str | None = None) -> list[dict]:
 	"""The active employees with a monthly salary, for a new payroll: not the crew, whose salaries
 	are the winch's."""
 	frappe.has_permission(PAYROLL, "create", throw=True)
+	return [
+		{"employee": r.name, "employee_name": r.employee_name, "basic_salary": flt(r.sp_monthly_salary)}
+		for r in staff(company)
+	]
+
+
+def staff(company: str | None = None) -> list:
 	crew = set(frappe.get_all(CREW_SALARY, pluck="employee", distinct=True))
 	filters = {"status": "Active", **({"company": company} if company else {})}
 	fields = ["name", "employee_name", "sp_monthly_salary", "sp_is_daily_worker"]
 	rows = frappe.get_all(EMPLOYEE, filters, fields, order_by="employee_name")
-	return [
-		{"employee": r.name, "employee_name": r.employee_name, "basic_salary": flt(r.sp_monthly_salary)}
-		for r in rows
-		if r.name not in crew and not r.sp_is_daily_worker
-	]
+	return [r for r in rows if r.name not in crew and not r.sp_is_daily_worker]
 
 
 def seed_account_map(company: str) -> None:

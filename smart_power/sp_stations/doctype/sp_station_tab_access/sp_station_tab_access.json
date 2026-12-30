@@ -4,7 +4,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "links": [],
- "modified": "2026-12-28 14:00:00.000000",
+ "modified": "2026-12-30 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Stations",
  "owner": "Administrator",
@@ -30,7 +30,14 @@
   "tab_costs",
   "tab_history",
   "see_photos",
-  "add_photos"
+  "add_photos",
+  "projects_seen",
+  "see_agreed",
+  "see_paid",
+  "see_remaining",
+  "see_terms",
+  "see_estimate",
+  "see_profit"
  ],
  "fields": [
   {
@@ -121,6 +128,45 @@
    "label": "Add Photos",
    "in_list_view": 1,
    "columns": 1
+  },
+  {
+   "fieldname": "projects_seen",
+   "fieldtype": "Select",
+   "options": "\nOwn\nAll",
+   "label": "Projects Screen",
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "Own: only the projects whose quote the user made. Empty: the screen is closed."
+  },
+  {
+   "fieldname": "see_agreed",
+   "fieldtype": "Check",
+   "label": "Sees the Agreed Price"
+  },
+  {
+   "fieldname": "see_paid",
+   "fieldtype": "Check",
+   "label": "Sees the Paid"
+  },
+  {
+   "fieldname": "see_remaining",
+   "fieldtype": "Check",
+   "label": "Sees the Remaining"
+  },
+  {
+   "fieldname": "see_terms",
+   "fieldtype": "Check",
+   "label": "Sees the Way of Payment"
+  },
+  {
+   "fieldname": "see_estimate",
+   "fieldtype": "Check",
+   "label": "Sees the Estimated Cost"
+  },
+  {
+   "fieldname": "see_profit",
+   "fieldtype": "Check",
+   "label": "Sees the Profit"
   }
  ],
  "row_format": "Dynamic"

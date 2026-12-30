@@ -1,0 +1,75 @@
+{
+ "actions": [],
+ "creation": "2026-12-30 20:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "employee",
+  "employee_name",
+  "share_type",
+  "share_value",
+  "amount",
+  "payroll"
+ ],
+ "fields": [
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "label": "Employee",
+   "in_list_view": 1,
+   "options": "Employee",
+   "reqd": 1
+  },
+  {
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "label": "Employee Name",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "share_type",
+   "fieldtype": "Select",
+   "label": "The Share Is",
+   "in_list_view": 1,
+   "options": "Percent\nAmount",
+   "reqd": 1
+  },
+  {
+   "fieldname": "share_value",
+   "fieldtype": "Float",
+   "label": "Percent or Amount",
+   "in_list_view": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Amount",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "payroll",
+   "fieldtype": "Link",
+   "label": "Staff Payroll",
+   "options": "SP Staff Payroll",
+   "read_only": 1,
+   "search_index": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-30 20:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SP Stations",
+ "name": "SP Project Incentive Share",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

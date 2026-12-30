@@ -80,13 +80,15 @@ def seed_tab_access(force: bool = False) -> None:
 	settings = frappe.get_single(SETTINGS)
 	if settings.get(ACCESS_TABLE) and not force:
 		return
+	from smart_power.sp_stations.project_rights import seed_row
+
 	seed = defaults()["station_tab_access"]
 	settings.set(ACCESS_TABLE, [])
 	for role, profile in seed["roles"].items():
 		if frappe.db.exists("Role", role):
 			row = {f"tab_{t}": 1 for t in seed[profile]}
 			photos = {right: 1 for right in PHOTO_RIGHTS if role in seed[right]}
-			settings.append(ACCESS_TABLE, {"role": role, **row, **photos})
+			settings.append(ACCESS_TABLE, {"role": role, **row, **photos, **seed_row(role)})
 	settings.flags.ignore_permissions = True
 	settings.save()
 

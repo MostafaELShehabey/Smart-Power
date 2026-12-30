@@ -12,6 +12,8 @@ const SP_PJ = "sp-projects";
 const SP_PJ_API = "smart_power.sp_stations.project_board";
 const SP_PJ_PLAN = "smart_power.sp_stations.project_stages";
 const SP_PJ_FILE = "smart_power.sp_stations.project_file";
+const SP_PJ_TERMS = "smart_power.sp_stations.project_terms";
+const SP_PJ_INCENTIVE = "smart_power.sp_stations.project_incentive";
 const SP_PJ_PROJECT = "project";
 const SP_PJ_ALL = "all";
 const SP_PJ_TYPING_MS = 400; // sp-allow-number: the search waits for the typing to stop
@@ -97,6 +99,16 @@ class SPProjects {
 			.sp-pj-bar i { display: block; height: 100%; background: #f2a23a; }
 			.sp-pj-rest { display: flex; flex-wrap: wrap; gap: 6px 30px; padding: 10px 20px; border-top: 1px solid var(--border-color); }
 			.sp-pj-rest span { color: var(--text-muted); }
+			.sp-pj .sp-pj-gain, .sp-pj-chips b.sp-pj-gain, .sp-pj-total b.sp-pj-gain { color: #1e7e34; }
+			.sp-pj-chips div.sp-pj-gain { border: 2px solid #1e7e34; background: var(--bg-green); }
+			.sp-pj-sums { display: flex; flex-wrap: wrap; gap: 10px 40px; padding: 12px 16px; border-top: 1px solid var(--border-color);
+				font-size: 18px; font-weight: bold; }
+			.sp-pj-sums .sp-pj-owed { color: #c0392b; }
+			.sp-pj-edit { padding: 12px 16px; }
+			.sp-pj-edit .sp-pj-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+			.sp-pj-edit .form-control { width: auto; max-width: 100%; }
+			.sp-pj-edit .sp-pj-wide { flex: 1; min-width: 150px; }
+			.sp-pj-edit label { display: block; margin: 10px 0 4px; font-weight: bold; }
 			.sp-pj-facts { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 10px 0; }
 			.sp-pj-facts span { color: var(--text-muted); }
 			.sp-pj-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 0 14px; align-items: start; }
@@ -139,7 +151,6 @@ class SPProjects {
 		this.from = year;
 		this.page.clear_inner_toolbar();
 		this.page.set_title(__("Stations"));
-		this.page.add_inner_button(__("Projects as a List"), () => frappe.set_route("List", "SP Station", "List"));
 		this.$body.empty();
 		const $search = $(`<input type="search" class="form-control">`)
 			.attr("placeholder", __("Search all the years: the customer, the place or the project's number"))
@@ -148,7 +159,12 @@ class SPProjects {
 		const $list = $("<div></div>").appendTo(this.$body);
 		const load = async () => {
 			const data = await this.get("register", { year: cint(year) || null, search: this.search });
-			if (data) this.draw_year($list.empty(), data);
+			if (!data) return;
+			if (data.rights.record) {
+				this.page.clear_inner_toolbar();
+				this.page.add_inner_button(__("Projects as a List"), () => frappe.set_route("List", "SP Station", "List"));
+			}
+			this.draw_year($list.empty(), data);
 		};
 		$search.on("input", () => {
 			this.search = $search.val().trim();
@@ -197,7 +213,8 @@ class SPProjects {
 		const $tiles = $(`<div class="sp-pj-total"></div>`);
 		const tile = (label, key) => {
 			const $tile = $("<div></div>").append($("<span></span>").text(__(label))).appendTo($tiles);
-			this.money($("<b></b>").appendTo($tile), sum[key], true);
+			const $sum = this.money($("<b></b>").appendTo($tile), sum[key], true);
+			if (key === "profit" && sum[key] >= 0) $sum.addClass("sp-pj-gain");
 			return $tile;
 		};
 		if (rights.contract) tile("Total Agreed", "agreed");
@@ -292,8 +309,8 @@ class SPProjects {
 		return [
 			rights.contract && ["agreed", "Agreed"],
 			rights.payments && ["paid", "Paid"],
-			rights.payments && ["remaining", "Remaining"],
-			rights.costs && ["estimated", "Estimated Cost"],
+			rights.remaining && ["remaining", "Remaining"],
+			rights.estimate && ["estimated", "Estimated Cost"],
 			rights.costs && ["actual", "Actual Cost"],
 			rights.costs && ["profit", "Expected Profit"],
 		].filter(Boolean);
@@ -349,11 +366,15 @@ class SPProjects {
 		this.page.set_title(`${__("Project {0}", [`${p.number} / ${p.year}`])} - ${p.customer || p.name}`);
 		this.page.add_inner_button(__("Back to the Projects"), () => frappe.set_route(SP_PJ, String(this.from || p.year)));
 		if (p.case) this.page.add_inner_button(__("Customer's File"), () => this.$file[0].scrollIntoView({ behavior: "smooth" }));
-		this.page.add_inner_button(__("The Project's Full Record"), () => frappe.set_route("Form", "SP Station", name));
+		if (p.rights.record) {
+			this.page.add_inner_button(__("The Project's Full Record"), () => frappe.set_route("Form", "SP Station", name));
+		}
 		this.$body.empty();
 		this.draw_facts(p);
 		this.draw_chips(p);
 		if (p.costs) this.draw_costs(p);
+		if (p.estimate) this.draw_estimate(p);
+		if (p.incentive) this.draw_incentive(p);
 		const $two = $(`<div class="sp-pj-two"></div>`).appendTo(this.$body);
 		if (p.contract) this.draw_contract($two, p);
 		if (p.terms) this.draw_terms($two, p);
@@ -465,12 +486,19 @@ class SPProjects {
 	draw_chips(p) {
 		const chips = [];
 		if (p.contract) chips.push(["Agreed", p.contract.net]);
-		if (p.payments) chips.push(["Paid", p.payments.paid], ["Remaining", p.payments.remaining]);
+		if (p.payments) {
+			if (p.payments.rows) chips.push(["Paid", p.payments.paid]);
+			chips.push(["Remaining", p.payments.remaining]);
+		}
+		if (p.estimate) chips.push(["Estimated Cost", p.estimate.estimated]);
 		if (p.costs) {
 			chips.push(["Estimated Cost", p.costs.estimated], ["Actual Cost", p.costs.actual], ["Expected Profit", p.costs.profit]);
 		}
 		if (!chips.length) return;
 		const $chips = this.chips(chips).appendTo(this.$body);
+		if (p.costs && p.costs.profit >= 0 && p.costs.profit !== null) {
+			$chips.children().last().addClass("sp-pj-gain").find("b").addClass("sp-pj-gain");
+		}
 		if (p.costs && p.costs.profit === null) this.no_cost($chips.children().last());
 	}
 
@@ -534,6 +562,141 @@ class SPProjects {
 		}
 		if (costs.commission) say(__("The referrer's commission: {0}", [this.sum(costs.commission)]));
 		say(__("Posted on the project in the books: {0}", [this.sum(costs.books)]));
+	}
+
+	// the estimated costs alone, for who does not see the profit
+	draw_estimate(p) {
+		const $box = this.box(this.$body, __("The Estimated Costs"));
+		const $table = this.table(["Item", "Unit", "Qty", "Rate", "Estimated Cost"]);
+		p.estimate.lines.forEach((line) => {
+			const $tr = $("<tr></tr>").appendTo($table.find("tbody"));
+			const $item = this.cell($tr, line.item);
+			if (line.change_order) this.small($item, __("Added to the contract: {0}", [line.change_order]));
+			if (line.returned) this.small($item, __("Taken off the contract: {0}", [line.returned]));
+			this.cell($tr, line.uom ? __(line.uom) : "");
+			this.cell($tr, String(line.qty), true);
+			this.money(this.cell($tr), line.rate);
+			this.money(this.cell($tr), line.estimated);
+		});
+		const $tr = $("<tr></tr>").appendTo($("<tfoot></tfoot>").appendTo($table));
+		this.cell($tr, __("Total")).attr("colspan", 4); // sp-allow-number: the columns before the money
+		this.money(this.cell($tr), p.estimate.estimated);
+		$table.appendTo($box);
+	}
+
+	// --- the staff's incentive: a part of the profit, and who takes it (Eng. Mohamed, 30-12-2026) --------
+
+	draw_incentive(p) {
+		const { incentive } = p;
+		const open = !incentive.paid && p.status !== "Cancelled";
+		const $edit =
+			open &&
+			$(`<button type="button" class="btn btn-xs btn-default"></button>`)
+				.text(incentive.set ? `✎ ${__("Edit")}` : `＋ ${__("Set the Incentive")}`)
+				.on("click", () => this.edit_incentive($in.empty(), p));
+		const $box = this.box(this.$body, __("The Staff's Incentive"), $edit);
+		const $in = $("<div></div>").appendTo($box);
+		if (!incentive.set) return this.none($in, __("No incentive is set for this project yet."));
+		const kind = (type, value, of) => (type === "Percent" ? __("{0}% of the {1}", [value, __(of)]) : __("A Fixed Amount"));
+		const $facts = $(`<div class="sp-pj-facts" style="padding: 0 16px"></div>`).appendTo($in);
+		const $pool = $("<div></div>").append($("<span></span>").text(`${__("Incentive Amount")}: `)).appendTo($facts);
+		if (incentive.pool === null) this.pill("Known once the costs are written", "orange").appendTo($pool);
+		else this.money($("<b></b>").appendTo($pool), incentive.pool);
+		$("<div></div>").text(kind(incentive.pool_type, incentive.pool_value, "Expected Profit")).appendTo($facts);
+		const given = incentive.shares.reduce((t, s) => t + flt(s.amount), 0);
+		if (incentive.pool !== null && incentive.pool - given > SP_PJ_HALF) {
+			$("<div></div>").text(__("Not shared out yet: {0}", [this.sum(incentive.pool - given)])).appendTo($facts);
+		}
+		const $when = $("<div></div>").appendTo($facts);
+		if (incentive.due_on) this.pill(__("Due since {0}", [frappe.datetime.str_to_user(incentive.due_on)]), "green").appendTo($when);
+		else if (p.payments.remaining > SP_PJ_HALF) {
+			this.pill(__("Waits for the customer to pay the rest: {0}", [this.sum(p.payments.remaining)]), "orange").appendTo($when);
+		}
+		const $table = this.table(["Employee", "The Share", "Amount", "Status"]).appendTo($in);
+		incentive.shares.forEach((s) => {
+			const $tr = $("<tr></tr>").appendTo($table.find("tbody"));
+			this.cell($tr, s.name).css("font-weight", "bold");
+			this.cell($tr, kind(s.share_type, s.share_value, "Incentive"));
+			this.money(this.cell($tr), s.amount).css("font-weight", "bold");
+			const $state = this.cell($tr);
+			if (s.month) {
+				const [year, month] = s.month.split("-");
+				this.pill(__("In the salary of {0}", [`${__(SP_PJ_MONTHS[cint(month) - 1])} ${year}`]), "green").appendTo($state);
+			} else this.pill(incentive.due_on ? "Goes in the month's payroll" : "Not due yet", incentive.due_on ? "blue" : "gray").appendTo($state);
+		});
+	}
+
+	edit_incentive($in, p) {
+		const { incentive } = p;
+		const profit = p.costs ? p.costs.profit : null;
+		const $edit = $(`<div class="sp-pj-edit"></div>`).appendTo($in);
+		const line = () => $(`<div class="sp-pj-line"></div>`).appendTo($edit);
+		const type = (now) => this.choose([["Percent", __("Percent %")], ["Amount", __("A Fixed Amount")]], now || "Percent");
+		const number = (now) => $(`<input type="number" min="0" step="any" class="form-control">`).val(now || "");
+		const known = profit === null ? __("Its cost is not written") : this.sum(profit);
+		$("<div></div>").text(`${__("Expected Profit")}: ${known}`).css("font-weight", "bold").appendTo($edit);
+		$("<label></label>").text(__("The part of the profit that goes to the staff")).appendTo($edit);
+		const $type = type(incentive.pool_type);
+		const $value = number(incentive.pool_value);
+		const $pool = $("<b></b>");
+		line().append($type, $value, $pool);
+		$("<label></label>").text(__("Who takes it, and how much each")).appendTo($edit);
+		const $rows = $("<div></div>").appendTo($edit);
+		const rows = [];
+		const of = (kind, value, whole) => (kind === "Amount" ? flt(value) : whole === null ? null : (whole * flt(value)) / 100);
+		const count = () => {
+			const pool = of($type.val(), $value.val(), profit === null ? null : Math.max(profit, 0));
+			$pool.text(pool === null ? "" : `= ${this.sum(pool)}`);
+			let given = 0;
+			rows.forEach((r) => {
+				const amount = of(r.$type.val(), r.$value.val(), pool);
+				given += flt(amount);
+				r.$amount.text(amount === null ? "" : `= ${this.sum(amount)}`);
+			});
+			const over = pool !== null && given - pool > SP_PJ_HALF;
+			$left.text(pool === null ? "" : __("Not shared out yet: {0}", [this.sum(pool - given)])).toggleClass("sp-pj-minus", over);
+		};
+		const add = (s = {}) => {
+			const r = { $who: this.choose([["", __("Choose the Employee")], ...incentive.people.map((x) => [x.employee, x.name])], s.employee || "") };
+			r.$type = type(s.share_type);
+			r.$value = number(s.share_value);
+			r.$amount = $("<b></b>");
+			const $line = $(`<div class="sp-pj-line"></div>`).appendTo($rows);
+			const $off = this.cross(() => {
+				rows.splice(rows.indexOf(r), 1);
+				$line.remove();
+				count();
+			});
+			$line.append(r.$who, r.$type, r.$value, r.$amount, $off);
+			rows.push(r);
+		};
+		const $left = $(`<div style="font-weight: bold"></div>`);
+		this.small_button(`＋ ${__("Add an Employee")}`, () => add()).appendTo(line());
+		$left.appendTo($edit);
+		if (!incentive.people.length) this.small($edit, __("No employees are in the monthly payroll yet: add them in «Employees» first."));
+		this.small($edit, __("It is due once the customer has paid the whole price, and is added to the salary of that month."));
+		(incentive.shares && incentive.shares.length ? incentive.shares : [{}]).forEach(add);
+		$edit.on("input change", count);
+		count();
+		const send = async (method, args) => {
+			await frappe.call({ method: `${SP_PJ_INCENTIVE}.${method}`, args: { station: p.name, ...args }, freeze: true });
+			this.again(p.name);
+		};
+		const $do = line();
+		this.small_button(__("Save"), () => {
+			const shares = rows
+				.filter((r) => r.$who.val() || flt(r.$value.val()))
+				.map((r) => ({ employee: r.$who.val(), share_type: r.$type.val(), share_value: flt(r.$value.val()) }));
+			send("save", { values: { pool_type: $type.val(), pool_value: flt($value.val()), shares } });
+		})
+			.toggleClass("btn-default btn-primary")
+			.appendTo($do);
+		this.small_button(__("Cancel"), () => this.again(p.name)).appendTo($do);
+		if (incentive.set) {
+			this.small_button(__("Delete the Incentive"), () =>
+				frappe.confirm(__("Delete the incentive of this project?"), () => send("remove"))
+			).appendTo($do);
+		}
 	}
 
 	cost_dialog(p, line) {
@@ -666,7 +829,13 @@ class SPProjects {
 	}
 
 	draw_terms($in, p) {
-		const $box = this.box($in, __("The Agreed Way of Payment"));
+		const $edit =
+			p.can_edit_terms &&
+			this.small_button(`✎ ${__("Edit, Put Off or Add a Payment")}`, () => {
+				$box.children().slice(1).remove();
+				this.edit_terms($box, p);
+			});
+		const $box = this.box($in, __("The Agreed Way of Payment"), $edit);
 		if (!p.terms.length) return this.none($box, __("The contract has no payment dates yet."));
 		const $table = this.table(["Payment", "Due On", "Amount", "Before Stage", "Status"]);
 		p.terms.forEach((t, i) => {
@@ -694,6 +863,93 @@ class SPProjects {
 			this.pill(t.status, SP_PJ_COLOURS[t.status]).appendTo(this.cell($tr));
 		});
 		$table.appendTo($box);
+		this.terms_changes($box, p.terms_changes);
+	}
+
+	// what the plan was before each change, and what the change was based on
+	terms_changes($box, changes) {
+		if (!changes.length) return;
+		const $in = $(`<div style="padding: 0 16px 12px"></div>`).appendTo($box);
+		$(`<div class="sp-pj-part"></div>`).text(__("The Changes of the Way of Payment")).appendTo($in);
+		const day = (d) => (d ? frappe.datetime.str_to_user(d) : "");
+		const plan = (rows) => rows.map((r) => `${this.sum(r.amount)} (${day(r.due_date)})`).join(" + ");
+		changes.forEach((c) => {
+			const $c = $(`<div style="margin-bottom: 10px"></div>`).appendTo($in);
+			$("<b></b>").text(__("Based on: {0}", [c.basis])).appendTo($c);
+			this.small($c, __("Agreed on {0}, written by {1} on {2}", [day(c.agreed_on), c.by, day(c.on)])); // sp-allow-number: a place in the sentence
+			this.small($c, __("It was: {0}", [plan(c.before)]));
+			this.small($c, __("It became: {0}", [plan(c.after)]));
+		});
+	}
+
+	// the whole plan is written at once: a payment put off, taken away or added (Eng. Mohamed, 30-12-2026)
+	edit_terms($box, p) {
+		const total = p.terms.reduce((t, r) => t + r.amount, 0);
+		const $edit = $(`<div class="sp-pj-edit"></div>`).appendTo($box);
+		const $rows = $("<div></div>").appendTo($edit);
+		const $left = $(`<div style="font-weight: bold"></div>`);
+		const rows = [];
+		const left = () => total - rows.reduce((t, r) => t + flt(r.$amount.val()), 0);
+		const count = () => {
+			rows.forEach((r, i) => r.$no.text(__("Payment {0}", [i + 1])));
+			const rest = left();
+			const even = Math.abs(rest) < 0.005; // sp-allow-number: half a piastre
+			const said = rest > 0 ? __("Still to be put on a payment: {0}", [this.sum(rest)]) : __("More than the agreed price by {0}", [this.sum(-rest)]);
+			$left
+				.text(even ? `✓ ${__("The payments add up to the agreed price: {0}", [this.sum(total)])}` : said)
+				.toggleClass("sp-pj-minus", !even)
+				.toggleClass("sp-pj-plus", even);
+		};
+		const add = (t) => {
+			const r = {
+				name: t.name,
+				$no: $("<b></b>"),
+				$date: $(`<input type="date" class="form-control">`).attr("aria-label", __("Due On")).val(t.due_date || ""),
+				$amount: $(`<input type="number" min="0" step="any" class="form-control">`).attr("aria-label", __("Amount")).val(t.amount || ""),
+				$note: $(`<input type="text" class="form-control sp-pj-wide">`).attr("placeholder", __("Note")).val(t.description || ""),
+			};
+			const $line = $(`<div class="sp-pj-line"></div>`).appendTo($rows);
+			const $off = this.cross(() => {
+				rows.splice(rows.indexOf(r), 1);
+				$line.remove();
+				count();
+			});
+			$line.append(r.$no, r.$date, r.$amount, r.$note, $off);
+			rows.push(r);
+		};
+		p.terms.forEach(add);
+		const $more = $(`<div class="sp-pj-line"></div>`).appendTo($edit);
+		this.small_button(`＋ ${__("Add a Payment")}`, () => {
+			add({ amount: Math.max(Math.round(left() * 100) / 100, 0) });
+			count();
+		}).appendTo($more);
+		$left.appendTo($more);
+		$("<label></label>").text(__("What is the change based on?")).appendTo($edit);
+		const $basis = $(`<textarea rows="2" class="form-control" style="width: 100%"></textarea>`)
+			.attr("placeholder", __("For example: agreed with him in the meeting at the office"))
+			.appendTo($edit);
+		$("<label></label>").text(__("The Day of the Agreement")).appendTo($edit);
+		const $day = $(`<input type="date" class="form-control">`).val(frappe.datetime.get_today()).appendTo($edit);
+		$edit.on("input", count);
+		count();
+		const $do = $(`<div class="sp-pj-line" style="margin-top: 12px"></div>`).appendTo($edit);
+		this.small_button(__("Save"), async () => {
+			const plan = rows.map((r) => ({
+				name: r.name,
+				due_date: r.$date.val(),
+				amount: flt(r.$amount.val()),
+				description: r.$note.val(),
+			}));
+			await frappe.call({
+				method: `${SP_PJ_TERMS}.save_terms`,
+				args: { station: p.name, rows: plan, basis: $basis.val(), agreed_on: $day.val() },
+				freeze: true,
+			});
+			this.again(p.name);
+		})
+			.toggleClass("btn-default btn-primary")
+			.appendTo($do);
+		this.small_button(__("Cancel"), () => this.again(p.name)).appendTo($do);
 	}
 
 	draw_payments(p) {
@@ -704,6 +960,7 @@ class SPProjects {
 				.text(`💰 ${__("Record Payment")}`)
 				.on("click", () => smart_power.record_payment_dialog({ station: p.name }, () => this.again(p.name)));
 		const $box = this.box(this.$body, __("The Customer's Payments"), $record);
+		if (!payments.rows) return this.payment_sums($box, payments); // the collection: what remains alone
 		const receipts = payments.rows.filter((r) => r.receipt).map((r) => r.receipt);
 		const $table = this.table(["Date", "Amount", "Method", "Received By", "Confirmed By", "Receipt Photo", "Status"]);
 		const $rows = $table.find("tbody");
@@ -743,14 +1000,19 @@ class SPProjects {
 		if (Math.abs(payments.direct) > SP_PJ_HALF) other(__("Posted in the books directly"), payments.direct);
 		if (!$rows.children().length) this.none($box, __("No payments yet."));
 		else $table.appendTo($box);
-		const $sums = $(`<div class="sp-pj-facts" style="padding: 0 16px"></div>`).appendTo($box);
+		this.payment_sums($box, payments);
+	}
+
+	// bold and coloured, as the total agreed is (Eng. Mohamed, 30-12-2026)
+	payment_sums($box, payments) {
+		const $sums = $(`<div class="sp-pj-sums"></div>`).appendTo($box);
 		[
-			["Paid", payments.paid],
-			["Pending", payments.pending],
-			["Remaining", payments.remaining],
-		].forEach(([label, amount]) => {
-			if (!amount && label === "Pending") return;
-			$("<div></div>").append($("<span></span>").text(`${__(label)}: `), this.money($("<b></b>"), amount)).appendTo($sums);
+			["Paid", payments.paid, "sp-pj-gain"],
+			["Pending", payments.pending || null, ""],
+			["Remaining", payments.remaining, payments.remaining > SP_PJ_HALF ? "sp-pj-owed" : "sp-pj-gain"],
+		].forEach(([label, amount, colour]) => {
+			if (amount === null || amount === undefined) return;
+			this.money($("<div></div>").addClass(colour).text(`${__(label)}: `), amount).appendTo($sums);
 		});
 	}
 
@@ -991,6 +1253,20 @@ class SPProjects {
 		const $head = $(`<div class="sp-pj-head"></div>`).append($("<span></span>").text(title)).appendTo($box);
 		if ($end) $(`<span class="sp-pj-end"></span>`).append($end).appendTo($head);
 		return $box;
+	}
+
+	small_button(label, press) {
+		return $(`<button type="button" class="btn btn-xs btn-default"></button>`).text(label).on("click", press);
+	}
+
+	cross(press) {
+		return this.small_button(`✕ ${__("Delete")}`, press);
+	}
+
+	choose(options, now) {
+		const $choose = $(`<select class="form-control"></select>`);
+		options.forEach(([value, label]) => $("<option></option>").val(value).text(label).appendTo($choose));
+		return $choose.val(now);
 	}
 
 	none($box, text) {

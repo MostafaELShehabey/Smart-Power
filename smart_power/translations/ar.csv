@@ -5748,3 +5748,82 @@ Executed of it: {0},اللي اتنفذ منها: {0}
 "Not in it, their cost is not written: {0}",مشروعات برّه الربح لأن تكلفتها مش مكتوبة: {0}
 Items without a cost: {0},بنود من غير تكلفة: {0}
 The profit shows once every item has its cost written.,الربح هيظهر أول ما تكلفة كل البنود تتكتب.
+Projects Screen,شاشة المشروعات
+Own: only the projects whose quote the user made. Empty: the screen is closed.,«بتاعته»: المشروعات اللي هو عامل عرضها بس. فاضي: الشاشة مقفولة عليه.
+Own,بتاعته
+Sees the Agreed Price,يشوف المتفق عليه
+Sees the Paid,يشوف المدفوع
+Sees the Remaining,يشوف المتبقي
+Sees the Way of Payment,يشوف طريقة الدفع
+Sees the Estimated Cost,يشوف التكلفة التقديرية
+Sees the Profit,يشوف الربح
+This project is not one of yours.,المشروع ده مش من المشروعات اللي بتفتحها.
+SP Terms Change,تعديل طريقة الدفع
+SP Project Incentive,حافز العاملين في مشروع
+SP Project Incentive Share,نصيب عامل من الحافز
+Agreed On,تاريخ الاتفاق
+Based On,بناء على
+The Payments Before,الدفعات قبل التعديل
+The Payments After,الدفعات بعد التعديل
+Only the admin changes the agreed way of payment.,طريقة الدفع المتفق عليها بيعدلها الأدمن بس.
+The project has no contract yet.,المشروع لسه مالوش عقد.
+Write what the change is based on.,اكتب التعديل ده بناء على إيه.
+The agreed way of payment was changed: {0},طريقة الدفع المتفق عليها اتعدلت: {0}
+Each payment has a date and an amount.,كل دفعة لازم يبقى ليها تاريخ ومبلغ.
+The payment of {0} is before the contract's date.,دفعة {0} قبل تاريخ العقد.
+"Two payments are on {0}: put them together, or change a date.",فيه دفعتين في نفس اليوم {0}: اجمعهم في دفعة واحدة، أو غيّر تاريخ واحدة.
+{0} is posted in the books on the payment of {1}: it is not made less.,متسجل في الحسابات {0} على دفعة {1}: ما ينفعش تقل عن كده.
+The payment of {0} has money posted on it in the books: it is not taken away.,دفعة {0} عليها فلوس متسجلة في الحسابات: ما ينفعش تتحذف.
+"The payments add up to {0}, and the agreed price is {1}.",مجموع الدفعات {0}، والمتفق عليه {1}.
+The Incentive Is,نوع الحافز
+Percent or Amount,النسبة أو المبلغ
+Incentive Amount,قيمة الحافز
+Due Since,مستحق من
+The Share Is,نوع النصيب
+Project Incentives,حوافز المشروعات
+The employee's shares of the projects the customers finished paying: written when the payroll is saved.,نصيب الموظف من المشروعات اللي عملاؤها خلصوا دفع: بيتكتب لوحده لما الكشف يتحفظ.
+Only the admin sets the incentive of a project.,حافز المشروع بيحدده الأدمن بس.
+The incentive of this project is already paid in a payroll.,حافز المشروع ده اتصرف خلاص في كشف مرتبات.
+Write the part of the profit that goes to the staff.,اكتب الجزء اللي هيروح للعاملين من الربح.
+The percent is not more than 100.,النسبة ما تزيدش عن 100.
+Choose each employee and write their share.,اختار كل موظف واكتب نصيبه.
+{0} is in the incentive twice.,{0} مكتوب في الحافز مرتين.
+The incentive is more than the expected profit: {0}.,الحافز أكبر من الربح المتوقع: {0}.
+The shares are more than the incentive itself.,مجموع الأنصبة أكبر من الحافز نفسه.
+The Estimated Costs,التكاليف التقديرية
+Set the Incentive,تحديد الحافز
+The Staff's Incentive,حافز العاملين
+No incentive is set for this project yet.,لسه ما اتحددش حافز للمشروع ده.
+{0}% of the {1},{0}% من {1}
+A Fixed Amount,مبلغ مقطوع
+Percent %,نسبة %
+Incentive,الحافز
+Known once the costs are written,هيتحسب لما التكلفة تتكتب
+Not shared out yet: {0},لسه ما اتوزعش: {0}
+Due since {0},مستحق من {0}
+Waits for the customer to pay the rest: {0},مستني العميل يدفع الباقي: {0}
+The Share,النصيب
+In the salary of {0},نزل في مرتب {0}
+Goes in the month's payroll,هينزل في مرتب الشهر
+Not due yet,لسه ما استحقش
+The part of the profit that goes to the staff,الجزء اللي هيروح للعاملين من الربح
+"Who takes it, and how much each",مين هياخده، وكل واحد كام
+Choose the Employee,اختار الموظف
+Add an Employee,إضافة موظف
+No employees are in the monthly payroll yet: add them in «Employees» first.,لسه مفيش موظفين في كشف المرتبات: ضيفهم الأول في «الموظفين».
+"It is due once the customer has paid the whole price, and is added to the salary of that month.",بيستحق أول ما العميل يدفع المبلغ كله، وبينزل على مرتب نفس الشهر.
+Delete the Incentive,حذف الحافز
+Delete the incentive of this project?,تحذف حافز المشروع ده؟
+"Edit, Put Off or Add a Payment",تعديل أو تأجيل أو إضافة دفعة
+The Changes of the Way of Payment,تعديلات طريقة الدفع
+Based on: {0},بناء على: {0}
+"Agreed on {0}, written by {1} on {2}",اتفقنا يوم {0}، وكتبه {1} يوم {2}
+It was: {0},كانت: {0}
+It became: {0},بقت: {0}
+Still to be put on a payment: {0},لسه ما اتحطش في دفعة: {0}
+More than the agreed price by {0},أكتر من المتفق عليه بـ {0}
+The payments add up to the agreed price: {0},مجموع الدفعات مظبوط على المتفق عليه: {0}
+Add a Payment,إضافة دفعة
+What is the change based on?,التعديل ده بناء على إيه؟
+For example: agreed with him in the meeting at the office,مثلًا: طبقًا للاتفاق معاه في اجتماع المكتب
+The Day of the Agreement,تاريخ الاتفاق أو الاجتماع

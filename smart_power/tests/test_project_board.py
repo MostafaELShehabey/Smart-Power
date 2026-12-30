@@ -11,10 +11,13 @@ from smart_power.sp_core.setup.seed import seed_list_values
 from smart_power.sp_sales.quotation import approve_version
 from smart_power.sp_stations import project_board as pb
 from smart_power.sp_stations import project_file as pf
+from smart_power.sp_stations import project_incentive as pi
 from smart_power.sp_stations import project_stages as ps
+from smart_power.sp_stations import project_terms as pt
 from smart_power.sp_stations import station_tabs as st
 from smart_power.sp_stations.contract import make_contract
 from smart_power.sp_stock import warehouses as wh
+from smart_power.tests.test_staff_payroll import employee
 from smart_power.tests.test_station import COMPANY, receive
 from smart_power.tests.utils import load_erpnext_test_data, make_quotation, make_user, sign_contract
 
@@ -35,6 +38,8 @@ class TestProjectBoard(IntegrationTestCase):
 		cls.amira = make_user("sp.pb.amira@example.com", ("contract_manager", "project_manager"))
 		cls.camelia = make_user("sp.pb.camelia@example.com", ("followup_all",))
 		cls.mostafa = make_user("sp.pb.mostafa@example.com", ("installation_manager",))
+		cls.aya = make_user("sp.pb.aya@example.com", ("quote_creator", "catalog_manager"))
+		cls.maha = make_user("sp.pb.maha@example.com", ("quote_creator", "marketing_agent"))
 
 	def setUp(self):
 		self.addCleanup(frappe.set_user, "Administrator")
@@ -66,6 +71,8 @@ class TestProjectBoard(IntegrationTestCase):
 		}
 		self.freeze(station, {"lines": [line], "total_cost": 160000})
 		receive(station, 100000)
+		# the quote is Amira's: she opens her own projects only (30-12-2026)
+		frappe.db.set_value("SP Case", station.case, "quote_creator", self.amira)
 		return frappe.get_doc("SP Station", station.name)
 
 	def freeze(self, station, snapshot):
@@ -152,8 +159,16 @@ class TestProjectBoard(IntegrationTestCase):
 	def test_who_sees_the_costs_and_the_money(self):
 		seen = self.project(self.camelia)
 		self.assertIsNone(seen["costs"])
-		self.assertEqual((seen["contract"]["net"], seen["payments"]["paid"]), (200000, 100000))
+		# the collection: what remains and the way of payment, and no more
+		self.assertIsNone(seen["contract"])
+		self.assertEqual((seen["payments"]["remaining"], seen["payments"]["rows"]), (100000, None))
+		self.assertNotIn("paid", seen["payments"])
 		self.assertEqual(len(seen["terms"]), 2)
+		hers = self.project(self.amira)
+		self.assertEqual((hers["contract"]["net"], hers["payments"]["paid"]), (200000, 100000))
+		self.assertEqual(hers["estimate"]["estimated"], 160000)
+		self.assertEqual((hers["costs"], hers["incentive"]), (None, None))
+		self.assertNotIn("actual", hers["estimate"]["lines"][0])
 		self.assertTrue(seen["stages"])
 		self.assertFalse(seen["rights"]["add_photos"])
 		site = self.project(self.mostafa)
@@ -162,6 +177,96 @@ class TestProjectBoard(IntegrationTestCase):
 		for user in (self.camelia, self.mostafa, self.amira):
 			with self.assertRaises(frappe.PermissionError):
 				self.as_user(user, pb.save_cost, self.station.name, {"item": "x", "actual_amount": 1})
+
+	def test_each_opens_their_own_projects(self):
+		"""Eng. Mohamed, 30-12-2026: Amira and Aya theirs, the marketing none."""
+
+		def listed(user):
+			data = self.as_user(user, pb.register, search=self.station.name)
+			return [p["name"] for m in data["months"] for p in m["projects"]]
+
+		for user in (self.admin, self.amira, self.camelia, self.mostafa):
+			self.assertEqual(listed(user), [self.station.name], user)
+		for user in (self.aya, self.maha):
+			self.assertEqual(listed(user), [], user)
+			with self.assertRaises(frappe.PermissionError):
+				self.project(user)
+		frappe.db.set_value("SP Case", self.station.case, "quote_creator", self.aya)
+		self.assertEqual(listed(self.aya), [self.station.name])
+		self.assertEqual(self.project(self.aya)["estimate"]["estimated"], 160000)
+		self.assertEqual(listed(self.amira), [])
+		frappe.db.set_value("SP Case", self.station.case, "quote_creator", self.maha)
+		self.assertEqual(listed(self.maha), [])
+
+	def test_the_way_of_payment_is_changed_by_the_agreement(self):
+		"""Eng. Mohamed, 30-12-2026: a payment put off or added, with what it is based on."""
+		first, second = self.project(self.admin)["terms"]
+		kept = {"name": first["name"], "due_date": first["due_date"], "amount": 100000}
+		new = [
+			{"due_date": add_months(today(), 2), "amount": 60000, "description": "بعد التركيب"},
+			{"due_date": add_months(today(), 3), "amount": 40000},
+		]
+
+		def change(rows, basis="اجتماع المكتب", user=self.admin):
+			return self.as_user(user, pt.save_terms, self.station.name, rows, basis)
+
+		with self.assertRaises(frappe.PermissionError):
+			change([kept, *new], user=self.amira)
+		with self.assertRaises(frappe.MandatoryError):
+			change([kept, *new], basis=" ")
+		for wrong in (
+			[kept],
+			[kept, new[0], {**new[1], "due_date": new[0]["due_date"]}],
+			[kept, {**new[0], "amount": 0}],
+		):
+			with self.assertRaises(frappe.ValidationError):
+				change(wrong)
+		change([kept, *new])
+		now = self.project(self.admin)
+		self.assertEqual([t["amount"] for t in now["terms"]], [100000, 60000, 40000])
+		self.assertEqual([t["status"] for t in now["terms"]], ["Paid", "Due", "Due"])
+		self.assertNotIn(second["name"], [t["name"] for t in now["terms"]])
+		[log] = now["terms_changes"]
+		self.assertEqual(log["basis"], "اجتماع المكتب")
+		self.assertEqual((len(log["before"]), len(log["after"])), (2, 3))
+		self.station.reload()
+		self.assertEqual(str(self.station.next_due_date), str(add_months(today(), 2)))
+		self.assertEqual(self.station.agreed_amount, 200000)
+
+	def test_the_staffs_incentive_is_due_when_the_customer_has_paid(self):
+		"""Eng. Mohamed, 30-12-2026: a part of the profit, shared out, and paid with the month's salary."""
+		one, two = employee("SP Incentive One", 5000), employee("SP Incentive Two", 5000)
+		shares = [
+			{"employee": one, "share_type": "Percent", "share_value": 50},
+			{"employee": two, "share_type": "Amount", "share_value": 1000},
+		]
+		values = {"pool_type": "Percent", "pool_value": 10, "shares": shares}
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(self.amira, pi.save, self.station.name, values)
+		for wrong in (
+			{"pool_value": 101},
+			{"pool_type": "Amount", "pool_value": 50000},
+			{"shares": shares + shares},
+		):
+			with self.assertRaises(frappe.ValidationError):
+				self.as_user(self.admin, pi.save, self.station.name, {**values, **wrong})
+		self.as_user(self.admin, pi.save, self.station.name, values)
+		shown = self.project(self.admin)["incentive"]
+		self.assertEqual((shown["pool"], shown["due_on"]), (4000, None))
+		self.assertEqual([s["amount"] for s in shown["shares"]], [2000, 1000])
+		self.assertEqual(pi.due_for(one, today()), 0)
+		receive(self.station, 100000)
+		self.assertEqual((pi.due_for(one, today()), pi.due_for(two, today())), (2000, 1000))
+		self.assertEqual(pi.due_for(one, add_months(today(), -1)), 0)
+		payroll = frappe._dict(name="SP-TEST-PAYROLL", month=today(), lines=[frappe._dict(employee=one)])
+		pi.mark(payroll)
+		self.assertEqual((pi.due_for(one, today()), pi.due_for(two, today())), (0, 1000))
+		with self.assertRaises(frappe.ValidationError):
+			self.as_user(self.admin, pi.save, self.station.name, values)
+		pi.unmark(payroll)
+		self.assertEqual(pi.due_for(one, today()), 2000)
+		self.as_user(self.admin, pi.remove, self.station.name)
+		self.assertFalse(self.project(self.admin)["incentive"]["set"])
 
 	def test_the_register_sends_each_what_they_see(self):
 		def mine(user):
@@ -172,7 +277,8 @@ class TestProjectBoard(IntegrationTestCase):
 		self.assertEqual((admin["agreed"], admin["paid"], admin["remaining"]), (200000, 100000, 100000))
 		self.assertEqual((admin["estimated"], admin["profit"]), (160000, 40000))
 		self.assertNotIn("estimated", mine(self.camelia))
-		self.assertEqual(mine(self.camelia)["agreed"], 200000)
+		self.assertEqual(mine(self.camelia)["remaining"], 100000)
+		self.assertFalse({"agreed", "paid"} & set(mine(self.camelia)))
 		self.assertFalse({"agreed", "paid", "profit"} & set(mine(self.mostafa)))
 		year = self.as_user(self.admin, pb.register, year=admin["year"])
 		self.assertEqual((year["year"], admin["number"]), (admin["year"], pb._number(self.station.name)))

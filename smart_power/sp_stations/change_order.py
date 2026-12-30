@@ -348,18 +348,8 @@ def _reschedule(sales_order: str, old_rows: list, delta: float, doc, total: floa
 		if amount <= ROUNDING and not paid:
 			frappe.db.delete(ROW, {"name": name})  # an instalment the change took away entirely
 			continue
-		frappe.db.set_value(
-			ROW,
-			name,
-			{
-				"payment_amount": amount,
-				"base_payment_amount": flt(amount * conversion, MONEY_DIGITS),
-				"invoice_portion": amount / total * PERCENT if total else 0,
-				"outstanding": flt(amount - paid, MONEY_DIGITS),
-				"base_outstanding": flt((amount - paid) * conversion, MONEY_DIGITS),
-			},
-			update_modified=False,
-		)
+		values = row_amounts(amount, paid, total, conversion)
+		frappe.db.set_value(ROW, name, values, update_modified=False)
 	if new_row:
 		count = frappe.db.count(ROW, {"parent": sales_order, "parenttype": SO})
 		frappe.get_doc(
@@ -372,14 +362,21 @@ def _reschedule(sales_order: str, old_rows: list, delta: float, doc, total: floa
 				"docstatus": SUBMITTED,
 				"due_date": doc.new_installment_date,
 				"description": _("Change order {0}").format(doc.name),
-				"payment_amount": new_row,
-				"base_payment_amount": flt(new_row * conversion, MONEY_DIGITS),
-				"invoice_portion": new_row / total * PERCENT if total else 0,
-				"outstanding": new_row,
-				"base_outstanding": flt(new_row * conversion, MONEY_DIGITS),
+				**row_amounts(new_row, 0, total, conversion),
 			}
 		).db_insert()
 	_renumber(sales_order)
+
+
+def row_amounts(amount: float, paid: float, total: float, conversion: float) -> dict:
+	"""An instalment's money fields; the project's payment terms write them too (project_terms)."""
+	return {
+		"payment_amount": amount,
+		"base_payment_amount": flt(amount * conversion, MONEY_DIGITS),
+		"invoice_portion": amount / total * PERCENT if total else 0,
+		"outstanding": flt(amount - paid, MONEY_DIGITS),
+		"base_outstanding": flt((amount - paid) * conversion, MONEY_DIGITS),
+	}
 
 
 def _spread_reduction(amounts: dict, unpaid: list, need: float) -> None:

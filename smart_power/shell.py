@@ -165,7 +165,17 @@ def visible_groups(user: str | None = None) -> dict[str, set]:
 	user = user or frappe.session.user
 	if user == "Administrator":
 		return _without_repeats({group: _hidden_in(group) for group in GROUP_ROLES})
-	return groups_for_roles(set(frappe.get_roles(user)))
+	groups = groups_for_roles(set(frappe.get_roles(user)))
+	if not _sees_projects(user):
+		groups.pop("Stations", None)
+	return groups
+
+
+def _sees_projects(user: str) -> bool:
+	"""By the admin's table (Eng. Mohamed, 30-12-2026): the roles of the group are not enough."""
+	from smart_power.sp_stations.project_rights import scope
+
+	return bool(scope(user))
 
 
 def _matrix_reads(roles: set) -> set[str]:
@@ -214,6 +224,8 @@ def apply_to_boot(bootinfo) -> None:
 	"""boot_session: keep only the groups (and items) the user works in, everywhere the desk reads
 	them: the sidebars, the dock, the app's entry set, and the shells routes open in."""
 	visible = visible_groups()
+	if "Stations" not in visible:
+		(bootinfo.get("page_info") or {}).pop("sp-projects", None)  # no buttons to it on other screens
 	hidden = set(GROUP_ROLES) - set(visible)
 	sidebars = bootinfo.get("module_sidebars") or {}
 	listed = {group: list((sidebars.get(group) or {}).get("items") or []) for group in visible}

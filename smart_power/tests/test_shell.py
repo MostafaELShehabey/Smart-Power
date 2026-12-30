@@ -105,6 +105,10 @@ class TestShell(IntegrationTestCase):
 			finally:
 				frappe.local.lang = "en"
 		admin = make_user("sp.shell.admin@example.com", ("admin",))
+		# who does not open the projects has no menu of them: the customer's file is in the quotes
+		for key, profile in (("marketing", "SP Marketing and Quotes"), ("hussein", "SP Showroom and Winch")):
+			user = make_user(f"sp.shell.{key}@example.com", profile_keys(profile))
+			self.assertNotIn("Stations", rail(user), key)
 		# the late payments of all the customers: a tab of «المهام والمتابعة»
 		self.assertIn("Collections", rail(admin)["Follow-up"])
 
