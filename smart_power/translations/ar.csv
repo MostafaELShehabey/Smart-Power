@@ -5659,3 +5659,24 @@ In Progress,جاري التنفيذ
 Finished,خلصت
 Comments,التعليقات
 You cannot open this file.,مش مسموحلك تفتح الملف ده.
+Only the admin or the project manager says how a task went.,الأدمن أو مدير المشروعات بس اللي بيقول المهمة تمت ولا لأ.
+Write why it was not done.,اكتب ماتمتش ليه.
+"Closed, not done: {0}: {1}",اتقفلت وماتمتش: {0}: {1}
+{0} has a problem with: {1},{0} عنده مشكلة في: {1}
+How It Went,نتيجة المهمة
+Done Right,اتعملت تمام
+Not Done,ماتمتش
+Problem,فيها مشكلة
+There Is a Problem,في مشكلة
+To Finish by at Most,تخلص بالكتير يوم
+Checked By,راجعها
+Today Is Its Last Day,آخر يوم ليها النهارده
+Why It Was Not Done,ماتمتش ليه
+"Close It, Not Done",اقفلها على إنها ماتمتش
+Close It,اقفلها
+Waits to Be Checked,خلصت ومستنية المراجعة
+Not Started Yet,لسه مابدأتش
+Tomorrow,بكرة
+In Two Days,خلال يومين
+In Three Days,خلال 3 أيام
+Another Date,تاريخ تاني

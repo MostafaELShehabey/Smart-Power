@@ -4,7 +4,8 @@
     → it is on the person's own «Staff Tasks» screen (and in «My Tasks»), with a notification
     → the person says it is in progress, and comments on it as they go; the admin answers there
     → the person says it is finished, with a note and a file; it stays open, waiting for the admin
-    → only the admin ticks it done, or sends it back with what is missing
+    → the admin or the project manager says how it went: done right, not done, or back to the person
+      with what is missing. Nobody but the admin says it of the project manager's own tasks.
 
 A task is an SP Task of the type "Staff Task"; one that repeats is made from its SP Staff Task Rule by
 the daily job (create_due), or at once with "Send Now". A person who has not finished the last one is
@@ -26,6 +27,8 @@ from smart_power.sp_core.services.files import hang
 RULE, EVENT = "SP Staff Task Rule", "staff_task"
 COMMENT = "SP Staff Task Comment"
 SAID, STARTED, FINISHED, SENT_BACK = "Comment", "In Progress", "Finished", "Sent Back"
+PROBLEM = "Problem"  # what stops the person; and how a closed task went:
+RIGHT, NOT_DONE = "Done Right", "Not Done"
 TITLE = 119  # sp-allow-number: the letters of a task's title; a longer text goes whole in its details
 DAILY, WEEKLY, MONTHLY = "Daily", "Weekly", "Monthly"
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -34,6 +37,7 @@ MONTH_DAYS = 31  # sp-allow-number: the days of the longest month
 END_OF_DAY = "23:59:00"
 DONE_ROWS = 100  # sp-allow-number: the finished tasks drawn at once, a screen size
 ADMIN_ROLE, ADMIN_ROLES = "SP Admin", {"SP Admin", "System Manager"}
+MANAGER_ROLE = "SP Project Manager"
 FIELDS = (
 	"name",
 	"subject",
@@ -47,6 +51,8 @@ FIELDS = (
 	"submitted_on",
 	"return_reason",
 	"completed_on",
+	"completed_by",
+	"staff_result",
 	"staff_rule",
 )
 RULE_FIELDS = (
@@ -75,8 +81,31 @@ def _only_admin() -> None:
 		frappe.throw(_("Only the admin gives the staff tasks and ticks them done."), frappe.PermissionError)
 
 
+def is_reviewer(user: str | None = None) -> bool:
+	"""Sees the whole staff's tasks and says how they went: the admin and the project manager."""
+	user = user or frappe.session.user
+	return is_admin(user) or MANAGER_ROLE in frappe.get_roles(user)
+
+
+def _to_review(name: str):
+	"""The open task, for one who may say how it went."""
+	if not is_reviewer():
+		frappe.throw(_("Only the admin or the project manager says how a task went."), frappe.PermissionError)
+	doc = _open_task(name)
+	if doc.assigned_to == frappe.session.user:
+		_only_admin()
+	return doc
+
+
+def _save_reviewed(doc) -> None:
+	doc.flags.staff_reviewed = True  # _to_review let them: the task's form stays closed to them
+	doc.save(ignore_permissions=True)
+
+
 def check_change(doc) -> None:
 	"""SP Task's validate: the staff do not change such a task on its form, or close it themselves."""
+	if doc.flags.staff_reviewed:
+		return
 	before = doc.get_doc_before_save()
 	if STAFF_TASK in (doc.task_type, before and before.task_type):
 		_only_admin()
@@ -164,17 +193,18 @@ def _notify(users, task: str, subject) -> None:
 	send(EVENT, [u for u in users if u != frappe.session.user], TASK, task, subject)
 
 
-# --- the screen: the admin's, and each person's own ------------------------------------------------
+# --- the screen: the reviewers', and each person's own ---------------------------------------------
 
 
 @frappe.whitelist()
 def board(person: str | None = None) -> dict:
-	"""The staff's tasks, of all or of one person: what waits for the admin's tick, what is not finished
-	yet (the late first), the repeating ones, and the last finished ones. Anyone else has their own."""
+	"""The staff's tasks, of all or of one person: what waits to be checked, what is not finished yet
+	(one with a problem first, then the late), the repeating ones (the admin's), and the last closed
+	ones. Whoever is not a reviewer has their own."""
 	from smart_power.sp_sales.quote_request import team
 
-	admin = is_admin()
-	if not admin:
+	admin, reviewer = is_admin(), is_reviewer()
+	if not reviewer:
 		person = frappe.session.user
 	rows = frappe.get_all(
 		TASK, {"task_type": STAFF_TASK, "status": OPEN}, list(FIELDS), order_by="due_at asc, creation asc"
@@ -202,11 +232,12 @@ def board(person: str | None = None) -> dict:
 		rule.assignee = get_fullname(rule.assigned_to)
 	return {
 		"is_admin": admin,
+		"is_reviewer": reviewer,
 		"team": [{"user": u.name, "name": u.full_name, **counts.get(u.name, {})} for u in team()]
-		if admin
+		if reviewer
 		else [],
 		"waiting": [r for r in rows if r.submitted_on],
-		"open": sorted((r for r in rows if not r.submitted_on), key=lambda r: not r.late),
+		"open": sorted((r for r in rows if not r.submitted_on), key=lambda r: (not r.problem, not r.late)),
 		"done": [_row(r) for r in done],
 		"rules": rules,
 	}
@@ -214,7 +245,9 @@ def board(person: str | None = None) -> dict:
 
 def _row(row):
 	row.assignee = get_fullname(row.assigned_to)
-	row.late = bool(row.due_at and not row.submitted_on and getdate(row.due_at) < getdate(today()))
+	row.checked_by = get_fullname(row.completed_by) if row.completed_by else None
+	at_work = row.due_at and not row.submitted_on and not row.completed_on
+	row.late = bool(at_work and getdate(row.due_at) < getdate(today()))
 	return row
 
 
@@ -230,17 +263,21 @@ def _with_comments(rows: list) -> None:
 		said.setdefault(c.parent, []).append(c)
 	for row in rows:
 		row.comments = said.get(row.name, [])
+		theirs = [c.kind for c in row.comments if c.said_by == row.assigned_to]
+		row.problem = bool(theirs) and theirs[-1] == PROBLEM and not row.submitted_on
 
 
 def waiting() -> int:
-	"""The count beside the screen in the menu: for the admin, the finished tasks that wait for the
-	tick; for anyone else, their own not finished yet."""
-	among = {"task_type": STAFF_TASK, "status": OPEN}
+	"""The count beside the screen in the menu: for the admin, the finished tasks that wait to be
+	checked; for anyone else, their own not finished yet; for the project manager, both."""
+	me, among = frappe.session.user, {"task_type": STAFF_TASK, "status": OPEN}
+	to_check = {**among, "submitted_on": ("is", "set")}
 	if is_admin():
-		return frappe.db.count(TASK, {**among, "submitted_on": ("is", "set")})
-	return frappe.db.count(
-		TASK, {**among, "assigned_to": frappe.session.user, "submitted_on": ("is", "not set")}
-	)
+		return frappe.db.count(TASK, to_check)
+	mine = frappe.db.count(TASK, {**among, "assigned_to": me, "submitted_on": ("is", "not set")})
+	if not is_reviewer():
+		return mine
+	return mine + frappe.db.count(TASK, {**to_check, "assigned_to": ("!=", me)})
 
 
 @frappe.whitelist(methods=["POST"])
@@ -362,26 +399,37 @@ def send_now(rule: str) -> list[str]:
 
 @frappe.whitelist(methods=["POST"])
 def approve(task: str) -> None:
-	"""The admin's tick: the task is done."""
-	_only_admin()
-	doc = _open_task(task)
-	doc.status = DONE
-	doc.save()
+	"""The tick: the task is done, and done right."""
+	doc = _to_review(task)
+	doc.status, doc.staff_result = DONE, RIGHT
+	_save_reviewed(doc)
 	_notify([doc.assigned_to], doc.name, lambda: _("Approved: {0}").format(doc.subject))
+
+
+@frappe.whitelist(methods=["POST"])
+def close_not_done(task: str, reason: str) -> None:
+	"""Closed without being done, as the person's comments say: why stays on it."""
+	doc = _to_review(task)
+	reason = (reason or "").strip()
+	if not reason:
+		frappe.throw(_("Write why it was not done."), frappe.MandatoryError)
+	doc.status, doc.staff_result = DONE, NOT_DONE
+	_save_reviewed(doc)
+	_say(doc, NOT_DONE, reason)
+	_notify([doc.assigned_to], doc.name, lambda: _("Closed, not done: {0}: {1}").format(doc.subject, reason))
 
 
 @frappe.whitelist(methods=["POST"])
 def send_back(task: str, reason: str) -> None:
 	"""Not as asked: it is the person's again, with what is missing."""
-	_only_admin()
-	doc = _open_task(task)
+	doc = _to_review(task)
 	reason = (reason or "").strip()
 	if not reason:
 		frappe.throw(_("Write what is missing."), frappe.MandatoryError)
 	if not doc.submitted_on:
 		frappe.throw(_("{0} has not finished this task yet.").format(get_fullname(doc.assigned_to)))
 	doc.submitted_on, doc.return_reason = None, reason
-	doc.save()
+	_save_reviewed(doc)
 	_say(doc, SENT_BACK, reason)
 	_notify([doc.assigned_to], doc.name, lambda: _("Sent back: {0}: {1}").format(doc.subject, reason))
 
@@ -413,7 +461,7 @@ def upload_voice() -> str:
 	from smart_power.sp_winch.field_page import save_voice
 
 	has_one = {"task_type": STAFF_TASK, "status": OPEN, "assigned_to": frappe.session.user}
-	if not (is_admin() or frappe.db.exists(TASK, has_one)):
+	if not (is_reviewer() or frappe.db.exists(TASK, has_one)):
 		_only_admin()
 	upload = frappe.request.files.get("file") if frappe.request else None
 	if not upload:
@@ -428,21 +476,26 @@ def comment(
 	file_url: str | None = None,
 	voice: str | None = None,
 	started: int = 0,
+	problem: int = 0,
 ) -> None:
-	"""What the person or the admin says on a task not ticked yet. started: the person is on it now."""
+	"""What the person or a reviewer says on a task not closed yet. started: the person is on it now;
+	problem: something stops them, and it shows on the task until they say something else."""
 	doc = _open_task(task)
 	mine = doc.assigned_to == frappe.session.user
-	if not (mine or is_admin()):
+	if not (mine or is_reviewer()):
 		frappe.throw(_("This task is not yours."), frappe.PermissionError)
 	starts = bool(cint(started) and mine and not doc.started_on)
 	if not (starts or (note or "").strip() or voice or file_url):
 		frappe.throw(_("Write the comment, or say it by voice."), frappe.MandatoryError)
-	_say(doc, STARTED if starts else SAID, note, voice, file_url)
+	stuck = bool(cint(problem) and mine)
+	_say(doc, STARTED if starts else PROBLEM if stuck else SAID, note, voice, file_url)
 	if starts:
 		doc.db_set("started_on", now_datetime())
 	person = get_fullname(frappe.session.user)
 	if starts:
 		_tell(doc, lambda: _("{0} is on it: {1}").format(person, doc.subject))
+	elif stuck:
+		_tell(doc, lambda: _("{0} has a problem with: {1}").format(person, doc.subject))
 	else:
 		_tell(doc, lambda: _("{0} commented on: {1}").format(person, doc.subject))
 
@@ -473,7 +526,7 @@ def _tell(doc, subject) -> None:
 	"""The other side hears of it, and every open screen follows."""
 	from smart_power.sp_sales.quote_request import _users_with
 
-	everyone = dict.fromkeys([doc.assigned_to, *_users_with(ADMIN_ROLE)])
+	everyone = dict.fromkeys([doc.assigned_to, *_users_with(ADMIN_ROLE), *_users_with(MANAGER_ROLE)])
 	_notify(list(everyone), doc.name, subject)
 	for user in everyone:
 		publish(user)
@@ -481,7 +534,7 @@ def _tell(doc, subject) -> None:
 
 @frappe.whitelist(methods=["POST"])
 def finish(task: str, note: str | None = None, file_url: str | None = None, voice: str | None = None) -> None:
-	"""The person says it is finished; it stays open until the admin ticks it."""
+	"""The person says it is finished; it stays open until it is checked."""
 	doc = _open_task(task)
 	if doc.assigned_to != frappe.session.user:
 		frappe.throw(_("This task is not yours."), frappe.PermissionError)

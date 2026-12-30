@@ -7,8 +7,8 @@ frappe.ui.form.on("SP Task", {
 	refresh(frm) {
 		if (frm.is_new() || frm.doc.task_type !== "Staff Task") return;
 		frm.disable_form();
-		const admin = ["SP Admin", "System Manager"].some((role) => frappe.user.has_role(role));
+		const reviewer = ["SP Admin", "System Manager", "SP Project Manager"].some((role) => frappe.user.has_role(role));
 		const mine = frm.doc.assigned_to === frappe.session.user;
-		if (mine || admin) frm.add_custom_button(__("Staff Tasks"), () => frappe.set_route("sp-staff-tasks"));
+		if (mine || reviewer) frm.add_custom_button(__("Staff Tasks"), () => frappe.set_route("sp-staff-tasks"));
 	},
 });
