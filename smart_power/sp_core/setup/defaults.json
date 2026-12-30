@@ -518,6 +518,7 @@
 	],
 	"notification_events": [
 		{"key": "new_request", "label_ar": "طلب عرض سعر جديد", "label_en": "New quote request", "default_push": 1, "roles": "SP Admin, SP Quote Creator"},
+		{"key": "staff_task", "label_ar": "مهمة من الأدمن: جديدة أو خلصت أو رجعت", "label_en": "Task from the admin: new, finished or sent back", "default_push": 1, "roles": "SP Admin", "_source": "Eng. Mohamed, 30-12-2026"},
 		{"key": "quote_ready", "label_ar": "عرض السعر جاهز", "label_en": "Quote done", "default_push": 1, "roles": "SP Customer Followup, SP Followup All", "_source": "Eng. Mohamed, 24-12-2026"},
 		{"key": "quote_sent", "label_ar": "تم إرسال عرض السعر", "label_en": "Quote sent", "default_push": 1, "roles": "SP Customer Followup, SP Followup All, SP Lead Intake"},
 		{"key": "request_overdue", "label_ar": "طلب أقدم من 24 ساعة", "label_en": "Request older than 24 h", "default_push": 1, "roles": "SP Admin, SP Quote Creator"},

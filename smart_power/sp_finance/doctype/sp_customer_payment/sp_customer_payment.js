@@ -18,6 +18,9 @@ frappe.ui.form.on("SP Customer Payment", {
 		const colours = { Draft: "gray", Pending: "orange", Confirmed: "green", Rejected: "red" };
 		frm.page.set_indicator(__(frm.doc.status), colours[frm.doc.status] || "gray");
 		const admin = SP_CP_ADMIN_ROLES.some((r) => frappe.user.has_role(r));
+		if (admin && ["Pending", "Confirmed"].includes(frm.doc.status) && !frm.doc.receipt_photo && !frm.doc.cheque && frm.doc.method !== "Payment Method-CASH") {
+			frm.add_custom_button(`📎 ${__("Attach the Receipt")}`, () => smart_power.attach_receipt(frm.doc.name, () => frm.reload_doc()));
+		}
 		if (frm.doc.status !== "Pending" || !admin) return;
 		frm.add_custom_button(__("Confirm"), () =>
 			frappe.confirm(__("Confirm {0} received into {1}? It is posted now.", [format_currency(frm.doc.amount), frm.doc.receiving_account || frm.doc.third_party]), async () => {

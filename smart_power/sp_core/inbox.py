@@ -19,6 +19,7 @@ from frappe.utils import get_datetime, now_datetime
 TASK = "SP Task"
 OPEN, DONE, CANCELLED = "Open", "Done", "Cancelled"
 NORMAL, HIGH = "Normal", "High"
+STAFF_TASK = "Staff Task"  # given by the admin (sp_core/staff_tasks.py)
 REALTIME_EVENT = "sp_tasks"
 
 
@@ -158,6 +159,8 @@ FIELDS = (
 	"snoozed_until",
 	"reference_doctype",
 	"reference_name",
+	"submitted_on",
+	"return_reason",
 )
 
 
@@ -201,8 +204,8 @@ def team_tasks(person: str | None = None) -> dict:
 
 
 def open_count(user: str | None = None) -> int:
-	"""How many tasks wait for the user now (the shell's count)."""
-	return len(open_tasks(user))
+	"""How many tasks wait for the user now (the shell's count); the admin's have their own."""
+	return len([t for t in open_tasks(user) if t.task_type != STAFF_TASK])
 
 
 @frappe.whitelist()
@@ -253,6 +256,8 @@ def act(task: str, action: str, reason: str | None = None) -> str:
 def snooze(task: str, until: str) -> None:
 	"""Hide the task until a date and time; it comes back by itself."""
 	doc = _my_open_task(task)
+	if doc.task_type == STAFF_TASK:
+		frappe.throw(_("A task from the admin is not snoozed."))
 	if get_datetime(until) <= now_datetime():
 		frappe.throw(_("Snooze until a time that is still to come."))
 	doc.db_set("snoozed_until", get_datetime(until))

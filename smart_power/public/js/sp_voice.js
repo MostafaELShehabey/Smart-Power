@@ -170,11 +170,15 @@ sp.voice.Note = class {
 	}
 
 	async upload(case_name) {
+		return this.upload_to("smart_power.sp_sales.followup.upload_voice", { case: case_name });
+	}
+
+	async upload_to(method, values = {}) {
 		if (!this.file || this.url) return this.url;
 		const form = new FormData();
-		form.append("case", case_name);
+		Object.entries(values).forEach(([key, value]) => form.append(key, value));
 		form.append("file", this.file, this.file.name);
-		const answer = await fetch("/api/method/smart_power.sp_sales.followup.upload_voice", {
+		const answer = await fetch(`/api/method/${method}`, {
 			method: "POST",
 			headers: { "X-Frappe-CSRF-Token": frappe.csrf_token, Accept: "application/json" },
 			body: form,

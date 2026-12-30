@@ -215,6 +215,8 @@ body.sp-one-menu .body-sidebar-top { flex: 0 0 auto !important; min-height: 0; }
 .sp-menu.active { background: var(--sp-navy); color: #fff; margin-bottom: 4px; }
 .sp-menu.active:hover { color: #fff; }
 .sp-menu .dock-item-icon { display: inline-flex; }
+.sp-menu-staff { font-weight: 700; }
+.sp-menu-staff:not(.active) { background: var(--sp-gold-soft); color: var(--sp-navy); }
 .sp-menu { position: relative; }
 .sp-menu-arrow { display: inline-flex; margin-inline-start: auto; opacity: 0.7; transition: transform 0.15s; }
 .sp-menu[aria-expanded="true"] .sp-menu-arrow { transform: rotate(180deg); }

@@ -76,7 +76,7 @@ class SPConfirmations {
 		</tr></thead><tbody></tbody></table>`).appendTo(this.$body);
 		this.data.items.forEach((item) => {
 			const photo = item.photo
-				? `<a href="${esc(item.photo)}" target="_blank"><img src="${esc(item.photo)}" class="sp-cf-thumb"></a>`
+				? `<a href="${esc(item.photo)}" target="_blank">${/\.pdf$/i.test(item.photo) ? "📄" : `<img src="${esc(item.photo)}" class="sp-cf-thumb">`}</a>`
 				: "";
 			const $tr = $(`<tr>
 				<td><input type="checkbox" class="sp-cf-check" data-doctype="${esc(item.doctype)}" data-name="${esc(item.name)}"></td>
@@ -93,6 +93,9 @@ class SPConfirmations {
 			const $act = $tr.find("td:last");
 			const btn = (label, style, handler) =>
 				$(`<button class="btn btn-xs ${style} mr-1"></button>`).text(label).on("click", handler).appendTo($act);
+			if (item.receipt_missing) {
+				btn(`📎 ${__("Attach the Receipt")}`, "btn-default", () => smart_power.attach_receipt(item.name, () => this.refresh()));
+			}
 			btn(__("Preview"), "btn-default", () => this.preview(item));
 			btn(__("Confirm"), "btn-primary", () => this.confirm(item));
 			btn(__("Reject"), "btn-default", () => this.reject(item));

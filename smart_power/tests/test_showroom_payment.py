@@ -7,7 +7,7 @@ from frappe.utils import add_days, flt, today
 
 from smart_power.sp_finance import showroom_payment as sp
 from smart_power.sp_finance.accounts import seed_accounts
-from smart_power.sp_finance.customer_payment import confirm
+from smart_power.sp_finance.customer_payment import confirm, payment_options, record_payment
 from smart_power.sp_sales.quotation import approve_version
 from smart_power.sp_stations.contract import ensure_contract
 from smart_power.sp_stock import warehouses as wh
@@ -120,6 +120,19 @@ class TestShowroomPayment(IntegrationTestCase):
 			pluck="name",
 		)
 		self.assertEqual(income, [])
+
+	def test_the_payment_dialog_takes_cash_into_the_shop_ledger_without_a_photo(self):
+		# «دفتر المحل» (Eng. Mohamed, 30-12-2026)
+		offered = self.as_user(self.admin, payment_options, station=self.station)["accounts"]
+		self.assertTrue(next(a for a in offered if a["value"] == self.box)["is_cash"])
+		others = self.as_user(self.amira, payment_options, station=self.station)["accounts"]
+		self.assertNotIn(self.box, [a["value"] for a in others])
+		values = {"station": self.station, "amount": PAID, "receiving_account": self.box}
+		name = self.as_user(self.admin, record_payment, {**values, "method": self.cash})
+		doc = frappe.get_doc("SP Customer Payment", name)
+		self.assertEqual((doc.status, doc.channel), ("Pending", "Showroom"))
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(self.amira, record_payment, {**values, "method": self.cash})
 
 	def test_other_methods_go_to_an_official_account_with_the_photo(self):
 		with self.assertRaises(frappe.ValidationError):

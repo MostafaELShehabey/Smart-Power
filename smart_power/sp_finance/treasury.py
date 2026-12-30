@@ -58,7 +58,7 @@ def treasury(company: str | None = None) -> dict:
 	for r in rows:
 		row = {
 			"account": r.name,
-			"account_name": r.account_name,
+			"account_name": _(r.account_name),
 			"currency": r.account_currency,
 			"balance": flt(get_balance_on(r.name, company=company, ignore_account_permission=True)),
 			"holder": r.sp_holder,

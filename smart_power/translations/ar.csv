@@ -5548,3 +5548,114 @@ Who Works on It,مين شغال عليه
 Change Who Is Responsible,تغيير المسؤول
 Who Follows Up with Them,مين بيتابع معاه
 Hand Over the Follow-up,تسليم المتابعة لزميل
+A task from the admin is not snoozed.,المهمة اللي من الأدمن مابتتأجلش.
+Approved On,اتراجعت يوم
+Approved: {0},تمت المراجعة: {0}
+Cancel Task,إلغاء المهمة
+Cancel this task? It leaves the employee's list.,تلغي المهمة دي؟ هتختفي من عند الموظف.
+Choose the day of the week.,اختار يوم الأسبوع.
+Day of the Month,يوم كام في الشهر
+Day of the Week,يوم الأسبوع
+Every day except Friday,كل يوم ما عدا الجمعة
+Every month on day {0},كل شهر يوم {0}
+Every week on {0},كل أسبوع يوم {0}
+File or Photo (Optional),ملف أو صورة (اختياري)
+"Finished, Waiting for Your Tick",خلصوها ومستنية علامة الصح منك
+I Finished It,خلصتها
+Last Given,آخر مرة اتبعتت
+New Task,مهمة جديدة
+New task: {0},مهمة جديدة: {0}
+No repeating tasks.,مفيش مهام متكررة.
+Not Finished Yet,لسه ماخلصتش
+Nothing is done yet.,لسه مفيش مهام تمت.
+Nothing to check.,مفيش حاجة مستنية مراجعتك.
+Only the admin gives the staff tasks and ticks them done.,الأدمن بس اللي بيدي المهام للموظفين وبيعلّم عليها صح.
+Repeating Tasks,المهام المتكررة
+Repeats,التكرار
+Send Back,رجّعها
+Send Now,ابعتها دلوقتي
+Send to the Admin,ابعتها للأدمن
+Send to the Employee,ابعتها للموظف
+Sent Back,رجعت للموظف
+Sent Back For,رجعت علشان
+Sent back: {0}: {1},رجعت لك: {0}: {1}
+Staff Tasks,مهام الموظفين
+Start Again,شغّلها تاني
+The day of the month is from 1 to {0}.,يوم الشهر من 1 لـ {0}.
+This task already waits for the admin.,المهمة دي مستنية الأدمن فعلًا.
+Tick Done,صح
+Waiting for the admin's tick,مستنية مراجعة الأدمن
+What Is Asked For,المطلوب
+What Is Missing,إيه الناقص
+Who Does It,مين اللي هينفذها
+Write what is asked for.,اكتب المطلوب.
+{0} finished: {1},{0} خلّص: {1}
+{0} has not finished this task yet.,{0} لسه ماخلصش المهمة دي.
+{0} has not said it is finished. Tick it done anyway?,{0} لسه ماقالش إنها خلصت. تعلّم عليها صح برضه؟
+"{0} has this task already, not finished yet.",{0} عنده المهمة دي ولسه ماخلصهاش.
+{0} is not a task given by the admin.,{0} مش مهمة من الأدمن.
+Saturday,السبت
+Sunday,الأحد
+Monday,الاتنين
+Tuesday,التلات
+Wednesday,الأربع
+Thursday,الخميس
+Friday,الجمعة
+Every Day,كل يوم
+Every Week,كل أسبوع
+Every Month,كل شهر
+Staff Task,مهمة من الأدمن
+SP Staff Task Rule,مهمة متكررة لموظف
+Daily,يوميًا
+Finished by the Employee,الموظف خلصها
+Repeating Task,المهمة المتكررة
+Task for an Employee,مهمة لموظف
+The person says it is finished; it is done when the admin ticks it.,الموظف بيقول إنها خلصت، وبتبقى تمت لما الأدمن يعلّم عليها صح.
+"Where the money is now: an official account, the shop's ledger, or in your hand.",الفلوس فين دلوقتي: حساب رسمي، أو دفتر المحل، أو معاك في إيدك.
+Showroom Safe,دفتر المحل (خزنة المعرض)
+Smart Power Bank Misr,بنك مصر (سمارت باور)
+Mohamed Soliman InstaPay,إنستاباي (محمد سليمان)
+The Post,البريد
+The Employee's Work,شغل الموظف في المهمة
+In Progress Since,جاري تنفيذها من
+SP Staff Task Comment,تعليق على مهمة موظف
+"Needed unless it is cash into your own transit account. The admin may attach it later.",مطلوبة إلا لو كاش في إيدك. والأدمن يقدر يرفقها بعدين.
+Said by voice: play the recording,مهمة مسجلة بالصوت: شغّل التسجيل
+"Write the comment, or say it by voice.",اكتب التعليق أو قوله بالصوت.
+{0} is on it: {1},{0} بدأ في المهمة: {1}
+{0} commented on: {1},{0} علّق على: {1}
+Only the admin attaches a receipt later.,الأدمن بس اللي يرفق الإيصال بعدين.
+Payment {0} does not wait for a receipt.,الدفعة {0} مش مستنية إيصال.
+Tasks Asked of Me,المهام المطلوبة مني
+Open the Task,افتح المهمة
+Attach the Receipt,أرفق الإيصال
+The receipt is not attached yet,الإيصال لسه ماترفقش
+The receipt is attached.,الإيصال اترفق.
+Choose Another,اختار غيره
+"You may record without it now, and attach it later.",تقدر تسجل من غيره دلوقتي وترفقه بعدين.
+The payment is not recorded without it.,الدفعة مش هتتسجل من غيره.
+From This Device,من الجهاز
+From the Database,من داخل السيستم
+Search by the file's name,دوّر باسم الملف
+The first {0} files: search for the one you want.,أول {0} ملف: دوّر على اللي عايزه.
+No picture or PDF here.,مفيش صور أو PDF هنا.
+Asked of Me,المطلوب مني
+"Finished, Waiting for the Admin",خلصتها ومستنية علامة المدير
+Nothing waits for the admin.,مفيش حاجة مستنية المدير.
+All Employees,كل الموظفين
+To tick: {0},مستنية علامتك: {0}
+Not finished: {0},لسه ماخلصتش: {0}
+No tasks now,مفيش مهام دلوقتي
+Recorded On,اتسجلت يوم
+In progress since {0},جاري تنفيذها من {0}
+I Am on It,بدأت فيها
+Add a Comment,ضيف تعليق
+Review It Before Sending,راجعها قبل الإرسال
+"Write what is asked for, or say it by voice.",اكتب المطلوب أو قوله بالصوت.
+Is the Task Right?,المهمة مظبوطة كده؟
+"Right, Send It",مظبوطة، ابعتها
+Back to Change It,ارجع أعدّلها
+In Progress,جاري التنفيذ
+Finished,خلصت
+Comments,التعليقات
+You cannot open this file.,مش مسموحلك تفتح الملف ده.

@@ -115,11 +115,18 @@ class SPTaskInbox {
 		const esc = frappe.utils.escape_html;
 		const high = t.priority === "High";
 		const thumb = t.image
-			? `<a href="${esc(t.image)}" target="_blank" rel="noopener"><img src="${esc(t.image)}"
-				style="width: 56px; height: 56px; object-fit: cover; border-radius: 6px;"></a>`
+			? `<a href="${esc(t.image)}" target="_blank" rel="noopener">${/\.pdf$/i.test(t.image) ? "📄" : `<img src="${esc(t.image)}"
+				style="width: 56px; height: 56px; object-fit: cover; border-radius: 6px;">`}</a>`
 			: "";
 		const amount = t.amount ? `<b>${esc(format_currency(t.amount))}</b>` : "";
-		const due = t.due_at ? `${__("Due")}: ${esc(frappe.datetime.str_to_user(t.due_at))}` : "";
+		const staff = t.task_type === "Staff Task"; // given by the admin, for a day
+		const due_at = t.due_at && (staff ? String(t.due_at).slice(0, 10) : t.due_at); // sp-allow-number: the date alone
+		const due = due_at ? `${__("Due")}: ${esc(frappe.datetime.str_to_user(due_at))}` : "";
+		const text = (label, value) =>
+			value ? `<div class="small mt-1" style="white-space: pre-line">${label ? `${esc(label)}: ` : ""}${esc(value)}</div>` : "";
+		const notes = staff
+			? text("", t.description) + text(__("Sent Back For"), t.return_reason)
+			: "";
 		const snoozed = t.snoozed_until
 			? `${__("Until")}: ${esc(frappe.datetime.str_to_user(t.snoozed_until))}`
 			: "";
@@ -131,6 +138,7 @@ class SPTaskInbox {
 					${t.assignee ? `<b>${esc(t.assignee)}</b> · ` : ""}<span class="indicator-pill gray">${esc(__(t.task_type))}</span>
 					${esc(frappe.datetime.str_to_user(t.creation))} ${amount ? "· " + amount : ""} ${due ? "· " + due : ""} ${snoozed ? "· " + snoozed : ""}
 				</div>
+				${notes}
 			</div>
 			<div class="sp-ti-actions d-flex gap-2 flex-wrap"></div>
 		</div>`);
@@ -141,6 +149,14 @@ class SPTaskInbox {
 			button(__("Open", null, "action"), "btn-default", () => frappe.set_route("Form", t.reference_doctype, t.reference_name));
 		}
 		if (this.team) return $row;
+		if (staff) {
+			if (t.submitted_on) {
+				$(`<span class="indicator-pill orange"></span>`).text(__("Waiting for the admin's tick")).appendTo($actions);
+			}
+			// it is commented on and finished on its own screen
+			button(__("Open the Task"), "btn-primary", () => frappe.set_route("sp-staff-tasks"));
+			return $row;
+		}
 		if (this.snoozed) {
 			button(__("Wake Now"), "btn-default", () => this.call("wake", { task: t.name }));
 			return $row;

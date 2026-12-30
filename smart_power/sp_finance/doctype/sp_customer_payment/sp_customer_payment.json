@@ -4,7 +4,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "is_submittable": 1,
- "modified": "2026-11-21 14:00:00.000000",
+ "modified": "2026-12-30 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Finance",
  "name": "SP Customer Payment",
@@ -168,9 +168,9 @@
   },
   {
    "fieldname": "receipt_photo",
-   "fieldtype": "Attach Image",
+   "fieldtype": "Attach",
    "label": "Receipt Photo",
-   "description": "Needed unless it is cash into your own transit account."
+   "description": "Needed unless it is cash into your own transit account. The admin may attach it later."
   },
   {
    "fieldname": "cheque",

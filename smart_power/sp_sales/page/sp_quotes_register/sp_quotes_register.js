@@ -1069,6 +1069,12 @@ class SPQuotesRegister {
 			? __("The deposit is recorded, and waits for the admin to confirm it: then the project opens in the projects.")
 			: __("The customer accepted. Record the deposit, and when it is confirmed the project opens in the projects.");
 		const $box = $(`<div class="sp-qr-deposit"></div>`).append($("<span></span>").text(text)).appendTo(this.$body);
+		if (q.receipt_missing) {
+			$(`<button type="button" class="btn btn-default"></button>`)
+				.text(`📎 ${__("Attach the Receipt")}`)
+				.on("click", () => smart_power.attach_receipt(q.deposit, () => this.again()))
+				.appendTo($box);
+		}
 		if (!this.presses.closed) return;
 		$(`<button type="button" class="btn btn-primary"></button>`)
 			.text(this.deposit_label(q))

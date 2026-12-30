@@ -7,7 +7,10 @@ with its receipt, and the admin confirms it against the bank or the cash.
   the recorder's own transit account (cash in hand); accounts are flagged on the Account itself
   (Money Kind: Official / Transit + holder, SP-26). The Treasury (SP-116) lists them and
   counts the days a transit balance is held.
-- A receipt photo is needed, except for cash into the recorder's own transit account.
+- «دفتر المحل» is the showroom box: the admin and its cashier choose it in the dialog too, for a deposit
+  or a payment (Eng. Mohamed, 30-12-2026). Its cash is deposited to the Post every while (SP-105).
+- A receipt photo is needed, except for cash into the recorder's own transit account or that box.
+  The admin alone records without it and attaches it later (attach_receipt; Eng. Mohamed, 30-12-2026).
 - Pending money shows on the station as pending; Paid counts confirmed payments only.
 - On confirm: a Payment Entry (Receive, the customer, into the receiving account, the station's
   project, allocated to the contract as an advance), or for money the customer paid straight to a
@@ -57,9 +60,10 @@ def is_admin(user: str | None = None) -> bool:
 
 
 def receiving_accounts(company: str, user: str | None = None) -> list[str]:
-	"""The accounts this user may record money into: the official ones and their own transit."""
+	"""The accounts this user may record money into: the official ones, their own transit and, for
+	the admin and the showroom cashier, the showroom box."""
 	user = user or frappe.session.user
-	return frappe.get_all(
+	names = frappe.get_all(
 		"Account",
 		filters={"company": company, "is_group": 0, "disabled": 0, "sp_account_kind": OFFICIAL},
 		pluck="name",
@@ -74,6 +78,8 @@ def receiving_accounts(company: str, user: str | None = None) -> list[str]:
 		},
 		pluck="name",
 	)
+	box = showroom_box_account(company) if can_use_showroom_box(user) else None
+	return [*names, box] if box and box not in names else names
 
 
 # --- record -------------------------------------------------------------------------------------
@@ -112,6 +118,8 @@ def validate(doc) -> None:
 		doc.receiving_account = None
 	else:
 		doc.third_party_type = doc.third_party = None
+		if doc.receiving_account and doc.receiving_account == showroom_box_account(doc.company):
+			doc.channel = SHOWROOM  # taken at the shop, whichever screen it is recorded from
 		_check_receiving_account(doc)
 
 
@@ -138,8 +146,42 @@ def _check_receiving_account(doc) -> None:
 			)
 		)
 	# a collected postal cheque is its own proof (SP-118)
-	if not doc.receipt_photo and not doc.get("cheque") and not (own_transit and doc.method == CASH):
+	cash_in_hand = own_transit and doc.method == CASH
+	if not (doc.receipt_photo or doc.get("cheque") or cash_in_hand or is_admin(doc.recorded_by)):
 		frappe.throw(_("Attach the receipt photo."), frappe.MandatoryError)
+
+
+def receipt_missing(row) -> bool:
+	"""Recorded into an official account by the admin, with its receipt still to come."""
+	if row.receipt_photo or row.cheque or not row.receiving_account:
+		return False
+	return frappe.get_cached_value("Account", row.receiving_account, "sp_account_kind") == OFFICIAL
+
+
+@frappe.whitelist(methods=["POST"])
+def attach_receipt(name: str, file_url: str) -> None:
+	"""The receipt of a payment the admin recorded without it, before or after it is confirmed."""
+	from smart_power.sp_core.services.files import hang
+
+	if not is_admin():
+		frappe.throw(_("Only the admin attaches a receipt later."), frappe.PermissionError)
+	doc = frappe.get_doc(PAYMENT, name)
+	if doc.status not in (PENDING, CONFIRMED) or doc.receipt_photo:
+		frappe.throw(_("Payment {0} does not wait for a receipt.").format(name))
+	copies = frappe.get_all("File", {"file_url": file_url}, pluck="name")
+	if not copies:
+		frappe.throw(_("Upload the file again: it was not found."))
+	# the same photo may be on more than one record: one of them that the admin opens is enough
+	if not any(frappe.has_permission("File", "read", doc=copy) for copy in copies):
+		frappe.throw(_("You cannot open this file."), frappe.PermissionError)
+	hang(file_url, PAYMENT, name)
+	doc.db_set("receipt_photo", file_url)
+	waits = {"reference_doctype": PAYMENT, "reference_name": name, "task_type": CONFIRM_TASK}
+	frappe.db.set_value(TASK, waits, "image", file_url)
+	if doc.status == CONFIRMED:
+		from smart_power.sp_sales.case_archive import queue_project_files
+
+		queue_project_files(doc.case)  # a copy of it in the customer's file
 
 
 def on_submit(doc) -> None:
@@ -503,15 +545,20 @@ def payment_options(station: str | None = None, case: str | None = None) -> dict
 	else:
 		frappe.throw(_("Choose the station or the case."))
 	company = company or frappe.defaults.get_user_default("Company")
+	box = showroom_box_account(company)
 	return {
 		"can_record": can_record(),
 		"company": company,
+		"cash": CASH,
+		"receipt_later": is_admin(),
 		"accounts": [
 			{
 				"value": a.name,
 				"label": _("{0} (yours)").format(a.account_name)
-				if a.sp_account_kind == TRANSIT
-				else a.account_name,
+				if a.sp_account_kind == TRANSIT and a.name != box
+				else _(a.account_name),
+				# cash in someone's hand or in the shop: no deposit receipt
+				"is_cash": a.sp_account_kind == TRANSIT,
 			}
 			for a in frappe.get_all(
 				"Account",
@@ -577,6 +624,7 @@ def pending_items(filters: dict) -> list[dict]:
 		fields=[
 			"name", "recorded_by", "work_date", "receiving_account", "third_party", "amount",
 			"receipt_photo", "station", "case", "customer_name", "is_deposit", "channel",
+			"cheque",
 		],
 		order_by="work_date asc, creation asc",
 	)  # fmt: skip
@@ -590,6 +638,7 @@ def pending_items(filters: dict) -> list[dict]:
 			"account": r.receiving_account or r.third_party,
 			"amount": flt(r.amount),
 			"photo": r.receipt_photo,
+			"receipt_missing": receipt_missing(r),
 			"station": r.station or r.case,
 			"party": r.customer_name,
 		}

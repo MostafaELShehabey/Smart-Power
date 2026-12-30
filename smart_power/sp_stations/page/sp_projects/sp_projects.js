@@ -597,6 +597,14 @@ class SPProjects {
 					.text(`🧾 ${__("Open the Receipt")}`)
 					.on("click", () => sp.view_files(receipts, receipts.indexOf(r.receipt)))
 					.appendTo($receipt);
+			} else if (r.receipt_missing) {
+				this.pill("The receipt is not attached yet", "orange").appendTo($receipt);
+				if (payments.can_attach) {
+					$(`<button type="button" class="btn btn-xs btn-default"></button>`)
+						.text(`📎 ${__("Attach the Receipt")}`)
+						.on("click", () => smart_power.attach_receipt(r.name, () => this.again(p.name)))
+						.appendTo($receipt);
+				}
 			}
 			this.pill(r.status, SP_PJ_COLOURS[r.status]).appendTo(this.cell($tr));
 		});
