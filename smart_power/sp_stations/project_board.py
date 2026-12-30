@@ -156,7 +156,7 @@ def cost_lines(doc) -> list[dict]:
 		_actual(line, written.get(line["key"]))
 	for r in extras:
 		line = _line(None, {}, {"item_name": r.item_name})
-		lines.append(_actual({**line, "extra": True}, r))
+		lines.append(_actual({**line, "extra": True, "cost_open": False}, r))
 	return lines
 
 
@@ -173,6 +173,8 @@ def _line(key: str | None, r: dict, row: dict, order: str | None = None) -> dict
 		"rate": flt(r.get("cost")),
 		"estimated": flt(r.get("qty")) * flt(r.get("cost")),
 		"change_order": order,
+		# its cost is written on the project: it was added to the contract, or frozen with no cost
+		"cost_open": bool(order or not flt(r.get("cost")) or r.get("cost_written")),
 		"returned": 0.0,
 		"extra": False,
 	}
@@ -201,19 +203,36 @@ def _actual(line: dict, r) -> dict:
 		paid_on=r.get("paid_on"),
 		note=r.get("note"),
 	)
+	# sold to the customer, and no cost of any kind is written of it
+	line["bare"] = bool(
+		not line["extra"]
+		and line["actual"] is None
+		and not line["rate"]
+		and line["sold_at"]
+		and line["qty"] > ROUNDING
+	)
 	return line
 
 
 def cost_totals(lines: list) -> dict:
 	"""estimated; actual, of the lines written; expected: what the project will have cost, the
-	actual where it is written and the estimate where it is not yet."""
+	actual where it is written and the estimate where it is not yet; bare: the lines sold with no cost."""
 	return {
 		"estimated": sum(r["estimated"] for r in lines),
 		"actual": sum(flt(r["actual"]) for r in lines),
 		"expected": sum(r["estimated"] if r["actual"] is None else r["actual"] for r in lines),
 		"supplier_paid": sum(r["supplier_paid"] for r in lines),
 		"waiting": len([r for r in lines if r["actual"] is None]),
+		"bare": len([r for r in lines if r["bare"]]),
 	}
+
+
+def _profit(net: float, totals: dict, commission) -> float | None:
+	"""None while a cost is missing: what has no cost would be counted as all profit (Eng. Mohamed,
+	30-12-2026)."""
+	if totals["bare"] or not totals["expected"]:
+		return None
+	return net - totals["expected"] - flt(commission)
 
 
 def _costs(doc) -> dict:
@@ -227,7 +246,7 @@ def _costs(doc) -> dict:
 		**totals,
 		"commission": flt(doc.commission_amount),
 		"books": actual_cost(doc.name)["total"],
-		"profit": net - totals["expected"] - flt(doc.commission_amount),
+		"profit": _profit(net, totals, doc.commission_amount),
 	}
 
 
@@ -240,13 +259,14 @@ def save_cost(station: str, values: str | dict) -> str:
 	line = next((r for r in cost_lines(doc) if r["key"] == key), None) if key else None
 	if key and not line:
 		frappe.throw(_("This line is not in the project's costs."))
-	if values.get("unit_cost") is not None and line and line["change_order"]:
-		# what was added to the contract has its estimated cost written here too (30-12-2026)
+	if values.get("unit_cost") is not None and line and line["cost_open"]:
+		# what was added to the contract, or sold with no cost, has its estimate written here (30-12-2026)
 		from smart_power.sp_stations.change_order import set_cost
 
 		if flt(values.unit_cost) < 0:
 			frappe.throw(_("The cost cannot be below zero."))
-		set_cost(doc, line["change_order"], cint(key.rsplit(":", 1)[1]), flt(values.unit_cost))
+		order, idx = key.rsplit(":", 1)
+		set_cost(doc, order, cint(idx), flt(values.unit_cost))
 		if not line["name"] and not any(values.get(f) for f in WRITTEN):
 			return ""  # the estimate alone: nothing is written of the actual
 	if key:
@@ -791,7 +811,8 @@ def _register_rows() -> list:
 @frappe.whitelist()
 def totals() -> dict:
 	"""{"years": [{"year", "projects", and the money the user sees}], "rights"}: every year in one line,
-	the newest first (Eng. Mohamed, 28-12-2026). A cancelled project is not in it."""
+	the newest first (Eng. Mohamed, 28-12-2026). A cancelled project is not in it; one whose cost is not
+	written is not in the profit, and "no_cost" counts it."""
 	rights = _rights()
 	years: dict = {}
 	for r in _register_rows():
@@ -800,9 +821,12 @@ def totals() -> dict:
 		year = years.setdefault(_year(r), {"year": _year(r), "projects": 0, "kw": 0.0})
 		year["projects"] += 1
 		year["kw"] += flt(r.capacity_kw_total)
-		for key, amount in _money(r, rights).items():
+		money = _money(r, rights)
+		for key, amount in money.items():
 			if key in TOTALS:
 				year[key] = flt(year.get(key)) + flt(amount)
+		if rights["costs"]:
+			year["no_cost"] = cint(year.get("no_cost")) + (money["profit"] is None)
 	return {"years": [years[y] for y in sorted(years, reverse=True)], "rights": rights}
 
 
@@ -871,7 +895,8 @@ def _money(r, rights: dict) -> dict:
 		out.update(
 			estimated=totals["estimated"],
 			actual=totals["actual"],
-			profit=net - totals["expected"] - flt(r.commission_amount),
+			bare=totals["bare"],
+			profit=_profit(net, totals, r.commission_amount),
 		)
 	return out
 

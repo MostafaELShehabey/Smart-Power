@@ -963,7 +963,7 @@ const SP_ST_RENDER = {
 				[__("Agreed"), sp_st_money(d.agreed)],
 				[__("Estimated Cost (frozen)"), `${sp_st_money(d.estimated)}${d.frozen_on ? ` <span class="text-muted small">${sp_st_date(d.frozen_on)}</span>` : ""}`],
 				[__("Actual Cost"), `${sp_st_money(d.actual)} <span class="text-muted small">${__("incl. indirect {0}", [sp_st_money(d.indirect)])}</span>`],
-				[__("Expected Profit"), profit(d.expected_profit)],
+				[__("Expected Profit"), d.expected_profit === null ? __("Its cost is not written") : profit(d.expected_profit)],
 				[__("Actual Profit"), profit(d.actual_profit)],
 			]) +
 			sp_st_h(__("Actual Cost by Source")) +

@@ -5745,3 +5745,6 @@ Capacity,القدرة
 {0} kW,{0} كيلووات
 Executed of it: {0},اللي اتنفذ منها: {0}
 {0} projects have no capacity written,مشروعات قدرتها مش مكتوبة: {0}
+"Not in it, their cost is not written: {0}",مشروعات برّه الربح لأن تكلفتها مش مكتوبة: {0}
+Items without a cost: {0},بنود من غير تكلفة: {0}
+The profit shows once every item has its cost written.,الربح هيظهر أول ما تكلفة كل البنود تتكتب.

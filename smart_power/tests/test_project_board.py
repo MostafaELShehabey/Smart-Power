@@ -118,6 +118,37 @@ class TestProjectBoard(IntegrationTestCase):
 		)
 		self.assertEqual(lines[1]["change_order"], "CO-TEST")
 
+	def test_a_project_with_no_cost_is_not_in_the_profit(self):
+		"""Eng. Mohamed, 30-12-2026: a cost not written is not counted as profit."""
+
+		def year():
+			years = self.as_user(self.admin, pb.totals)["years"]
+			return next(y for y in years if y["year"] == pb._year(self.station))
+
+		before = year()
+		snapshot = json.loads(self.station.estimated_cost_snapshot)
+		snapshot["lines"][0]["cost"] = 0
+		snapshot["total_cost"] = 0
+		self.freeze(self.station, snapshot)
+		costs = self.project(self.admin)["costs"]
+		self.assertEqual((costs["profit"], costs["bare"]), (None, 1))
+		after = year()
+		self.assertEqual(before["profit"] - after["profit"], 40000)
+		self.assertEqual(after["no_cost"] - before["no_cost"], 1)
+		self.assertEqual(after["agreed"], before["agreed"])
+		# one cost added during the work does not make the rest known
+		extra = {"item": "x", "actual_amount": 2000}
+		self.as_user(self.admin, pb.save_cost, self.station.name, extra)
+		self.assertIsNone(self.project(self.admin)["costs"]["profit"])
+		# written, then corrected
+		line = costs["lines"][0]
+		for cost in (3000, 4500):
+			save = {"key": line["key"], "item": line["item"], "unit_cost": cost}
+			self.as_user(self.admin, pb.save_cost, self.station.name, save)
+		costs = self.project(self.admin)["costs"]
+		self.assertEqual((costs["estimated"], costs["profit"], costs["bare"]), (180000, 18000, 0))
+		self.assertEqual(year()["no_cost"], before["no_cost"])
+
 	def test_who_sees_the_costs_and_the_money(self):
 		seen = self.project(self.camelia)
 		self.assertIsNone(seen["costs"])

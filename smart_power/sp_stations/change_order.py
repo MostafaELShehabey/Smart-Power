@@ -42,6 +42,7 @@ CHANGE_ORDER, STATION, SO, SO_ITEM, ROW = (
 SPREAD, NEW_INSTALLMENT, REDUCE_LAST = "Spread over remaining", "New installment", "Reduce last"
 CLOSED = (TECH_CLOSED, FIN_CLOSED, CANCELLED)
 REVIEW_CATEGORY = "Change Order"
+QUOTED = "quote"  # the lines of the quote itself, in the estimate frozen at the deposit
 ROUNDING = 0.005  # sp-allow-number: half a piastre
 MONEY_DIGITS = 2  # sp-allow-number: piastres
 SUBMITTED = 1  # sp-allow-number: docstatus
@@ -432,22 +433,35 @@ def _add_to_estimate(station, doc) -> None:
 
 
 def set_cost(station, order: str, idx: int, cost: float) -> None:
-	"""The estimated cost of a line a change order added, written or corrected in the project's costs.
-	What was returned of it since is valued at the same cost."""
+	"""The estimated cost of a line a change order added, or of a line of the quote (order = QUOTED) that
+	was frozen with no cost, written or corrected in the project's costs. What was returned of it since is
+	valued at the same cost."""
 	snapshot = json.loads(station.estimated_cost_snapshot or "{}")
 	orders = snapshot.get("change_orders") or []
-	at = next((i for i, o in enumerate(orders) if o.get("name") == order), None)
-	lines = orders[at].get("lines") or [] if at is not None else []
+	if order == QUOTED:
+		at, lines = 0, snapshot.get("lines") or []
+	else:
+		at = next((i for i, o in enumerate(orders) if o.get("name") == order), None)
+		lines = orders[at].get("lines") or [] if at is not None else []
 	line = lines[idx - 1] if 0 < idx <= len(lines) else None
 	if not line or flt(line.get("qty")) < 0:
 		frappe.throw(_("This line is not in the project's costs."))
 	was = {**line}
 	if abs(flt(was.get("cost")) - flt(cost)) < ROUNDING:
 		return
+	if order == QUOTED:
+		was["item_name"] = frappe.db.get_value("Quotation Item", was.get("quotation_item"), "item_name")
+		line.update(cost=flt(cost), cost_written=True)
+		snapshot["total_cost"] = flt(snapshot.get("total_cost")) + flt(line.get("qty")) * (
+			flt(cost) - flt(was.get("cost"))
+		)
 	for o in orders[at:]:
 		for i, r in enumerate(o.get("lines") or [], start=1):
-			returned = flt(r.get("qty")) < 0 and all(
-				r.get(f) == was.get(f) for f in ("item_code", "item_name", "rate", "cost")
+			returned = (
+				flt(r.get("qty")) < 0
+				and r.get("item_code") == was.get("item_code")
+				and all(abs(flt(r.get(f)) - flt(was.get(f))) < ROUNDING for f in ("rate", "cost"))
+				and _same_words(was.get("item_code"), was.get("item_name"), r.get("item_name"))
 			)
 			if r is not line and not returned:
 				continue

@@ -647,7 +647,7 @@ def costs(doc, amounts: bool) -> dict:
 		"direct": actual["direct"],
 		"indirect": actual["indirect"],
 		"lines": actual["lines"],
-		"expected_profit": agreed - estimated,
+		"expected_profit": agreed - estimated if estimated else None,  # no cost written yet
 		"actual_profit": agreed - actual["total"],
 	}
 

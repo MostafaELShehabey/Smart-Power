@@ -193,7 +193,7 @@ class SPProjects {
 		const sum = Object.fromEntries(this.money_columns(rights).map(([key]) => [key, counted.reduce((t, p) => t + flt(p[key]), 0)]));
 		const $count = $(`<span class="sp-pj-small"></span>`).text(__("Projects: {0}", [counted.length]));
 		const $box = this.box($list, __("The Total of {0}", [year]), $count);
-		const share = (part) => (sum.agreed ? Math.round((part / sum.agreed) * 100) : 0);
+		const share = (part, whole = sum.agreed) => (whole ? Math.round((part / whole) * 100) : 0);
 		const $tiles = $(`<div class="sp-pj-total"></div>`);
 		const tile = (label, key) => {
 			const $tile = $("<div></div>").append($("<span></span>").text(__(label))).appendTo($tiles);
@@ -209,7 +209,13 @@ class SPProjects {
 				this.small($paid, __("{0}% of the agreed", [share(sum.paid)]));
 			}
 		}
-		if (rights.costs) this.small(tile("Total Expected Profit", "profit"), __("{0}% of the agreed", [share(sum.profit)]));
+		if (rights.costs) {
+			// a project whose cost is not written is not in the profit, nor in what it is a share of
+			const priced = counted.filter((p) => p.profit !== null);
+			const $profit = tile("Total Expected Profit", "profit");
+			this.small($profit, __("{0}% of the agreed", [share(sum.profit, priced.reduce((t, p) => t + flt(p.agreed), 0))]));
+			this.left_out($profit, counted.length - priced.length);
+		}
 		if ($tiles.children().length) $tiles.appendTo($box);
 		const $rest = $(`<div class="sp-pj-rest"></div>`).appendTo($box);
 		this.draw_capacity($rest, counted);
@@ -220,6 +226,11 @@ class SPProjects {
 					.append($("<span></span>").text(`${__(label)}: `), this.money($("<b></b>"), sum[key]))
 					.appendTo($rest)
 			);
+	}
+
+	// how many projects are not in the profit: their cost is not written (Eng. Mohamed, 30-12-2026)
+	left_out($in, count) {
+		if (count) this.small($in, __("Not in it, their cost is not written: {0}", [count]));
 	}
 
 	// the installed kW, in the total instead of a screen of its own (Eng. Mohamed, 30-12-2026)
@@ -254,7 +265,10 @@ class SPProjects {
 			this.cell($tr, String(label)).css("font-weight", "bold");
 			this.cell($tr, String(row.projects));
 			this.cell($tr, this.kw(row.kw)).css("white-space", "nowrap");
-			money.forEach(([key]) => this.money(this.cell($tr), flt(row[key]), key === "profit"));
+			money.forEach(([key]) => {
+				const $td = this.money(this.cell($tr), flt(row[key]), key === "profit");
+				if (key === "profit") this.left_out($td, row.no_cost);
+			});
 			return $tr;
 		};
 		const all = { projects: 0, kw: 0 };
@@ -262,7 +276,7 @@ class SPProjects {
 			line($table.find("tbody"), y.year, y)
 				.addClass("sp-pj-row")
 				.on("click", () => frappe.set_route(SP_PJ, String(y.year)));
-			["projects", "kw", ...money.map((c) => c[0])].forEach((key) => (all[key] = flt(all[key]) + flt(y[key])));
+			["projects", "kw", "no_cost", ...money.map((c) => c[0])].forEach((key) => (all[key] = flt(all[key]) + flt(y[key])));
 		});
 		line($("<tfoot></tfoot>").appendTo($table), __("Total"), all);
 		$table.appendTo(this.box(this.$body, __("The Total of All the Years")));
@@ -301,6 +315,7 @@ class SPProjects {
 			this.cell($tr, p.financing);
 			money.forEach(([key]) => {
 				const $td = this.money(this.cell($tr), p[key], key === "profit");
+				if (key === "profit" && p.profit === null) this.no_cost($td, p.bare);
 				if (key === "paid" && p.pending) this.small($td, __("{0} waits to be confirmed", [this.sum(p.pending)]));
 				if (key === "remaining" && p.next_due) {
 					this.small($td, `${__("Next Due")}: ${frappe.datetime.str_to_user(p.next_due)}`);
@@ -454,7 +469,15 @@ class SPProjects {
 		if (p.costs) {
 			chips.push(["Estimated Cost", p.costs.estimated], ["Actual Cost", p.costs.actual], ["Expected Profit", p.costs.profit]);
 		}
-		if (chips.length) this.chips(chips).appendTo(this.$body);
+		if (!chips.length) return;
+		const $chips = this.chips(chips).appendTo(this.$body);
+		if (p.costs && p.costs.profit === null) this.no_cost($chips.children().last());
+	}
+
+	// in the profit's place while a cost is missing
+	no_cost($in, bare) {
+		this.pill("Its cost is not written", "red").appendTo($in);
+		if (bare) this.small($in, __("Items without a cost: {0}", [bare]));
 	}
 
 	draw_costs(p) {
@@ -476,8 +499,7 @@ class SPProjects {
 			this.cell($tr, line.uom ? __(line.uom) : "");
 			this.cell($tr, line.extra ? "" : String(line.qty), true);
 			const $rate = this.money(this.cell($tr), line.extra ? null : line.rate);
-			// what was added to the contract and has no cost yet: the profit counts it as free
-			const bare = !!line.change_order && line.qty > 0 && !line.rate;
+			const { bare } = line;
 			if (bare) this.pill("Its cost is not written", "red").appendTo($rate);
 			this.money(this.cell($tr), line.extra ? null : line.estimated);
 			const $actual = this.money(this.cell($tr), line.actual);
@@ -503,7 +525,11 @@ class SPProjects {
 		$table.appendTo($box);
 		const $notes = $(`<div class="sp-pj-small" style="padding: 8px 16px"></div>`).appendTo($box);
 		const say = (text) => $("<div></div>").text(text).appendTo($notes);
-		if (costs.waiting) {
+		if (costs.profit === null) {
+			if (costs.bare) say(__("Items without a cost: {0}", [costs.bare]));
+			say(__("The profit shows once every item has its cost written."));
+		}
+		if (costs.profit !== null && costs.waiting) {
 			say(__("{0} lines have no actual cost yet: the profit counts them by their estimate.", [costs.waiting]));
 		}
 		if (costs.commission) say(__("The referrer's commission: {0}", [this.sum(costs.commission)]));
@@ -512,7 +538,7 @@ class SPProjects {
 
 	cost_dialog(p, line) {
 		const added = !!line.extra;
-		const agreed = !!line.change_order && line.qty > 0; // added to the contract: its estimate is written here too
+		const agreed = !!line.cost_open && line.qty > 0; // added to the contract, or sold with no cost: its estimate too
 		const dialog = new frappe.ui.Dialog({
 			title: added ? __(line.name ? "Edit the Cost" : "Add a Cost") : __("Write the Actual"),
 			fields: [
