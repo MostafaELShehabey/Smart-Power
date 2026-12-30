@@ -4,7 +4,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "links": [],
- "modified": "2026-11-25 20:00:00.000000",
+ "modified": "2026-12-30 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Stations",
  "owner": "Administrator",
@@ -31,16 +31,18 @@
    "fieldtype": "Link",
    "options": "Item",
    "label": "Item",
-   "reqd": 1,
    "in_list_view": 1,
-   "columns": 3
+   "columns": 2,
+   "description": "Leave it empty for an item that is not in the price list, and write its name."
   },
   {
    "fieldname": "item_name",
    "fieldtype": "Data",
    "label": "Item Name",
    "fetch_from": "item_code.item_name",
-   "read_only": 1
+   "fetch_if_empty": 1,
+   "in_list_view": 1,
+   "columns": 2
   },
   {
    "fieldname": "qty",
@@ -65,7 +67,7 @@
    "label": "Amount",
    "read_only": 1,
    "in_list_view": 1,
-   "columns": 2
+   "columns": 1
   },
   {
    "fieldname": "cost",
@@ -74,7 +76,7 @@
    "permlevel": 1,
    "in_list_view": 1,
    "columns": 2,
-   "description": "Estimated cost of the line (the item's cost when empty).",
+   "description": "What one unit costs us: it goes to the project's costs (the item's cost when empty).",
    "print_hide": 1
   },
   {

@@ -304,3 +304,38 @@ class TestChangeOrder(IntegrationTestCase):
 		self.assertEqual([flt(line["qty"]) for line in change["lines"]], [-2, 3])
 		self.assertEqual(flt(shown["project"]["agreed"]), 200000 - 2 * 5000 + 3 * 100)
 		self.assertIn("Change", [e["event"] for e in shown["events"]])
+
+	def test_an_added_item_in_its_own_words_and_its_cost_in_the_projects_costs(self):
+		"""Eng. Mohamed, 30-12-2026: what is added to the agreed price has its cost against it."""
+		from smart_power.sp_stations import project_board as pb
+
+		station = self.station()
+		lines = [(None, 1, 7000, {"item_name": "سور حول المحطة"}), (None, 1, 7000, {"item_name": "بوابة"})]
+		doc = self.change(station, lines)
+		named = frappe.get_all("Sales Order Item", {"parent": station.sales_order}, pluck="item_name")
+		self.assertTrue({"سور حول المحطة", "بوابة"} <= set(named))
+		station = frappe.get_doc("SP Station", station.name)
+		added = [r for r in pb.cost_lines(station) if r["change_order"]]
+		self.assertEqual([(r["item"], r["rate"]) for r in added], [("سور حول المحطة", 0), ("بوابة", 0)])
+		pb.save_cost(station.name, {"key": added[1]["key"], "item": "بوابة", "unit_cost": 5500})
+		station.reload()
+		added = [r for r in pb.cost_lines(station) if r["change_order"]]
+		self.assertEqual([(r["estimated"], r["actual"]) for r in added], [(0, None), (5500, None)])
+		self.assertEqual(json.loads(station.estimated_cost_snapshot)["total_cost"], 165500)
+		doc.reload()
+		self.assertEqual((flt(doc.items[1].cost), flt(doc.cost_delta)), (5500, 5500))
+		# the original estimate stays as it was frozen
+		first = pb.cost_lines(station)[0]
+		pb.save_cost(station.name, {"key": first["key"], "item": first["item"], "unit_cost": 1})
+		self.assertEqual(pb.cost_lines(station.reload() or station)[0]["rate"], 4000)
+		with self.assertRaises(frappe.ValidationError):
+			self.change(station, [(None, 1, 7000)])
+
+	def test_a_change_not_submitted_is_shown_and_not_counted(self):
+		from smart_power.sp_stations import project_board as pb
+
+		station = self.station()
+		doc = self.change(station, [(OTHER, 1, 12000)], submit=False)
+		contract = pb._contract(station)
+		self.assertEqual([c.name for c in contract["drafts"]], [doc.name])
+		self.assertEqual((contract["changes"], contract["net"]), ([], 200000))

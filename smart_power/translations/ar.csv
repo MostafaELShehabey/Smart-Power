@@ -5730,3 +5730,14 @@ These are too many stages: write each stage on a line.,المراحل دي كت�
 The stage is in use,المرحلة مستخدمة
 Write the stage's name.,اكتب اسم المرحلة.
 You do not add files to this customer's file.,مش من صلاحيتك تضيف ملفات في ملف العميل ده.
+"Row {0}: choose the item, or write its name.",الصف {0}: اختار الصنف، أو اكتب اسم البند.
+Row {0}: write the name of the item.,الصف {0}: اكتب اسم البند.
+The cost cannot be below zero.,التكلفة ما ينفعش تبقى أقل من صفر.
+"Leave it empty for an item that is not in the price list, and write its name.",سيبه فاضي لو البند مش في لستة الأسعار، واكتب اسمه.
+What one unit costs us: it goes to the project's costs (the item's cost when empty).,الوحدة واقفة علينا بكام: بتنزل في تكاليف المشروع (ولو سبتها فاضية بتاخد تكلفة الصنف).
+Its cost is not written,تكلفته مش مكتوبة
+Write Its Cost,اكتب تكلفته
+What One Unit Costs Us,الوحدة واقفة علينا بكام
+"Qty {0}, sold to the customer at {1}",الكمية {0}، ومتباعة للعميل بـ {1}
+Not submitted yet: not counted,لسه ما اتأكدش: مش محسوب
+The Item's Cost,تكلفة البند

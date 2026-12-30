@@ -53,6 +53,7 @@ SEE_PHOTOS, ADD_PHOTOS = "see_photos", "add_photos"  # the columns of «Station 
 READ_PTYPES = (None, "read", "select", "print", "email", "report", "export", "share")
 TERMS_ROLES = ("SP Contract Manager", "SP Project Manager", "SP Admin", "System Manager")
 ALL_ROLES = ("SP Admin", "System Manager")
+WRITTEN = ("actual_amount", "supplier_paid", "done_on", "paid_on", "note")  # of a cost's actual
 ROUNDING = 0.005  # sp-allow-number: half a piastre
 # what the browser shows in its place; anything else is only downloaded
 SHOWN = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".heic", ".mp4", ".webm", ".mov", ".m4v", ".pdf")
@@ -236,8 +237,18 @@ def save_cost(station: str, values: str | dict) -> str:
 	doc = _cost_writer(station)
 	values = frappe.parse_json(values)
 	key = values.get("key")
-	if key and key not in {r["key"] for r in cost_lines(doc)}:
+	line = next((r for r in cost_lines(doc) if r["key"] == key), None) if key else None
+	if key and not line:
 		frappe.throw(_("This line is not in the project's costs."))
+	if values.get("unit_cost") is not None and line and line["change_order"]:
+		# what was added to the contract has its estimated cost written here too (30-12-2026)
+		from smart_power.sp_stations.change_order import set_cost
+
+		if flt(values.unit_cost) < 0:
+			frappe.throw(_("The cost cannot be below zero."))
+		set_cost(doc, line["change_order"], cint(key.rsplit(":", 1)[1]), flt(values.unit_cost))
+		if not line["name"] and not any(values.get(f) for f in WRITTEN):
+			return ""  # the estimate alone: nothing is written of the actual
 	if key:
 		name = frappe.db.get_value(COST, {"station": doc.name, "line_key": key})
 	else:
@@ -287,6 +298,10 @@ def _contract(doc) -> dict:
 		["name", "posting_date", "reason", "delta_amount"],
 		order_by="posting_date asc, creation asc",
 	)
+	# saved and not submitted yet: neither the agreed price nor the costs have them
+	drafts = frappe.get_all(
+		CHANGE_ORDER, {"station": doc.name, "docstatus": 0}, ["name", "reason", "delta_amount"]
+	)
 	items: dict = {}
 	among = {"parent": ("in", [c.name for c in changes] or [""]), "parenttype": CHANGE_ORDER}
 	fields = ["parent", "item_name", "item_code", "qty", "rate", "amount"]
@@ -297,6 +312,7 @@ def _contract(doc) -> dict:
 	return {
 		"original": flt(doc.agreed_amount) - sum(flt(c.delta_amount) for c in changes),
 		"changes": changes,
+		"drafts": drafts,
 		"discount": flt(doc.write_off_amount),
 		"net": flt(doc.agreed_amount) - flt(doc.write_off_amount),
 		"quote": agreed_quote(doc),

@@ -38,6 +38,7 @@ frappe.ui.form.on("SP Change Order Item", {
 			item_code: row.item_code,
 		});
 		if (!row.qty) await frappe.model.set_value(cdt, cdn, "qty", 1);
+		await frappe.model.set_value(cdt, cdn, "item_name", price.item_name);
 		await frappe.model.set_value(cdt, cdn, "rate", price.rate);
 		if (price.cost !== null && price.cost !== undefined) {
 			await frappe.model.set_value(cdt, cdn, "cost", price.cost);
@@ -118,7 +119,7 @@ async function sp_co_return_dialog(frm) {
 				}
 			}
 			// the empty row a new form starts with is replaced, not kept above the returns
-			frm.doc.items = (frm.doc.items || []).filter((r) => r.item_code);
+			frm.doc.items = (frm.doc.items || []).filter((r) => r.item_code || r.item_name);
 			for (const l of chosen) {
 				const row = frm.add_child("items", {
 					item_code: l.item_code,

@@ -13,6 +13,9 @@ customer's approval file and a reason. On submit:
        apart under "change_orders" (an estimate, not actual cost);
     5. the admin sees it in the review centre (RV2, Change orders).
 
+An added item that is not in the price list is typed in its own words (item_name, with no item): it is a
+manual line, and the contract and the costs show it by those words (Eng. Mohamed, 30-12-2026).
+
 The Agreement tab is never edited directly. A returned line is valued at the contract's price
 for that item (owner, 2026-11-21). A change that lowers the agreed amount by more than is still
 unpaid is refused: the customer is refunded first (owner, 2026-11-21). A submitted change order
@@ -64,8 +67,8 @@ def _price(item_code: str, customer: str | None) -> frappe._dict:
 def _snapshot_cost(station, so_detail: str) -> float | None:
 	"""The estimated unit cost of the contract line a return comes off. Lines are told apart by
 	the quote row they came from, never by item code: every manual line is SP-MANUAL (BUG-11)."""
-	quote_row, item_code, rate = frappe.db.get_value(
-		SO_ITEM, so_detail, ["quotation_item", "item_code", "rate"]
+	quote_row, item_code, rate, item_name = frappe.db.get_value(
+		SO_ITEM, so_detail, ["quotation_item", "item_code", "rate", "item_name"]
 	)
 	snapshot = json.loads(station.estimated_cost_snapshot or "{}")
 	lines = snapshot.get("lines") or []
@@ -85,9 +88,33 @@ def _snapshot_cost(station, so_detail: str) -> float | None:
 				r.get("item_code") == item_code
 				and flt(r.get("qty")) > 0
 				and abs(flt(r.get("rate")) - flt(rate)) < ROUNDING
+				and _same_words(item_code, r.get("item_name"), item_name)
 			):
 				return flt(r.get("cost"))
 	return None
+
+
+def _same_words(item_code: str, one: str | None, other: str | None) -> bool:
+	"""Every typed line is of one item, so two of them are told apart by their words."""
+	from smart_power.sp_quotes.special_lines import MANUAL, service_items
+
+	return item_code != service_items()[MANUAL] or not one or one == other
+
+
+def _name_line(line) -> None:
+	"""An added line's item and name: a typed one is the manual item in its own words."""
+	from smart_power.sp_quotes.special_lines import MANUAL, service_item
+
+	line.item_name = (line.item_name or "").strip()
+	if not line.item_code:
+		if not line.item_name:
+			frappe.throw(_("Row {0}: choose the item, or write its name.").format(line.idx))
+		line.item_code = service_item(MANUAL)
+	own = frappe.db.get_value("Item", line.item_code, "item_name")
+	if line.item_code != service_item(MANUAL):
+		line.item_name = own
+	elif line.item_name in ("", own):
+		frappe.throw(_("Row {0}: write the name of the item.").format(line.idx))
 
 
 def validate(doc) -> None:
@@ -138,6 +165,7 @@ def _price_lines(doc, station) -> None:
 			line.item_name = match.item_name or line.item_name
 		else:
 			line.so_detail = None
+			_name_line(line)
 			if not flt(line.rate):
 				line.rate = flt(_price(line.item_code, station.customer).price)
 			if not flt(line.rate):
@@ -250,7 +278,8 @@ def _update_contract(doc) -> None:
 		}
 		for r in so.items
 	}
-	added = []
+	names = {r.name: r.item_name for r in so.items}
+	added, words = [], []
 	for line in doc.items:
 		if flt(line.qty) < 0:
 			rows[line.so_detail]["qty"] += flt(line.qty)
@@ -259,13 +288,16 @@ def _update_contract(doc) -> None:
 			(
 				r
 				for r in rows.values()
-				if r["item_code"] == line.item_code and abs(r["rate"] - flt(line.rate)) < ROUNDING
+				if r["item_code"] == line.item_code
+				and abs(r["rate"] - flt(line.rate)) < ROUNDING
+				and _same_words(line.item_code, line.item_name, names[r["docname"]])
 			),
 			None,
 		)
 		if same:
 			same["qty"] += flt(line.qty)
 		else:
+			words.append(line.item_name)
 			added.append(
 				{
 					"item_code": line.item_code,
@@ -280,6 +312,11 @@ def _update_contract(doc) -> None:
 	for idx, row in enumerate(trans, start=1):
 		row["idx"] = idx
 	update_child_qty_rate(SO, json.dumps(trans), so.name)
+	# ERPNext names a new line by its item: a typed one keeps its own words
+	new = [r for r in _contract_lines(so.name) if r.name not in names]
+	for row, text in zip(new, words, strict=True):
+		if text and row.item_name != text:
+			frappe.db.set_value(SO_ITEM, row.name, "item_name", text, update_modified=False)
 
 
 def _reschedule(sales_order: str, old_rows: list, delta: float, doc, total: float) -> None:
@@ -376,7 +413,13 @@ def _add_to_estimate(station, doc) -> None:
 			"date": str(doc.posting_date),
 			"added_on": str(now_datetime()),
 			"lines": [
-				{"item_code": r.item_code, "qty": flt(r.qty), "rate": flt(r.rate), "cost": flt(r.cost)}
+				{
+					"item_code": r.item_code,
+					"item_name": r.item_name,
+					"qty": flt(r.qty),
+					"rate": flt(r.rate),
+					"cost": flt(r.cost),
+				}
 				for r in doc.items
 			],
 			"cost": flt(doc.cost_delta),
@@ -386,6 +429,37 @@ def _add_to_estimate(station, doc) -> None:
 	frappe.db.set_value(
 		STATION, station.name, "estimated_cost_snapshot", json.dumps(snapshot), update_modified=False
 	)
+
+
+def set_cost(station, order: str, idx: int, cost: float) -> None:
+	"""The estimated cost of a line a change order added, written or corrected in the project's costs.
+	What was returned of it since is valued at the same cost."""
+	snapshot = json.loads(station.estimated_cost_snapshot or "{}")
+	orders = snapshot.get("change_orders") or []
+	at = next((i for i, o in enumerate(orders) if o.get("name") == order), None)
+	lines = orders[at].get("lines") or [] if at is not None else []
+	line = lines[idx - 1] if 0 < idx <= len(lines) else None
+	if not line or flt(line.get("qty")) < 0:
+		frappe.throw(_("This line is not in the project's costs."))
+	was = {**line}
+	if abs(flt(was.get("cost")) - flt(cost)) < ROUNDING:
+		return
+	for o in orders[at:]:
+		for i, r in enumerate(o.get("lines") or [], start=1):
+			returned = flt(r.get("qty")) < 0 and all(
+				r.get(f) == was.get(f) for f in ("item_code", "item_name", "rate", "cost")
+			)
+			if r is not line and not returned:
+				continue
+			r["cost"] = flt(cost)
+			frappe.db.set_value(
+				"SP Change Order Item", {"parent": o.get("name"), "idx": i}, "cost", flt(cost)
+			)
+		before = flt(o.get("cost"))
+		o["cost"] = flt(sum(flt(r["qty"]) * flt(r["cost"]) for r in o.get("lines") or []), MONEY_DIGITS)
+		frappe.db.set_value(CHANGE_ORDER, o.get("name"), "cost_delta", o["cost"])
+		snapshot["total_cost"] = flt(snapshot.get("total_cost")) + o["cost"] - before
+	station.db_set("estimated_cost_snapshot", json.dumps(snapshot), update_modified=False)
 
 
 def of_station(station: str) -> list[dict]:
@@ -452,4 +526,8 @@ def line_price(station: str, item_code: str) -> dict:
 	frappe.has_permission(CHANGE_ORDER, "create", throw=True)
 	doc = _readable_station(station)
 	price = _price(item_code, doc.customer)
-	return {"rate": flt(price.price), "cost": flt(price.cost) if can_see_cost() else None}
+	return {
+		"item_name": frappe.db.get_value("Item", item_code, "item_name"),
+		"rate": flt(price.price),
+		"cost": flt(price.cost) if can_see_cost() else None,
+	}

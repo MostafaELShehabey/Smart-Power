@@ -457,7 +457,10 @@ class SPProjects {
 			if (line.note) this.small($item, line.note);
 			this.cell($tr, line.uom ? __(line.uom) : "");
 			this.cell($tr, line.extra ? "" : String(line.qty), true);
-			this.money(this.cell($tr), line.extra ? null : line.rate);
+			const $rate = this.money(this.cell($tr), line.extra ? null : line.rate);
+			// what was added to the contract and has no cost yet: the profit counts it as free
+			const bare = !!line.change_order && line.qty > 0 && !line.rate;
+			if (bare) this.pill("Its cost is not written", "red").appendTo($rate);
 			this.money(this.cell($tr), line.extra ? null : line.estimated);
 			const $actual = this.money(this.cell($tr), line.actual);
 			if (line.done_on) this.small($actual, frappe.datetime.str_to_user(line.done_on));
@@ -467,7 +470,7 @@ class SPProjects {
 			const $do = this.cell($tr);
 			if (open) {
 				$(`<button type="button" class="btn btn-xs btn-default" style="white-space: nowrap"></button>`)
-					.text(`✎ ${__(line.actual === null ? "Write the Actual" : "Edit")}`)
+					.text(`✎ ${__(bare ? "Write Its Cost" : line.actual === null ? "Write the Actual" : "Edit")}`)
 					.on("click", () => this.cost_dialog(p, line))
 					.appendTo($do);
 			}
@@ -491,6 +494,7 @@ class SPProjects {
 
 	cost_dialog(p, line) {
 		const added = !!line.extra;
+		const agreed = !!line.change_order && line.qty > 0; // added to the contract: its estimate is written here too
 		const dialog = new frappe.ui.Dialog({
 			title: added ? __(line.name ? "Edit the Cost" : "Add a Cost") : __("Write the Actual"),
 			fields: [
@@ -500,8 +504,16 @@ class SPProjects {
 					fieldtype: "Currency",
 					label: __("Estimated Cost"),
 					read_only: 1,
-					hidden: added ? 1 : 0,
+					hidden: added || agreed ? 1 : 0,
 					default: line.estimated,
+				},
+				{
+					fieldname: "unit_cost",
+					fieldtype: "Currency",
+					label: __("What One Unit Costs Us"),
+					hidden: agreed ? 0 : 1,
+					default: line.rate || undefined,
+					description: agreed ? __("Qty {0}, sold to the customer at {1}", [line.qty, this.sum(line.sold_at)]) : "",
 				},
 				{ fieldname: "s1", fieldtype: "Section Break" },
 				{ fieldname: "actual_amount", fieldtype: "Currency", label: __("Actual Cost"), default: line.actual ?? undefined },
@@ -514,6 +526,7 @@ class SPProjects {
 			],
 			primary_action_label: __("Save"),
 			primary_action: async (values) => {
+				if (!agreed) delete values.unit_cost;
 				await frappe.call({
 					method: `${SP_PJ_API}.save_cost`,
 					args: { station: p.name, values: { ...values, key: line.key, name: line.name } },
@@ -573,6 +586,11 @@ class SPProjects {
 		contract.changes.forEach((c) => {
 			const $what = row(c.reason || __("Change Order"), c.posting_date, c.delta_amount, true).css("cursor", "pointer");
 			c.lines.forEach((l) => this.small($what, `${l.qty > 0 ? "＋" : "－"} ${l.item_name || l.item_code} × ${Math.abs(l.qty)}`));
+			$what.on("click", () => frappe.set_route("Form", "SP Change Order", c.name));
+		});
+		contract.drafts.forEach((c) => {
+			const $what = row(c.reason || __("Change Order"), null, c.delta_amount, true).css("cursor", "pointer");
+			this.pill("Not submitted yet: not counted", "orange").appendTo($("<div></div>").appendTo($what));
 			$what.on("click", () => frappe.set_route("Form", "SP Change Order", c.name));
 		});
 		if (contract.discount) row(__("Money Taken Off"), null, -contract.discount, true);
