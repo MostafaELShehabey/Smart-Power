@@ -12,7 +12,10 @@
   "started_on",
   "done_on",
   "note",
-  "unpaid_reason"
+  "unpaid_reason",
+  "place",
+  "hidden",
+  "recorded_on"
  ],
  "fields": [
   {
@@ -60,11 +63,31 @@
    "fieldname": "unpaid_reason",
    "fieldtype": "Small Text",
    "label": "Went On Before the Payment"
+  },
+  {
+   "description": "Its number in the project and one; 0: by the list of the stages",
+   "fieldname": "place",
+   "fieldtype": "Int",
+   "label": "Place",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "hidden",
+   "fieldtype": "Check",
+   "label": "Taken Off the Project",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recorded_on",
+   "fieldtype": "Date",
+   "label": "Recorded On",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-28 14:00:00.000000",
+ "modified": "2026-12-30 17:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Stations",
  "name": "SP Project Stage",

@@ -2,7 +2,7 @@
 // projects by month, each with its number, its customer and its money; a project opens on its own screen:
 // the costs, estimated against actual; the agreed price and what changed in it; the agreed terms; the
 // customer's payments with their receipts; the stages of the work from the survey to the handover, with
-// their photos. Each part is shown to whom the server sends it (smart_power.sp_stations.project_board).
+// their photos; and the customer's whole file, so «عروض الأسعار» is not opened again for him. Each part is shown to whom the server sends it (smart_power.sp_stations.project_board).
 //
 //     sp-projects                    the last year
 //     sp-projects/<year>             a year
@@ -10,6 +10,8 @@
 //     sp-projects/project/<name>     a project
 const SP_PJ = "sp-projects";
 const SP_PJ_API = "smart_power.sp_stations.project_board";
+const SP_PJ_PLAN = "smart_power.sp_stations.project_stages";
+const SP_PJ_FILE = "smart_power.sp_stations.project_file";
 const SP_PJ_PROJECT = "project";
 const SP_PJ_ALL = "all";
 const SP_PJ_TYPING_MS = 400; // sp-allow-number: the search waits for the typing to stop
@@ -98,9 +100,11 @@ class SPProjects {
 			.sp-pj-facts { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 10px 0; }
 			.sp-pj-facts span { color: var(--text-muted); }
 			.sp-pj-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 0 14px; align-items: start; }
-			.sp-pj-stage { padding: 12px 16px; border-top: 1px solid var(--border-color); }
-			.sp-pj-stage-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-			.sp-pj-stage-top .sp-pj-end { display: flex; gap: 8px; margin-inline-start: auto; }
+			.sp-pj-stages td { white-space: nowrap; }
+			.sp-pj-stages td.sp-pj-stage { white-space: normal; min-width: 220px; }
+			.sp-pj-stages tr.sp-pj-under td { border-top: 0; padding-top: 0; }
+			.sp-pj-part { font-weight: bold; color: #1f4678; margin: 18px 0 8px; }
+			.sp-pj-file { padding: 4px 16px 14px; }
 			.sp-pj-no { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
 				font-weight: bold; border: 2px solid var(--border-color); color: var(--text-muted); }
 			.sp-pj-no.Done { background: #1f4678; border-color: #1f4678; color: #fff; }
@@ -312,7 +316,7 @@ class SPProjects {
 		if (!p) return;
 		this.page.set_title(`${__("Project {0}", [`${p.number} / ${p.year}`])} - ${p.customer || p.name}`);
 		this.page.add_inner_button(__("Back to the Projects"), () => frappe.set_route(SP_PJ, String(this.from || p.year)));
-		if (p.case) this.page.add_inner_button(__("Customer's File"), () => this.customer_file(name));
+		if (p.case) this.page.add_inner_button(__("Customer's File"), () => this.$file[0].scrollIntoView({ behavior: "smooth" }));
 		this.page.add_inner_button(__("The Project's Full Record"), () => frappe.set_route("Form", "SP Station", name));
 		this.$body.empty();
 		this.draw_facts(p);
@@ -323,6 +327,7 @@ class SPProjects {
 		if (p.terms) this.draw_terms($two, p);
 		if (p.payments) this.draw_payments(p);
 		this.draw_stages(p);
+		if (p.case) this.show_file(p);
 	}
 
 	again(name) {
@@ -330,10 +335,74 @@ class SPProjects {
 		if (page === SP_PJ && first === SP_PJ_PROJECT && second === name) return this.show_project(name);
 	}
 
-	async customer_file(station) {
-		const section = await frappe.xcall("smart_power.sp_sales.case_archive.project_folder", { station });
-		frappe.route_options = { section };
-		frappe.set_route("sp-library");
+	// --- the customer's file: his request, the quotes, the files and the follow-ups ------------------
+
+	async show_file(p) {
+		const $file = (this.$file = this.box(this.$body, __("Customer's File"), "<span></span>"));
+		const $in = $(`<div class="sp-pj-file"></div>`).appendTo($file);
+		const { message: f } = await frappe.call({ method: `${SP_PJ_FILE}.customer_file`, args: { station: p.name } });
+		if (!f || !$file.closest("body").length) return; // another project was opened meanwhile
+		const $do = $file.find(".sp-pj-end").empty();
+		const button = (label, press) =>
+			$(`<button type="button" class="btn btn-xs btn-default"></button>`).text(label).on("click", press).appendTo($do);
+		if (f.can_add) {
+			button(`＋ ${__("Add Files")}`, () =>
+				sp.customer_file.upload(`${SP_PJ_FILE}.add_files`, { station: p.name }, () => {
+					$file.remove();
+					this.show_file(p);
+				})
+			);
+		}
+		if (f.folder) {
+			button(`📁 ${__("The Folder in the Database")}`, () => {
+				frappe.route_options = { section: f.folder };
+				frappe.set_route("sp-library");
+			});
+		}
+		this.draw_file($in, f);
+	}
+
+	draw_file($in, f) {
+		const part = (text) => $(`<div class="sp-pj-part"></div>`).text(__(text)).appendTo($in);
+		const pictures = f.files.filter((x) => x.url && (SP_PJ_IMAGE.test(x.type) || SP_PJ_VIDEO.test(x.type)));
+		const papers = f.files.filter((x) => !pictures.includes(x));
+		part("The Price Analysis, the Quotes and the Papers");
+		// the agreed quote's own first
+		sp.customer_file.files($in, [...papers.filter((x) => x.agreed), ...papers.filter((x) => !x.agreed)]);
+		if (pictures.length) {
+			part("The Customer's Photos and Videos");
+			this.photos($in, pictures);
+		}
+		if (f.request) {
+			part("The Request's Data");
+			sp.customer_file.request($in, f.request);
+			sp.customer_file.request_notes($in, f.request);
+		}
+		const $who = $(`<div class="sp-cust-facts mt-2"></div>`).appendTo($in);
+		sp.customer_file.fact($who, "Request Opened By", f.opener);
+		sp.customer_file.fact($who, "Quote Made By", f.creator);
+		sp.customer_file.fact($who, "Followed Up By", f.owner);
+		if (f.versions.length) {
+			part("All the Quotes Made for the Customer");
+			const $table = this.table(["Version", "Quote", "Date", "Total", "Status"]).appendTo($in);
+			f.versions.forEach((v) => {
+				const $tr = $(`<tr class="sp-pj-row"></tr>`).appendTo($table.find("tbody"));
+				this.cell($tr, `${v.option || ""}${v.version || ""}`, true);
+				this.cell($tr, v.name, true);
+				this.cell($tr, frappe.datetime.str_to_user(v.date), true);
+				this.money(this.cell($tr), v.total);
+				this.pill(v.agreed ? "Agreed Quote" : v.status, v.agreed ? "green" : "gray").appendTo(this.cell($tr));
+				$tr.on("click", () => frappe.set_route("Form", "Quotation", v.name));
+			});
+		}
+		if (f.followups.length) {
+			part("Follow-ups");
+			sp.customer_file.followups($in, f.followups);
+		}
+		if (f.events.length) {
+			part("Dates");
+			$in.append(sp.customer_file.dates(f.events));
+		}
 	}
 
 	draw_facts(p) {
@@ -493,13 +562,14 @@ class SPProjects {
 			this.money(this.cell($tr), amount).toggleClass("sp-pj-minus", !!sign && amount < 0).toggleClass("sp-pj-plus", !!sign && amount > 0);
 			return $what;
 		};
-		const $first = row(__("The Contract"), p.contract_date, contract.original);
-		if (contract.pdf) {
-			$(`<a target="_blank" rel="noopener" class="sp-pj-small"></a>`)
-				.attr("href", contract.pdf)
-				.text(` 📕 ${__("Open the Contract")}`)
-				.appendTo($first);
-		}
+		// it opens the quote the customer was sent, in its own words (Eng. Mohamed, 30-12-2026)
+		const quote = contract.quote || {};
+		const $first = row("", p.contract_date, contract.original);
+		const open = (url, text) =>
+			$(`<a target="_blank" rel="noopener"></a>`).attr({ href: url, "data-title": `${text} - ${p.customer || p.name}` }).text(text);
+		if (quote.pdf) open(quote.pdf, __("The Agreed Quote")).prepend("📕 ").css("font-weight", "bold").appendTo($first);
+		else $first.text(__("The Agreed Quote"));
+		if (quote.sheet) $("<div></div>").append(open(quote.sheet, __("The Price Analysis Sheet")).prepend("📊 ")).appendTo($first);
 		contract.changes.forEach((c) => {
 			const $what = row(c.reason || __("Change Order"), c.posting_date, c.delta_amount, true).css("cursor", "pointer");
 			c.lines.forEach((l) => this.small($what, `${l.qty > 0 ? "＋" : "－"} ${l.item_name || l.item_code} × ${Math.abs(l.qty)}`));
@@ -625,41 +695,140 @@ class SPProjects {
 	// --- the stages of the work --------------------------------------------------------------------
 
 	draw_stages(p) {
-		const $box = this.box(this.$body, __("The Stages of the Work"));
+		const $do = p.can_plan && $("<span></span>");
+		if ($do) {
+			const button = (label, press) =>
+				$(`<button type="button" class="btn btn-xs btn-default"></button>`).text(label).on("click", press).appendTo($do.append(" "));
+			button(`＋ ${__("Add a Stage")}`, () => this.new_stage(p));
+			button(`✎ ${__("Write Other Stages")}`, () => this.other_stages(p));
+			if (p.planned) button(`↺ ${__("The Ready Stages")}`, () => this.ready_stages(p));
+		}
+		const $box = this.box(this.$body, __("The Stages of the Work"), $do);
 		const writes = p.rights.add_photos && p.status !== "Cancelled";
-		p.stages.forEach((s, i) => {
-			const $stage = $(`<div class="sp-pj-stage"></div>`).appendTo($box);
-			const $top = $(`<div class="sp-pj-stage-top"></div>`).appendTo($stage);
-			$(`<span class="sp-pj-no"></span>`).addClass(s.status).text(s.status === "Done" ? "✓" : i + 1).appendTo($top);
-			$("<b></b>").text(s.label).appendTo($top);
+		const heads = ["No.", "Stage", "The Stage's Status", "Date", "Photos"];
+		const $table = this.table(heads).addClass("sp-pj-stages").appendTo($box);
+		p.stages.forEach((s) => {
+			const $tr = $("<tr></tr>").appendTo($table.find("tbody"));
+			$(`<span class="sp-pj-no"></span>`).addClass(s.status).text(s.number).appendTo(this.cell($tr));
+			this.stage_words(this.cell($tr).addClass("sp-pj-stage"), s);
 			const [said, colour] = SP_PJ_STAGES[s.status] || ["Not started yet", "gray"];
-			this.pill(said, colour).appendTo($top);
-			const day = s.done_on || s.started_on;
-			if (day) $(`<bdi dir="ltr" class="sp-pj-small"></bdi>`).text(frappe.datetime.str_to_user(day)).appendTo($top);
-			if (s.status !== "Skipped" && s.due) {
-				const due = s.due === true ? __("A payment before it is not paid yet") : __("Not paid yet before it: {0}", [this.sum(s.due)]);
-				$(`<span class="sp-pj-due"></span>`).text(`🚩 ${due}`).appendTo($top);
-			} else if (s.tied && s.status !== "Skipped") {
-				$(`<span class="sp-pj-small sp-pj-plus"></span>`).text(`✓ ${__("Its payment is paid")}`).appendTo($top);
-			}
+			const $status = this.cell($tr).append(this.pill(said, colour).prepend(s.status === "Done" ? "✓ " : ""), " ");
 			if (writes) {
-				const $do = $(`<span class="sp-pj-end"></span>`).appendTo($top);
+				$(`<button type="button" class="btn btn-xs btn-default"></button>`)
+					.text(`✎ ${__("Record the Status")}`)
+					.on("click", () => this.stage_dialog(p, s))
+					.appendTo($status);
+			}
+			this.stage_days(this.cell($tr), s);
+			const $photos = this.cell($tr);
+			if (s.photos.length) $("<b></b>").text(`${s.photos.length} 📷 `).appendTo($photos);
+			if (writes) {
 				$(`<button type="button" class="btn btn-xs btn-default"></button>`)
 					.text(`📷 ${__("Add Photos")}`)
 					.on("click", () => this.add_photos(p, s))
-					.appendTo($do);
-				$(`<button type="button" class="btn btn-xs btn-default"></button>`)
-					.text(`✎ ${__("The Stage's Status")}`)
-					.on("click", () => this.stage_dialog(p, s))
-					.appendTo($do);
+					.appendTo($photos);
 			}
-			if (s.note) this.small($stage, s.note);
-			if (s.unpaid_reason) this.small($stage, __("Went on before the payment: {0}", [s.unpaid_reason]));
-			if (s.days.length) {
-				this.small($stage, __("In the site's log: {0}", [s.days.map((d) => frappe.datetime.str_to_user(d)).join("، ")]));
+			if (s.photos.length) {
+				const $under = $(`<tr class="sp-pj-under"></tr>`).appendTo($table.find("tbody"));
+				this.cell($under);
+				this.photos(this.cell($under).attr("colspan", heads.length - 1), s.photos);
 			}
-			if (s.photos.length) this.photos($stage, s.photos);
 		});
+	}
+
+	stage_words($in, s) {
+		$("<b></b>").text(s.label).appendTo($in);
+		if (s.status !== "Skipped" && s.due) {
+			const due = s.due === true ? __("A payment before it is not paid yet") : __("Not paid yet before it: {0}", [this.sum(s.due)]);
+			$(`<div class="sp-pj-due"></div>`).text(`🚩 ${due}`).appendTo($in);
+		} else if (s.tied && s.status !== "Skipped") {
+			$(`<div class="sp-pj-small sp-pj-plus"></div>`).text(`✓ ${__("Its payment is paid")}`).appendTo($in);
+		}
+		this.small($in, s.note);
+		if (s.unpaid_reason) this.small($in, __("Went on before the payment: {0}", [s.unpaid_reason]));
+		if (s.days.length) {
+			this.small($in, __("In the site's log: {0}", [s.days.map((d) => frappe.datetime.str_to_user(d)).join("، ")]));
+		}
+	}
+
+	// the days write themselves: the status recorded and the last photo added (Eng. Mohamed, 30-12-2026)
+	stage_days($in, s) {
+		const days = [
+			["Started On", s.started_on],
+			["Finished On", s.done_on],
+			["Last Photos On", s.photos_on],
+		].filter(([, day]) => day);
+		if (!days.length && s.recorded_on) days.push(["Recorded On", s.recorded_on]);
+		const $days = $(`<div class="sp-cust-dates"></div>`).appendTo($in);
+		days.forEach(([label, day]) =>
+			$("<div></div>")
+				.append($("<span></span>").text(`${__(label)}: `), $(`<bdi dir="ltr"></bdi>`).text(frappe.datetime.str_to_user(day)))
+				.appendTo($days)
+		);
+	}
+
+	// --- the project's own stages -------------------------------------------------------------------
+
+	async plan(p, method, args) {
+		await frappe.call({ method: `${SP_PJ_PLAN}.${method}`, args: { station: p.name, ...args }, freeze: true });
+		this.again(p.name);
+	}
+
+	new_stage(p) {
+		const last = p.stages.length ? p.stages[p.stages.length - 1].number + 1 : 1;
+		const dialog = new frappe.ui.Dialog({
+			title: __("Add a Stage"),
+			fields: [
+				{ fieldname: "label", fieldtype: "Data", label: __("The Stage's Name"), reqd: 1 },
+				{
+					fieldname: "number",
+					fieldtype: "Int",
+					label: __("The Stage's Number"),
+					default: last,
+					description: __("0 puts it before them all. Those of this number and after it move down one."),
+				},
+			],
+			primary_action_label: __("Add"),
+			primary_action: async (values) => {
+				await this.plan(p, "add_stage", { label: values.label, number: cint(values.number) });
+				dialog.hide();
+			},
+		});
+		dialog.show();
+	}
+
+	other_stages(p) {
+		const dialog = new frappe.ui.Dialog({
+			title: __("Write Other Stages"),
+			fields: [
+				{
+					fieldname: "labels",
+					fieldtype: "Small Text",
+					label: __("The project's stages, each on a line"),
+					reqd: 1,
+					description: __("They take the place of the ready stages. A stage with a status, photos or a payment stays."),
+				},
+				{
+					fieldname: "first",
+					fieldtype: "Select",
+					label: __("The Number of the First Stage"),
+					options: ["0", "1"],
+					default: "1",
+				},
+			],
+			primary_action_label: __("Save"),
+			primary_action: async (values) => {
+				await this.plan(p, "write_stages", { labels: values.labels, first: cint(values.first) });
+				dialog.hide();
+			},
+		});
+		dialog.show();
+	}
+
+	ready_stages(p) {
+		frappe.confirm(__("Bring back the ready stages in their order? Your own stages that are not used yet are taken off."), () =>
+			this.plan(p, "restore", {})
+		);
 	}
 
 	photos($in, files) {
@@ -669,7 +838,7 @@ class SPProjects {
 				.attr({ title: [f.title, f.by].filter(Boolean).join(" - "), "aria-label": f.title })
 				.on("click", () => sp.view_files(files, i))
 				.appendTo($photos);
-			if (SP_PJ_IMAGE.test(f.type)) $(`<img alt="" loading="lazy">`).attr("src", f.url).appendTo($button);
+			if (SP_PJ_IMAGE.test(f.type)) $(`<img alt="" loading="lazy">`).attr("src", f.thumb || f.url).appendTo($button);
 			else $button.text(SP_PJ_VIDEO.test(f.type) ? "🎬" : "📄");
 		});
 	}
@@ -700,6 +869,8 @@ class SPProjects {
 		const dialog = new frappe.ui.Dialog({
 			title: s.label,
 			fields: [
+				{ fieldname: "label", fieldtype: "Data", label: __("The Stage's Name"), default: s.label, hidden: p.can_plan && s.own ? 0 : 1 },
+				{ fieldname: "number", fieldtype: "Int", label: __("The Stage's Number"), default: s.number, hidden: p.can_plan ? 0 : 1 },
 				{
 					fieldname: "status",
 					fieldtype: "Select",
@@ -739,6 +910,15 @@ class SPProjects {
 				this.again(p.name);
 			},
 		});
+		if (p.can_plan) {
+			dialog.set_secondary_action_label(__("Take It Off the Project"));
+			dialog.set_secondary_action(() =>
+				frappe.confirm(__("Take the stage «{0}» off this project?", [s.label]), async () => {
+					await this.plan(p, "take_off", { stage: s.stage });
+					dialog.hide();
+				})
+			);
+		}
 		dialog.show();
 	}
 

@@ -5702,3 +5702,31 @@ Asked of Me by the System,مطلوب مني في السيستم
 The Project Manager,مدير المشروعات
 Follows it,بيتابعها
 Does not see it,مش بيشوفها
+Add a Stage,إضافة مرحلة
+The Stage's Name,اسم المرحلة
+The Stage's Number,رقم المرحلة
+0 puts it before them all. Those of this number and after it move down one.,اكتب 0 لو عايزها قبل الكل. والمراحل اللي من الرقم ده وبعده بتنزل رقم.
+Write Other Stages,مراحل من تأليفي
+The Ready Stages,المراحل الجاهزة
+"The project's stages, each on a line",مراحل المشروع، كل مرحلة في سطر
+"They take the place of the ready stages. A stage with a status, photos or a payment stays.",هتيجي مكان المراحل الجاهزة. والمرحلة اللي متسجل فيها موقف أو صور أو مربوطة بدفعة بتفضل.
+The Number of the First Stage,رقم أول مرحلة
+Bring back the ready stages in their order? Your own stages that are not used yet are taken off.,أرجّع المراحل الجاهزة بترتيبها؟ المراحل اللي إنت ألفتها ولسه ما استخدمتهاش هتتشال.
+Take It Off the Project,شيلها من المشروع
+Take the stage «{0}» off this project?,أشيل مرحلة «{0}» من المشروع ده؟
+Record the Status,تسجيل الموقف
+Last Photos On,آخر صور
+The Agreed Quote,عرض السعر المتفق عليه
+The Price Analysis Sheet,شيت تحليل السعر
+"The Price Analysis, the Quotes and the Papers",تحليل السعر وعروض الأسعار والورق
+The Customer's Photos and Videos,صور وفيديوهات العميل
+Own Stage,مرحلة خاصة بالمشروع
+Taken Off the Project,اتشالت من المشروع
+Its number in the project and one; 0: by the list of the stages,رقمها في المشروع زائد واحد؛ و0 يعني بترتيب قايمة المراحل
+Only the project manager and the admin change the project's stages.,مدير المشروعات والأدمن بس اللي بيغيروا مراحل المشروع.
+"Write the stages, each on a line.",اكتب المراحل، كل مرحلة في سطر.
+These are too many stages: write each stage on a line.,المراحل دي كتير أوي: اكتب كل مرحلة في سطر.
+"This stage has photos, days of the site's log or a payment tied to it: it stays.",المرحلة دي فيها صور أو أيام في يومية الموقع أو دفعة مربوطة بيها، فمش بتتشال.
+The stage is in use,المرحلة مستخدمة
+Write the stage's name.,اكتب اسم المرحلة.
+You do not add files to this customer's file.,مش من صلاحيتك تضيف ملفات في ملف العميل ده.

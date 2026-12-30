@@ -73,6 +73,8 @@ app_include_js = [
 	_fresh("/assets/smart_power/js/sp_voice.js"),
 	# A task the admin gave, on its own screen and in My Tasks (30-12-2026)
 	_fresh("/assets/smart_power/js/sp_staff_task.js"),
+	# The customer's file, in «عروض الأسعار» and in his project (30-12-2026)
+	_fresh("/assets/smart_power/js/sp_customer_file.js"),
 	_fresh("/assets/smart_power/js/sp_sales.js"),
 	# «تحديث من الدرايف»: the price list from the Drive sheet (26-12-2026)
 	_fresh("/assets/smart_power/js/sp_price_sync.js"),

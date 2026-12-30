@@ -33,6 +33,7 @@ class SPListValue(Document):
 			"Inverter Brand",
 			"Lead Source",
 			"Worker Skill",
+			"Own Stage",
 		]
 		meta_json: DF.JSON | None
 		parent_value: DF.Link | None

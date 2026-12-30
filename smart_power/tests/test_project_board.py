@@ -10,6 +10,8 @@ from smart_power.sp_core import library as lib
 from smart_power.sp_core.setup.seed import seed_list_values
 from smart_power.sp_sales.quotation import approve_version
 from smart_power.sp_stations import project_board as pb
+from smart_power.sp_stations import project_file as pf
+from smart_power.sp_stations import project_stages as ps
 from smart_power.sp_stations import station_tabs as st
 from smart_power.sp_stations.contract import make_contract
 from smart_power.sp_stock import warehouses as wh
@@ -219,3 +221,78 @@ class TestProjectBoard(IntegrationTestCase):
 		self.assertEqual(
 			lib.audience_of({"kind": lib.RECEIPT_KIND, "file": "/private/files/a.jpg"}), lib.SALE
 		)
+
+	def labels(self, user):
+		return [(s["number"], s["label"]) for s in self.project(user)["stages"]]
+
+	def test_a_stage_of_the_projects_own_takes_its_number(self):
+		ready = self.labels(self.amira)
+		self.assertEqual(ready[0][0], 1)
+		own = self.as_user(self.amira, ps.add_stage, self.station.name, "استلام الموقع", 3)
+		now = self.labels(self.amira)
+		self.assertEqual(now[2], (3, "استلام الموقع"))
+		self.assertEqual([n for n, _l in now], list(range(1, len(ready) + 2)))
+		self.assertEqual([label for _n, label in now if label != "استلام الموقع"], [x for _n, x in ready])
+		# number 0 comes before them all, and the others keep their numbers
+		self.as_user(self.amira, ps.add_stage, self.station.name, "الاتفاق", 0)
+		self.assertEqual(self.labels(self.amira)[:2], [(0, "الاتفاق"), (1, ready[0][1])])
+		with self.assertRaises(frappe.DuplicateEntryError):
+			self.as_user(self.amira, ps.add_stage, self.station.name, "الاتفاق")
+		# a payment is tied to it, and it is recorded with its day, like any stage
+		self.tie_second_payment(own)
+		self.assertEqual(self.stage(self.camelia, own)["due"], 100000)
+		self.as_user(self.mostafa, pb.save_stage, self.station.name, own, "Done", unpaid_reason="باتفاق")
+		stage = self.stage(self.mostafa, own)
+		self.assertEqual((stage["status"], str(stage["done_on"])), ("Done", today()))
+		self.assertEqual(pb._where([self.station])[self.station.name]["label"], "استلام الموقع")
+		# another project does not have it
+		other = self.make_station()
+		self.assertNotIn(
+			own, [s["stage"] for s in self.as_user(self.amira, pb.project, other.name)["stages"]]
+		)
+		with self.assertRaises(frappe.ValidationError):
+			self.as_user(self.mostafa, pb.save_stage, other.name, own, "Done")
+
+	def test_the_projects_stages_written_in_place_of_the_ready_ones(self):
+		ready = self.labels(self.amira)
+		self.as_user(self.mostafa, pb.save_stage, self.station.name, PANELS, "Started")
+		text = "\n".join(("الاتفاق", "", "التوريد ", "الاستلام"))
+		self.as_user(self.amira, ps.write_stages, self.station.name, text, 0)
+		now = self.labels(self.amira)
+		self.assertEqual([n for n, _l in now], [0, 1, 2, 3])
+		self.assertEqual([label for _n, label in now[1:]], ["الاتفاق", "التوريد", "الاستلام"])
+		self.assertEqual(self.project(self.amira)["stages"][0]["stage"], PANELS)  # it was started: it stays
+		own = self.project(self.amira)["stages"][3]["stage"]
+		self.as_user(
+			self.amira, pb.save_stage, self.station.name, own, note="x", number=1, label="استلام العميل"
+		)
+		self.assertEqual(self.labels(self.amira)[1], (1, "استلام العميل"))
+		self.as_user(self.amira, ps.restore, self.station.name)
+		self.assertEqual(self.labels(self.amira), ready)
+
+	def test_a_stage_is_taken_off_unless_it_is_used(self):
+		self.as_user(self.amira, ps.take_off, self.station.name, SURVEY)
+		stages = self.project(self.amira)["stages"]
+		self.assertNotIn(SURVEY, [s["stage"] for s in stages])
+		self.assertEqual(stages[0]["number"], 1)
+		self.tie_second_payment(PANELS)
+		with self.assertRaises(frappe.ValidationError):
+			self.as_user(self.amira, ps.take_off, self.station.name, PANELS)
+		for action, args in ((ps.add_stage, ("x",)), (ps.write_stages, ("x",)), (ps.restore, ())):
+			with self.assertRaises(frappe.PermissionError):
+				self.as_user(self.mostafa, action, self.station.name, *args)
+
+	def test_the_customers_file_is_in_the_project(self):
+		file = self.as_user(self.admin, pf.customer_file, self.station.name)
+		self.assertEqual(
+			[v["name"] for v in file["versions"] if v["agreed"]], [self.station.quotation_accepted]
+		)
+		self.assertTrue(file["request"])
+		self.assertTrue(file["can_add"])
+		site = self.as_user(self.mostafa, pf.customer_file, self.station.name)
+		self.assertEqual(site["versions"], [])  # no money for who does not see the project's
+		self.assertFalse([f for f in site["files"] if f["type"] in lib.COST_TYPES])
+		quote = self.project(self.admin)["contract"]["quote"]
+		self.assertEqual(quote["name"], self.station.quotation_accepted)
+		self.assertTrue(quote["pdf"])
+		self.assertIsNone(quote["sheet"])

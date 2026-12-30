@@ -18,7 +18,8 @@ the photos by «See Photos» and «Add Photos». Without amounts a stage says on
 due before it.
 
 A stage starts once what is due before it is paid: an instalment of the contract is tied to the stage
-it is due before. To go on without it, the reason is written, and it stays on the stage.
+it is due before. To go on without it, the reason is written, and it stays on the stage. A project has the
+list's stages, or stages of its own among them or in their place (project_stages, 30-12-2026).
 """
 
 import json
@@ -41,10 +42,13 @@ STATION, STAGE, COST, SURVEY, LOG = (
 )
 SO, ROW, PAYMENT, CHANGE_ORDER = "Sales Order", "Payment Schedule", "SP Customer Payment", "SP Change Order"
 VALUE, STAGES = "SP List Value", "Site Stage"
+OWN = "Own Stage"  # a stage written for one project, not in the list of every project
 SURVEY_STAGE = "SURVEY"
+FIRST_PLACE = 2  # sp-allow-number: the place of stage number 1, as number 0 comes before it
 STARTED, DONE, SKIPPED = "Started", "Done", "Skipped"
 STATUSES = (STARTED, DONE, SKIPPED)
 CANCELLED = "Cancelled"
+PLAN_ROLES = ("SP Project Manager", "SP Admin", "System Manager")  # who writes a project's own stages
 SEE_PHOTOS, ADD_PHOTOS = "see_photos", "add_photos"  # the columns of «Station Tabs by Role»
 READ_PTYPES = (None, "read", "select", "print", "email", "report", "export", "share")
 TERMS_ROLES = ("SP Contract Manager", "SP Project Manager", "SP Admin", "System Manager")
@@ -275,6 +279,8 @@ def _cost_writer(station: str):
 
 
 def _contract(doc) -> dict:
+	from smart_power.sp_stations.project_file import agreed_quote
+
 	changes = frappe.get_all(
 		CHANGE_ORDER,
 		{"station": doc.name, "docstatus": st.SUBMITTED},
@@ -293,7 +299,7 @@ def _contract(doc) -> dict:
 		"changes": changes,
 		"discount": flt(doc.write_off_amount),
 		"net": flt(doc.agreed_amount) - flt(doc.write_off_amount),
-		"pdf": st.contract_pdf_url(doc.sales_order) if doc.sales_order else None,
+		"quote": agreed_quote(doc),
 		"can_change": bool(doc.sales_order) and bool(frappe.has_permission(CHANGE_ORDER, "create")),
 	}
 
@@ -402,7 +408,7 @@ def tie_payment(station: str, row: str, stage: str | None = None) -> None:
 	):
 		frappe.throw(_("This payment is not in the project's contract."))
 	if stage:
-		_check_stage(stage)
+		_check_stage(stage, doc.name)
 	frappe.db.set_value(ROW, row, "sp_stage", stage or None)
 	what = frappe.db.get_value(VALUE, stage, "value_ar") if stage else _("None")
 	doc.add_comment("Info", _("The payment due on {0} is before the stage: {1}").format(_due(row), what))
@@ -419,30 +425,60 @@ def _stage_list() -> list:
 	return frappe.get_all(
 		VALUE,
 		{"list_name": STAGES, "is_active": 1},
-		["name", "code", "value_ar", "value_en"],
+		["name", "code", "value_ar", "value_en", "list_name"],
 		order_by="sort_order asc, creation asc",
 	)
 
 
-def _check_stage(stage: str) -> None:
-	if frappe.db.get_value(VALUE, stage, "list_name") != STAGES:
+def _check_stage(stage: str, station: str) -> None:
+	of = frappe.db.get_value(VALUE, stage, "list_name")
+	if of == OWN and frappe.db.exists(STAGE, {"station": station, "stage": stage}):
+		return
+	if of != STAGES:
 		frappe.throw(_("Choose the stage from the list."))
 
 
+def _label(value) -> str:
+	arabic = (frappe.local.lang or "").startswith("ar")
+	return (value.value_ar if arabic else value.value_en) or value.value_ar or value.name
+
+
+def _ordered(kept: dict) -> list:
+	"""[(place, value)]: the list's stages and the project's own ones ({stage: its record}), in the project's
+	order. A place is the stage's number and one, so that a stage may be number 0; a stage with none has its
+	place in the list."""
+	values = _stage_list()
+	others = [name for name in kept if name not in {v.name for v in values}]
+	own = {"name": ("in", others or [""]), "list_name": OWN}
+	fields = ["name", "code", "value_ar", "value_en", "list_name"]
+	values += frappe.get_all(VALUE, own, fields, order_by="creation asc")
+	placed = [
+		(cint((kept.get(v.name) or {}).get("place")) or i, i, v)
+		for i, v in enumerate(values, start=FIRST_PLACE)
+	]
+	return [(place, v) for place, _i, v in sorted(placed, key=lambda p: p[:-1])]
+
+
 def _stages(doc, photos: bool) -> list[dict]:
-	"""The stages of the work in their order: where each is, its days, its note and its photos."""
+	"""The stages of the work in their order: where each is, its days, its note and its photos. One taken
+	off the project is shown again when it has photos or days of the site's log: nothing is lost."""
 	fields = ["name", "stage", "status", "started_on", "done_on", "note", "unpaid_reason"]
+	fields += ["place", "hidden", "recorded_on"]
 	kept = {r.stage: r for r in frappe.get_all(STAGE, {"station": doc.name}, fields)}
 	survey = _survey(doc)
 	logged = _logged(doc)
-	files = _files(doc) if photos else {}
-	out = []
-	arabic = (frappe.local.lang or "").startswith("ar")
-	for v in _stage_list():
+	files = _files(doc)
+	out: list = []
+	first = 0
+	for place, v in _ordered(kept):
 		mine = kept.get(v.name) or frappe._dict()
+		has = files.get(v.name, [])
+		if mine.hidden and not has and not logged.get(v.name):
+			continue
 		row = {
 			"stage": v.name,
-			"label": (v.value_ar if arabic else v.value_en) or v.value_ar or v.name,
+			"label": _label(v),
+			"own": v.list_name == OWN,
 			"doc": mine.name,
 			"status": mine.status,
 			"started_on": mine.started_on,
@@ -450,10 +486,15 @@ def _stages(doc, photos: bool) -> list[dict]:
 			"note": mine.note,
 			"unpaid_reason": mine.unpaid_reason,
 			"days": sorted(logged.get(v.name, [])),
-			"photos": [_shown(doc.name, f) for f in files.get(v.name, [])],
+			# the day of it, by itself: when it was written, and when its last photo was added
+			"recorded_on": mine.recorded_on,
+			"photos_on": max((getdate(f.creation) for f in has), default=None),
+			"photos": [_shown(doc.name, f) for f in has] if photos else [],
 		}
 		if v.code == SURVEY_STAGE and not mine.status and survey and survey.status == DONE:
 			row.update(status=DONE, done_on=survey.surveyed_at and getdate(survey.surveyed_at))
+		first = place if not out else first
+		row["number"] = len(out) + (0 if first == 1 else 1)
 		out.append(row)
 	return out
 
@@ -566,13 +607,17 @@ def _cover(stages: list, terms: list) -> None:
 		s["due"] = due if due > ROUNDING else 0.0
 
 
+def can_plan() -> bool:
+	return frappe.session.user == "Administrator" or bool(set(PLAN_ROLES) & set(frappe.get_roles()))
+
+
 def _stage_writer(station: str, stage: str):
 	doc = _station(station)
 	if not photo_right(ADD_PHOTOS):
 		frappe.throw(_("You do not write the stages of the projects."), frappe.PermissionError)
 	if doc.status == CANCELLED:
 		frappe.throw(_("Project {0} is cancelled.").format(doc.name))
-	_check_stage(stage)
+	_check_stage(stage, doc.name)
 	name = frappe.db.get_value(STAGE, {"station": doc.name, "stage": stage})
 	kept = frappe.get_doc(STAGE, name) if name else frappe.new_doc(STAGE)
 	kept.update({"station": doc.name, "stage": stage})
@@ -596,8 +641,13 @@ def save_stage(
 	day: str | None = None,
 	note: str | None = None,
 	unpaid_reason: str | None = None,
+	number: int | str | None = None,
+	label: str | None = None,
 ) -> str:
-	"""Where a stage is. It starts, or is done, when what is due before it is paid; else why not."""
+	"""Where a stage is. It starts, or is done, when what is due before it is paid; else why not.
+	`number`, `label`: its place among the project's stages, and the name of the project's own one."""
+	from smart_power.sp_stations.project_stages import arrange
+
 	doc, kept = _stage_writer(station, stage)
 	if status and status not in STATUSES:
 		frappe.throw(_("Choose the stage's status from the list."))
@@ -621,7 +671,9 @@ def save_stage(
 	else:
 		kept.started_on = kept.done_on = None
 	kept.note = (note or "").strip() or None
+	kept.recorded_on = today()
 	kept.save()
+	arrange(doc, stage, number, label)
 	return kept.name
 
 
@@ -668,6 +720,8 @@ def project(station: str) -> dict:
 		"collection_owner": st._name(doc.collection_owner),
 		"rights": rights,
 		"can_terms": bool(set(TERMS_ROLES) & set(frappe.get_roles())),
+		"can_plan": can_plan() and doc.status != CANCELLED,
+		"planned": bool(frappe.db.exists(STAGE, {"station": doc.name, "place": (">", 0)})),
 		"contract": _contract(doc) if rights["contract"] else None,
 		"payments": _payments(doc) if rights["payments"] else None,
 		"terms": terms if rights["contract"] else None,
@@ -805,15 +859,14 @@ def _money(r, rights: dict) -> dict:
 
 def _where(rows: list) -> dict:
 	"""{project: {"label", "status"}}: the last stage of each that was started or done."""
-	order = {v.name: (i, v) for i, v in enumerate(_stage_list())}
-	arabic = (frappe.local.lang or "").startswith("ar")
 	among = {"station": ("in", [r.name for r in rows] or [""]), "status": ("in", (STARTED, DONE))}
+	kept = frappe.get_all(STAGE, {**among, "hidden": 0}, ["station", "stage", "status", "place"])
+	order = {v.name: (place, v) for place, v in _ordered({s.stage: {} for s in kept})}
 	last: dict = {}
-	for s in frappe.get_all(STAGE, among, ["station", "stage", "status"]):
-		if s.stage in order and order[s.stage][0] >= last.get(s.station, (-1,))[0]:
-			last[s.station] = (order[s.stage][0], s)
-	out = {}
-	for name, (_i, s) in last.items():
-		v = order[s.stage][1]
-		out[name] = {"label": (v.value_ar if arabic else v.value_en) or v.value_ar, "status": s.status}
-	return out
+	for s in kept:
+		place = s.stage in order and (cint(s.place) or order[s.stage][0])
+		if place and place >= last.get(s.station, (0,))[0]:
+			last[s.station] = (place, s)
+	return {
+		name: {"label": _label(order[s.stage][1]), "status": s.status} for name, (_place, s) in last.items()
+	}

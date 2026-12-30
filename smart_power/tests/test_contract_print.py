@@ -143,3 +143,18 @@ class TestContractPrint(IntegrationTestCase):
 		self.assertIn("نص التوريد الجديد", self.print_of(draft))
 		signed_next = sign_contract(draft.name)  # printing changes the doc in memory
 		self.assertEqual(signed_next.sp_contract_template, published("Contract"))
+
+	def test_a_line_typed_by_hand_prints_its_own_words(self):
+		"""Eng. Mohamed, 30-12-2026: the contract of a quote uploaded from Excel said «بند يدوي»."""
+		from smart_power.sp_quotes.special_lines import MANUAL, service_item
+
+		quote = make_quotation(rate=1000, valid_days=3, save=False)
+		typed = "خلايا JA قدرة اللوح 635 وات"
+		row = {"item_code": service_item(MANUAL), "item_name": typed, "qty": 2, "rate": 500}
+		quote.append("items", {**row, "sp_line_kind": MANUAL})
+		quote.insert()
+		quote.submit()
+		approve_version(quote.name)
+		html = self.print_of(frappe.get_doc("Sales Order", make_contract(quote.sp_case)["sales_order"]))
+		self.assertIn(typed, html)
+		self.assertNotIn("بند يدوي", html)
