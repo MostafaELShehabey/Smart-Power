@@ -160,6 +160,7 @@ class TestProjectBoard(IntegrationTestCase):
 		more = {key: after[key] - before[key] for key in ("projects", *pb.TOTALS)}
 		money = {"agreed": 200000, "paid": 100000, "remaining": 100000, "estimated": 160000, "actual": 0}
 		self.assertEqual(more, {"projects": 1, **money, "profit": 40000})
+		self.assertEqual(after["kw"] - before["kw"], frappe.utils.flt(self.station.capacity_kw_total))
 		self.assertFalse({"estimated", "actual", "profit"} & set(mine(self.camelia)))
 		self.assertFalse(set(pb.TOTALS) & set(mine(self.mostafa)))
 		frappe.db.set_value("SP Station", self.station.name, "status", "Cancelled")

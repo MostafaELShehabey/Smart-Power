@@ -81,7 +81,6 @@ class TestShell(IntegrationTestCase):
 		admin = rail(make_user("sp.shell.admin@example.com", ("admin",)))
 		self.assertEqual(admin["Suppliers File"], ["Suppliers", "Supplier Ledger"])
 		self.assertFalse({"Suppliers", "Supplier Ledger"} & set(admin["Purchasing"]))
-		self.assertIn("Executed Projects", admin["Stations"])
 
 	def test_the_call_centre_has_no_admin_or_stock_groups(self):
 		camelia = make_user("sp.shell.camelia@example.com", profile_keys("SP Call Center"))
@@ -90,25 +89,24 @@ class TestShell(IntegrationTestCase):
 		self.assertIn("Follow-up", groups)
 		self.assertFalse({"Admin Studio", "Inventory", "Purchasing", "Finance"} & set(groups))
 
-	def test_the_compliance_officer_reaches_her_screens_and_not_the_contracts(self):
-		# آية: technical office with regulatory compliance (RG1, SP-101)
-		aya = make_user("sp.shell.aya@example.com", profile_keys("SP Technical Office"))
-		stations = rail(aya)["Stations"]
-		self.assertLessEqual(
-			{"Installed Capacity", "Compliance Documents", "Compliance Reports"}, set(stations)
-		)
-		self.assertNotIn("Contracts", stations)
-		# the items a role does not use stay hidden in Arabic too: the boot's labels are translated
-		frappe.local.lang = "ar"
-		try:
-			arabic = rail(aya)["Stations"]
-		finally:
-			frappe.local.lang = "en"
-		self.assertIn("مستندات التأهيل", arabic)
-		self.assertNotIn("العقود", arabic)
-		# and a projects manager does not get the compliance screens
-		amira = make_user("sp.shell.amira@example.com", profile_keys("SP Projects Manager"))
-		self.assertFalse({"Compliance Documents", "Compliance Reports"} & set(rail(amira)["Stations"]))
+	def test_the_projects_are_one_screen(self):
+		# Eng. Mohamed, 30-12-2026: named as its menu, so the menu opens it with nothing under it
+		for key, roles in (
+			("admin", ("admin",)),
+			("aya", profile_keys("SP Technical Office")),
+			("amira", profile_keys("SP Projects Manager")),
+		):
+			user = make_user(f"sp.shell.{key}@example.com", roles)
+			self.assertEqual(rail(user)["Stations"], ["Stations"], key)
+			# hidden in Arabic too: the boot's labels are translated
+			frappe.local.lang = "ar"
+			try:
+				self.assertEqual(rail(user)["Stations"], ["المشروعات"], key)
+			finally:
+				frappe.local.lang = "en"
+		admin = make_user("sp.shell.admin@example.com", ("admin",))
+		# the late payments of all the customers: a tab of «المهام والمتابعة»
+		self.assertIn("Collections", rail(admin)["Follow-up"])
 
 	def test_the_design_tools_show_to_the_quote_creator_only(self):
 		# T1 design tools (SP-65): the follow-up lead sees the quotes, not the tools

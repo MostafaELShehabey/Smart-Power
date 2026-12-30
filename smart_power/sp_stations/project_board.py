@@ -777,6 +777,7 @@ REGISTER_FIELDS = (
 	"quotation_accepted",
 	"estimated_cost_snapshot",
 )
+EXECUTED = ("Technically closed", "Financially closed")
 TOTALS = ("agreed", "paid", "remaining", "estimated", "actual", "profit")
 
 
@@ -796,8 +797,9 @@ def totals() -> dict:
 	for r in _register_rows():
 		if r.status == "Cancelled":
 			continue
-		year = years.setdefault(_year(r), {"year": _year(r), "projects": 0})
+		year = years.setdefault(_year(r), {"year": _year(r), "projects": 0, "kw": 0.0})
 		year["projects"] += 1
+		year["kw"] += flt(r.capacity_kw_total)
 		for key, amount in _money(r, rights).items():
 			if key in TOTALS:
 				year[key] = flt(year.get(key)) + flt(amount)
@@ -833,6 +835,7 @@ def register(year: int | str | None = None, search: str | None = None) -> dict:
 				"location": r.location_text,
 				"system": r.systems_summary,
 				"kw": flt(r.capacity_kw_total),
+				"executed": r.status in EXECUTED,
 				"financing": financing.get(r.financing_type) or r.financing_type,
 				"date": day,
 				"status": r.status,

@@ -121,6 +121,17 @@ frappe.ui.form.on("SP Station", {
 				__("Create")
 			);
 		}
+		// what had a place in the menu and is reached from its project now (30-12-2026)
+		if (frm.doc.status !== "Cancelled" && frappe.model.can_create("SP Site Daily Log")) {
+			frm.add_custom_button(
+				__("Site Daily Log"),
+				() => frappe.new_doc("SP Site Daily Log", { station: frm.doc.name }),
+				__("Create")
+			);
+		}
+		if ((frappe.boot.page_info || {})["sp-settings-library"]) {
+			frm.add_custom_button(__("Settings Library"), () => frappe.set_route("sp-settings-library"), __("View"));
+		}
 		// PR1 programming and the operation date, one per system (SP-97)
 		if (frm.doc.status !== "Cancelled" && frappe.model.can_create("SP Commissioning")) {
 			frm.add_custom_button(

@@ -5741,3 +5741,7 @@ What One Unit Costs Us,الوحدة واقفة علينا بكام
 "Qty {0}, sold to the customer at {1}",الكمية {0}، ومتباعة للعميل بـ {1}
 Not submitted yet: not counted,لسه ما اتأكدش: مش محسوب
 The Item's Cost,تكلفة البند
+Capacity,القدرة
+{0} kW,{0} كيلووات
+Executed of it: {0},اللي اتنفذ منها: {0}
+{0} projects have no capacity written,مشروعات قدرتها مش مكتوبة: {0}

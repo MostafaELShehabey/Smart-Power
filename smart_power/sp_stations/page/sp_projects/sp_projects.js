@@ -210,9 +210,9 @@ class SPProjects {
 			}
 		}
 		if (rights.costs) this.small(tile("Total Expected Profit", "profit"), __("{0}% of the agreed", [share(sum.profit)]));
-		if (!$tiles.children().length) return;
-		$tiles.appendTo($box);
+		if ($tiles.children().length) $tiles.appendTo($box);
 		const $rest = $(`<div class="sp-pj-rest"></div>`).appendTo($box);
+		this.draw_capacity($rest, counted);
 		this.money_columns(rights)
 			.filter(([key]) => ["remaining", "estimated", "actual"].includes(key))
 			.forEach(([key, label]) =>
@@ -220,6 +220,22 @@ class SPProjects {
 					.append($("<span></span>").text(`${__(label)}: `), this.money($("<b></b>"), sum[key]))
 					.appendTo($rest)
 			);
+	}
+
+	// the installed kW, in the total instead of a screen of its own (Eng. Mohamed, 30-12-2026)
+	draw_capacity($in, projects) {
+		const kw = (rows) => this.kw(rows.reduce((t, p) => t + flt(p.kw), 0));
+		const $all = $("<div></div>")
+			.append($("<span></span>").text(`${__("Installed Capacity")}: `), $("<b></b>").text(kw(projects)))
+			.appendTo($in);
+		const executed = projects.filter((p) => p.executed);
+		if (executed.length) this.small($all, __("Executed of it: {0}", [kw(executed)]));
+		const bare = projects.filter((p) => !flt(p.kw)).length;
+		if (bare) this.small($all, __("{0} projects have no capacity written", [bare]));
+	}
+
+	kw(value) {
+		return __("{0} kW", [format_number(value, null, 1)]);
 	}
 
 	// every year in one line, and them all under it; a year opens by a click
@@ -232,20 +248,21 @@ class SPProjects {
 		if (!data) return;
 		this.year_buttons(this.$body.empty(), data.years.map((y) => y.year), SP_PJ_ALL);
 		const money = this.money_columns(data.rights);
-		const $table = this.table(["Year", "Projects Count", ...money.map((c) => c[1])]);
+		const $table = this.table(["Year", "Projects Count", "Installed Capacity", ...money.map((c) => c[1])]);
 		const line = ($in, label, row) => {
 			const $tr = $("<tr></tr>").appendTo($in);
 			this.cell($tr, String(label)).css("font-weight", "bold");
 			this.cell($tr, String(row.projects));
+			this.cell($tr, this.kw(row.kw)).css("white-space", "nowrap");
 			money.forEach(([key]) => this.money(this.cell($tr), flt(row[key]), key === "profit"));
 			return $tr;
 		};
-		const all = { projects: 0 };
+		const all = { projects: 0, kw: 0 };
 		data.years.forEach((y) => {
 			line($table.find("tbody"), y.year, y)
 				.addClass("sp-pj-row")
 				.on("click", () => frappe.set_route(SP_PJ, String(y.year)));
-			["projects", ...money.map((c) => c[0])].forEach((key) => (all[key] = flt(all[key]) + flt(y[key])));
+			["projects", "kw", ...money.map((c) => c[0])].forEach((key) => (all[key] = flt(all[key]) + flt(y[key])));
 		});
 		line($("<tfoot></tfoot>").appendTo($table), __("Total"), all);
 		$table.appendTo(this.box(this.$body, __("The Total of All the Years")));
@@ -413,6 +430,7 @@ class SPProjects {
 			["Mobile", p.mobile, true],
 			["Location", p.location],
 			["Kind of Station", p.system],
+			["Capacity", flt(p.kw) ? this.kw(p.kw) : null],
 			["Financing", p.financing],
 			["Contract Date", day(p.contract_date), true],
 			["Operation Date", day(p.operation_date), true],
