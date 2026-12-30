@@ -247,13 +247,20 @@ class TestCustomerPayment(IntegrationTestCase):
 			self.record(self.amira, 1000, "Payment Method-INSTAPAY", self.instapay, photo=None)
 		doc = self.record(self.admin, 1000, "Payment Method-INSTAPAY", self.instapay, photo=None)
 		self.assertTrue(receipt_missing(doc))
-		file = frappe.get_doc(
-			{"doctype": "File", "file_name": "receipt.txt", "content": "receipt", "is_private": 1}
-		).insert(ignore_permissions=True)
+
+		def upload(user, content):
+			frappe.set_user(user)
+			values = {"file_name": "receipt.txt", "content": content, "is_private": 1}
+			return frappe.get_doc({"doctype": "File", **values}).insert(ignore_permissions=True)
+
+		hers = upload(self.amira, "hers alone")
+		upload(self.amira, "receipt")  # the same photo, sent by both
+		file = upload(self.admin, "receipt")
 		frappe.set_user(self.amira)
 		self.assertRaises(frappe.PermissionError, attach_receipt, doc.name, file.file_url)
 		frappe.set_user(self.admin)
 		confirm(doc.name)  # it may be confirmed before its receipt comes
+		self.assertRaises(frappe.PermissionError, attach_receipt, doc.name, hers.file_url)
 		attach_receipt(doc.name, file.file_url)
 		doc.reload()
 		self.assertEqual((doc.status, doc.receipt_photo), ("Confirmed", file.file_url))

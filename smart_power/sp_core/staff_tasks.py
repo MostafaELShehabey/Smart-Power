@@ -180,7 +180,8 @@ def board(person: str | None = None) -> dict:
 		TASK, {"task_type": STAFF_TASK, "status": OPEN}, list(FIELDS), order_by="due_at asc, creation asc"
 	)
 	counts = {}
-	for row in map(_row, rows):
+	rows = [_row(r) for r in rows]
+	for row in rows:
 		has = counts.setdefault(row.assigned_to, {"open": 0, "late": 0, "waiting": 0})
 		has["waiting" if row.submitted_on else "open"] += 1
 		has["late"] += row.late
@@ -280,7 +281,7 @@ def _what(values) -> frappe._dict:
 	title = " ".join(text.split())
 	if len(title) > TITLE:
 		title = title[:TITLE].rsplit(" ", 1)[0] + "…"
-		details = "\n".join(filter(None, (text, details)))
+		details = "\n".join(part for part in (text, details) if part)
 	return frappe._dict(
 		subject=title, description=details, priority=values.priority or NORMAL, voice_note=values.voice
 	)
@@ -447,7 +448,9 @@ def comment(
 
 
 def _say(doc, kind: str, note=None, voice=None, file_url=None) -> None:
-	for url in filter(None, (voice, file_url)):
+	for url in (voice, file_url):
+		if not url:
+			continue
 		# whoever sees the task opens it
 		frappe.db.set_value(
 			"File", _own_file(url), {"attached_to_doctype": TASK, "attached_to_name": doc.name}

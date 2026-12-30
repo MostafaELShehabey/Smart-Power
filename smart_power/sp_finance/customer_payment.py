@@ -168,10 +168,12 @@ def attach_receipt(name: str, file_url: str) -> None:
 	doc = frappe.get_doc(PAYMENT, name)
 	if doc.status not in (PENDING, CONFIRMED) or doc.receipt_photo:
 		frappe.throw(_("Payment {0} does not wait for a receipt.").format(name))
-	file = frappe.db.get_value("File", {"file_url": file_url})
-	if not file:
+	copies = frappe.get_all("File", {"file_url": file_url}, pluck="name")
+	if not copies:
 		frappe.throw(_("Upload the file again: it was not found."))
-	frappe.get_doc("File", file).check_permission("read")
+	# the same photo may be on more than one record: one of them that the admin opens is enough
+	if not any(frappe.has_permission("File", "read", doc=copy) for copy in copies):
+		frappe.throw(_("You cannot open this file."), frappe.PermissionError)
 	hang(file_url, PAYMENT, name)
 	doc.db_set("receipt_photo", file_url)
 	waits = {"reference_doctype": PAYMENT, "reference_name": name, "task_type": CONFIRM_TASK}
