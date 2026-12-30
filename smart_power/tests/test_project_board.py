@@ -255,9 +255,18 @@ class TestProjectBoard(IntegrationTestCase):
 		self.assertEqual((shown["pool"], shown["due_on"]), (4000, None))
 		self.assertEqual([s["amount"] for s in shown["shares"]], [2000, 1000])
 		self.assertEqual(pi.due_for(one, today()), 0)
+
+		def of_one(user):
+			told = self.as_user(user, pb.register, year=pb._year(self.station))["incentives"]
+			return told and next(s for s in told["staff"] if s["name"] == shown["shares"][0]["name"])
+
+		self.assertEqual((of_one(self.admin)["waits"], of_one(self.admin)["due"]), (2000, 0))
+		for user in (self.amira, self.camelia, self.mostafa):  # the admin's only
+			self.assertIsNone(of_one(user))
 		receive(self.station, 100000)
 		self.assertEqual((pi.due_for(one, today()), pi.due_for(two, today())), (2000, 1000))
 		self.assertEqual(pi.due_for(one, add_months(today(), -1)), 0)
+		self.assertEqual((of_one(self.admin)["waits"], of_one(self.admin)["due"]), (0, 2000))
 		payroll = frappe._dict(name="SP-TEST-PAYROLL", month=today(), lines=[frappe._dict(employee=one)])
 		pi.mark(payroll)
 		self.assertEqual((pi.due_for(one, today()), pi.due_for(two, today())), (0, 1000))

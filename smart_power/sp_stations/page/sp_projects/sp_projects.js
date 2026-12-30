@@ -187,6 +187,7 @@ class SPProjects {
 			return;
 		}
 		if (!this.search) this.draw_total($list, data.year, all, data.rights);
+		if (data.incentives) this.draw_incentives($list, data.year, data.incentives);
 		data.months.forEach((m) => this.draw_month($list, m, data.rights));
 	}
 
@@ -243,6 +244,40 @@ class SPProjects {
 					.append($("<span></span>").text(`${__(label)}: `), this.money($("<b></b>"), sum[key]))
 					.appendTo($rest)
 			);
+	}
+
+	// the staff's incentives of the year's projects, for the admin only (Eng. Mohamed, 30-12-2026)
+	draw_incentives($list, year, { projects, staff }) {
+		const $box = this.box($list, `${__("The Staff's Incentive")} - ${year}`);
+		if (!projects.length) return this.none($box, __("No incentive is set yet: it is set at the end of each project's screen."));
+		const keys = ["waits", "due", "paid"];
+		const $staff = this.table(["Employee", "Waits for the Customer to Pay", "Due, Not Paid Yet", "Paid with the Salary", "Total"]);
+		const line = ($in, name, row) => {
+			const $tr = $("<tr></tr>").appendTo($in);
+			this.cell($tr, name).css("font-weight", "bold");
+			keys.forEach((key) => this.money(this.cell($tr), row[key]));
+			this.money(this.cell($tr), keys.reduce((t, key) => t + row[key], 0)).css("font-weight", "bold");
+		};
+		staff.forEach((s) => line($staff.find("tbody"), s.name, s));
+		const all = Object.fromEntries(keys.map((key) => [key, staff.reduce((t, s) => t + s[key], 0)]));
+		line($("<tfoot></tfoot>").appendTo($staff), __("Total"), all);
+		if (staff.length) $staff.appendTo($box);
+		const $table = this.table(["No.", "Customer", "Incentive Amount", "Status"]).appendTo($box);
+		projects.forEach((p) => {
+			const $tr = $(`<tr class="sp-pj-row"></tr>`).appendTo($table.find("tbody"));
+			this.cell($tr, String(cint(p.name.split("-").pop())), true).css("font-weight", "bold");
+			this.cell($tr, p.customer || p.name);
+			const $pool = this.cell($tr);
+			if (p.pool === null) this.pill("Known once the costs are written", "orange").appendTo($pool);
+			else this.money($pool, p.pool);
+			const $state = this.cell($tr);
+			if (p.paid) this.pill("Paid with the Salary", "green").appendTo($state);
+			else if (p.due_on) this.pill(__("Due since {0}", [frappe.datetime.str_to_user(p.due_on)]), "blue").appendTo($state);
+			else if (p.remaining > SP_PJ_HALF) {
+				this.pill(__("Waits for the customer to pay the rest: {0}", [this.sum(p.remaining)]), "orange").appendTo($state);
+			} else this.pill("Not due yet", "gray").appendTo($state);
+			$tr.on("click", () => frappe.set_route(SP_PJ, SP_PJ_PROJECT, p.name));
+		});
 	}
 
 	// how many projects are not in the profit: their cost is not written (Eng. Mohamed, 30-12-2026)
@@ -374,13 +409,13 @@ class SPProjects {
 		this.draw_chips(p);
 		if (p.costs) this.draw_costs(p);
 		if (p.estimate) this.draw_estimate(p);
-		if (p.incentive) this.draw_incentive(p);
 		const $two = $(`<div class="sp-pj-two"></div>`).appendTo(this.$body);
 		if (p.contract) this.draw_contract($two, p);
 		if (p.terms) this.draw_terms($two, p);
 		if (p.payments) this.draw_payments(p);
 		this.draw_stages(p);
 		if (p.case) this.show_file(p);
+		if (p.incentive) this.draw_incentive(p); // the last on the screen (Eng. Mohamed, 30-12-2026)
 	}
 
 	again(name) {
@@ -392,6 +427,8 @@ class SPProjects {
 
 	async show_file(p) {
 		const $file = (this.$file = this.box(this.$body, __("Customer's File"), "<span></span>"));
+		// drawn again after files are added: the incentive stays the last
+		if (this.$incentive && this.$incentive.closest("body").length) $file.insertBefore(this.$incentive);
 		const $in = $(`<div class="sp-pj-file"></div>`).appendTo($file);
 		const { message: f } = await frappe.call({ method: `${SP_PJ_FILE}.customer_file`, args: { station: p.name } });
 		if (!f || !$file.closest("body").length) return; // another project was opened meanwhile
@@ -594,7 +631,7 @@ class SPProjects {
 			$(`<button type="button" class="btn btn-xs btn-default"></button>`)
 				.text(incentive.set ? `✎ ${__("Edit")}` : `＋ ${__("Set the Incentive")}`)
 				.on("click", () => this.edit_incentive($in.empty(), p));
-		const $box = this.box(this.$body, __("The Staff's Incentive"), $edit);
+		const $box = (this.$incentive = this.box(this.$body, __("The Staff's Incentive"), $edit));
 		const $in = $("<div></div>").appendTo($box);
 		if (!incentive.set) return this.none($in, __("No incentive is set for this project yet."));
 		const kind = (type, value, of) => (type === "Percent" ? __("{0}% of the {1}", [value, __(of)]) : __("A Fixed Amount"));

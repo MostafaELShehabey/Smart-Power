@@ -94,6 +94,8 @@ class TestStationRecord(IntegrationTestCase):
 				{"doctype": "SP Station", "case": quote.sp_case, "company": COMPANY}
 			).insert(),
 		)
+		# the quote is Amira's: she opens the full record of her own projects only (30-12-2026)
+		frappe.db.set_value("SP Case", quote.sp_case, "quote_creator", self.amira)
 		# the collection officer reads the stations they collect
 		frappe.db.set_value("SP Station", self.station.name, "collection_owner", self.collector)
 
@@ -214,9 +216,51 @@ class TestStationRecord(IntegrationTestCase):
 
 	def test_the_other_roles_get_the_seeded_tabs(self):
 		money = ["overview", "scope", "agreement", "payments", "documents", "history"]
-		self.assertEqual(self.tabs(self.collector)["tabs"], money)
+		self.assertEqual(st.tabs_for(self.collector), money)
 		self.assertEqual(self.tabs(self.accountant)["tabs"], money)  # Costs is the admin's only
-		self.assertEqual(self.tabs(self.winch)["tabs"], ["overview", "site"])
+		self.assertEqual(st.tabs_for(self.winch), ["overview", "site"])
+
+	def test_the_full_record_follows_the_projects_rights(self):
+		"""Eng. Mohamed, 30-12-2026: Amira opens hers only; the collection is sent to the projects screen."""
+		station, other = self.station.name, make_user("sp.str.other@example.com", ("quote_creator",))
+
+		def opened(user, cmd="frappe.desk.form.load.getdoc"):
+			def load():
+				frappe.local.form_dict = frappe._dict(cmd=cmd)
+				doc = frappe.get_doc("SP Station", station)
+				doc.run_method("onload")
+				return doc
+
+			return self.as_user(user, load)
+
+		def listed(user):
+			def read():
+				frappe.local.form_dict = frappe._dict(cmd="frappe.desk.reportview.get")
+				return frappe.get_list("SP Station", {"name": station}, pluck="name")
+
+			return self.as_user(user, read)
+
+		self.addCleanup(setattr, frappe.local, "form_dict", frappe.local.form_dict)
+		for user in (self.admin, self.amira, self.mostafa, self.accountant):
+			self.assertFalse((opened(user).get("__onload") or {}).get("sp_projects_screen"), user)
+			self.assertEqual(listed(user), [station], user)
+		self.assertEqual(opened(self.amira).agreed_amount, 200000)
+		sent = opened(self.collector)
+		self.assertTrue(sent.get("__onload")["sp_projects_screen"])
+		self.assertIsNone(sent.agreed_amount)
+		self.assertEqual(listed(self.collector), [])
+		for user in (self.collector, self.winch):
+			with self.assertRaises(frappe.PermissionError):
+				self.tabs(user)
+		with self.assertRaises(frappe.PermissionError):
+			opened(self.winch)
+		# the quote becomes another's: the project is no longer Amira's to open, and her purchases go on
+		frappe.db.set_value("SP Case", self.station.case, "quote_creator", other)
+		frappe.db.set_value("Quotation", self.station.quotation_accepted, "sp_quote_creator", other)
+		with self.assertRaises(frappe.PermissionError):
+			opened(self.amira)
+		self.assertEqual(listed(self.amira), [])
+		self.assertEqual(opened(self.amira, cmd="frappe.client.get").name, station)
 
 	def test_the_admin_changes_the_map_and_a_user_sees_the_tabs_of_all_their_roles(self):
 		settings = frappe.get_single("Smart Power Settings")
@@ -224,9 +268,9 @@ class TestStationRecord(IntegrationTestCase):
 			if row.role == "SP Winch Manager":
 				row.tab_documents = 1
 		set_setting(station_tab_access=settings.station_tab_access)
-		self.assertEqual(self.tabs(self.winch)["tabs"], ["overview", "site", "documents"])
+		self.assertEqual(st.tabs_for(self.winch), ["overview", "site", "documents"])
 		both = make_user("sp.str.both@example.com", ("winch_manager", "site_receiver"))
-		self.assertEqual(self.tabs(both)["tabs"], SITE_TABS)
+		self.assertEqual(st.tabs_for(both), SITE_TABS)
 
 	def test_a_non_cost_role_never_gets_the_costs_tab(self):
 		settings = frappe.get_single("Smart Power Settings")
@@ -234,10 +278,11 @@ class TestStationRecord(IntegrationTestCase):
 			if row.role == "SP Winch Manager":
 				row.tab_costs = 1
 		set_setting(station_tab_access=settings.station_tab_access)
-		self.assertNotIn("costs", self.tabs(self.winch)["tabs"])
+		self.assertNotIn("costs", st.tabs_for(self.winch))
 
 	def test_supplier_prices_are_for_the_purchase_officer_and_the_admin(self):
 		self.assertTrue(self.tab(self.amira, "purchasing")["supplier_prices"])
+		frappe.db.set_value("SP Case", self.station.case, "quote_creator", self.manager)
 		self.assertFalse(self.tab(self.manager, "purchasing")["supplier_prices"])
 
 	def test_the_schedule_shows_each_instalments_status(self):

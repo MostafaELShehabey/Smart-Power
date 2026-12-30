@@ -4,6 +4,7 @@ sets, and shares out between the employees he names.
     save(station, values)     the part (a percent of the profit, or an amount) and each one's share of it (a
                               percent of the part, or an amount)
     view(doc)                 what the project's screen shows of it
+    summary(stations)         the incentives of the year's projects, by employee and by project
     settle(station)           it becomes due once the customer has paid the whole price; its amounts are
                               fixed then. It is not due any more when a payment is taken back before it is paid
     due_for(employee, …)      what an employee's line of the month's payroll takes
@@ -146,16 +147,16 @@ def settle(station: str) -> None:
 def view(doc) -> dict:
 	"""Only for the admin (project_board.project)."""
 	kept = _kept(doc.name)
-	out = {"people": people(), "set": bool(kept)}
-	if not kept:
-		return out
+	return {"people": people(), "set": bool(kept), **(_shown(doc, kept) if kept else {})}
+
+
+def _shown(doc, kept) -> dict:
 	profit = _profit(doc)
 	pool, shares = amounts(kept, profit)
 	if kept.due_on:
 		pool, shares = kept.pool_amount, [s.amount for s in kept.shares]
 	months = _months({s.payroll for s in kept.shares if s.payroll})
 	return {
-		**out,
 		"pool_type": kept.pool_type,
 		"pool_value": kept.pool_value,
 		"pool": pool,
@@ -173,6 +174,33 @@ def view(doc) -> dict:
 			for s, amount in zip(kept.shares, shares, strict=True)
 		],
 	}
+
+
+def summary(stations: list) -> dict | None:
+	"""Only for the admin (project_board.register): «حافز العاملين» of the year's projects, what each
+	employee was paid of it, what is due to them, and what waits for the customers to pay."""
+	kept = frappe.get_all(INCENTIVE, {"station": ("in", stations or [""])}, ["name", "station"])
+	projects, staff = [], {}
+	for row in sorted(kept, key=lambda r: r.station, reverse=True):
+		doc = frappe.get_doc(STATION, row.station)
+		if doc.status == CANCELLED:
+			continue
+		shown = _shown(doc, frappe.get_doc(INCENTIVE, row.name))
+		projects.append(
+			{
+				"name": doc.name,
+				"customer": doc.customer_name,
+				"pool": shown["pool"],
+				"due_on": shown["due_on"],
+				"paid": bool(shown["shares"]) and all(s["month"] for s in shown["shares"]),
+				"remaining": flt(doc.remaining_amount),
+			}
+		)
+		for s in shown["shares"]:
+			one = staff.setdefault(s["employee"], {"name": s["name"], "paid": 0.0, "due": 0.0, "waits": 0.0})
+			state = "paid" if s["month"] else "due" if shown["due_on"] else "waits"
+			one[state] += flt(s["amount"])
+	return {"projects": projects, "staff": sorted(staff.values(), key=lambda e: e["name"])}
 
 
 def _months(payrolls: set) -> dict:

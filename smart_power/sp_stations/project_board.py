@@ -893,6 +893,8 @@ def register(year: int | str | None = None, search: str | None = None) -> dict:
 	else:
 		rows = [r for r in rows if _year(r) == year]
 	rights = _rights()
+	from smart_power.sp_stations.project_incentive import summary
+
 	now = _where(rows)
 	financing = st._labels(r.financing_type for r in rows)
 	months: dict = {}
@@ -921,6 +923,7 @@ def register(year: int | str | None = None, search: str | None = None) -> dict:
 		"months": [
 			{"year": y, "month": m, "projects": months[(y, m)]} for y, m in sorted(months, reverse=True)
 		],
+		"incentives": summary([r.name for r in rows]) if rights["admin"] and not search else None,
 		"rights": rights,
 	}
 

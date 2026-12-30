@@ -115,8 +115,11 @@ def _sees_supplier_prices() -> bool:
 
 
 def _station(station: str):
+	from smart_power.sp_stations.project_rights import check_record
+
 	doc = frappe.get_doc(STATION, station)
 	doc.check_permission("read")
+	check_record(doc)
 	return doc
 
 

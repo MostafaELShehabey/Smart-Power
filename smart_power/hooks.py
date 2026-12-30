@@ -268,7 +268,12 @@ doc_events = {
 		"on_update": "smart_power.sp_sales.campaigns.on_lead_change",
 		"on_trash": "smart_power.sp_sales.campaigns.on_lead_change",
 	},
-	"SP Station": {"onload": "smart_power.permissions.set_read_only_banner"},
+	"SP Station": {
+		"onload": [
+			"smart_power.permissions.set_read_only_banner",
+			"smart_power.sp_stations.project_rights.on_form_load",
+		]
+	},
 	"*": {
 		**_RULE_EVENTS,
 		# a cancelled source cancels the Journal Entries it posted (SP-113)
@@ -570,6 +575,7 @@ permission_query_conditions = {
 	# a collection officer sees only the stations they collect (SP-120)
 	"SP Station": [
 		"smart_power.permissions.station_query_conditions",
+		"smart_power.sp_stations.project_rights.list_conditions",
 		"smart_power.sp_core.row_rules.query_conditions",
 	],
 	# a customer payment: its recorder, its collector and the admin (SP-35)

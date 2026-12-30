@@ -36,6 +36,12 @@ const SP_ST_TRANSFER_ROLES = ["SP Purchase Officer", "SP Project Manager", ...SP
 frappe.ui.form.on("SP Station", {
 	refresh(frm) {
 		if (frm.is_new()) return;
+		// who has the projects screen only: a link to the record takes them there (30-12-2026)
+		if (frm.doc.__onload?.sp_projects_screen) {
+			frm.disable_form();
+			frappe.set_route("sp-projects", "project", frm.doc.name);
+			return;
+		}
 		// read-only for sales after the contract (SP-35); the banner leads the owners line
 		if (frm.doc.__onload?.sp_read_only) frm.disable_form();
 		sp_station_tabs(frm);
