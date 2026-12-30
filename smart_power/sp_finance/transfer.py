@@ -346,7 +346,7 @@ def transfer_options(company: str | None = None) -> dict:
 		fields=["name", "account_name", "sp_account_kind"],
 		order_by="sp_account_kind asc, account_name asc",
 	)
-	label = {r.name: r.account_name for r in rows}
+	label = {r.name: _(r.account_name) for r in rows}
 	return {
 		"company": company,
 		"is_admin": is_admin(),
@@ -359,7 +359,7 @@ def transfer_options(company: str | None = None) -> dict:
 			}
 			for n in names
 		],
-		"destinations": [{"value": r.name, "label": r.account_name, "kind": r.sp_account_kind} for r in rows],
+		"destinations": [{"value": r.name, "label": label[r.name], "kind": r.sp_account_kind} for r in rows],
 	}
 
 

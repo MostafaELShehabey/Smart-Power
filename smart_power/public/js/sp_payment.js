@@ -7,6 +7,8 @@ smart_power.record_payment_dialog = async function ({ station, case_name, is_dep
 	const API = "smart_power.sp_finance.customer_payment";
 	const { message: opts } = await frappe.call(`${API}.payment_options`, { station, case: case_name });
 	const THIRD_PARTY = "Payment Method-THIRD_PARTY";
+	// cash that stays in the shop («دفتر المحل») or in the recorder's hand has no deposit receipt
+	const is_cash = (account) => opts.accounts.some((a) => a.value === account && a.is_cash);
 	const dialog = new frappe.ui.Dialog({
 		title: is_deposit ? __("Record Deposit") : __("Record Payment"),
 		fields: [
@@ -24,6 +26,7 @@ smart_power.record_payment_dialog = async function ({ station, case_name, is_dep
 				label: __("Method"),
 				options: "SP List Value",
 				reqd: 1,
+				only_select: 1, // the methods are the admin's list: none is made from here
 				get_query: () => ({ filters: { list_name: "Payment Method", is_active: 1 } }),
 			},
 			{ fieldname: "col", fieldtype: "Column Break" },
@@ -33,14 +36,15 @@ smart_power.record_payment_dialog = async function ({ station, case_name, is_dep
 				label: __("Receiving Account"),
 				options: [{ value: "", label: "" }].concat(opts.accounts),
 				depends_on: `eval:doc.method !== "${THIRD_PARTY}"`,
-				description: __("An official account, or your own transit account (cash in hand)."),
+				description: __("Where the money is now: an official account, the shop's ledger, or in your hand."),
+				change: () => is_cash(dialog.get_value("receiving_account")) && dialog.set_value("method", opts.cash),
 			},
 			{ fieldname: "reference_no", fieldtype: "Data", label: __("Reference No.") },
 			{
 				fieldname: "receipt_photo",
 				fieldtype: "Attach Image",
 				label: __("Receipt Photo"),
-				description: __("Needed unless it is cash into your own transit account."),
+				depends_on: (doc) => !(is_cash(doc.receiving_account) && doc.method === opts.cash),
 			},
 			{
 				fieldname: "third_section",
@@ -56,7 +60,7 @@ smart_power.record_payment_dialog = async function ({ station, case_name, is_dep
 			},
 			{ fieldname: "third_party", fieldtype: "Dynamic Link", label: __("Payee"), options: "third_party_type" },
 		],
-		primary_action_label: __("Record"),
+		primary_action_label: is_deposit ? __("Record Deposit") : __("Record Payment"),
 		primary_action: async (values) => {
 			const { message: name } = await frappe.call({
 				method: `${API}.record_payment`,
