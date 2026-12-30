@@ -4,20 +4,13 @@
  "doctype": "Page",
  "icon": "list-checks",
  "idx": 0,
- "modified": "2026-12-30 10:00:00.000000",
+ "modified": "2026-12-30 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Core",
  "name": "sp-staff-tasks",
  "owner": "Administrator",
  "page_name": "sp-staff-tasks",
- "roles": [
-  {
-   "role": "System Manager"
-  },
-  {
-   "role": "SP Admin"
-  }
- ],
+ "roles": [],
  "standard": "Yes",
  "title": "Staff Tasks"
 }

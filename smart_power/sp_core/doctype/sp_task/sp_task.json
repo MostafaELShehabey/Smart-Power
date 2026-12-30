@@ -25,10 +25,11 @@
   "completed_by",
   "completed_on",
   "staff_section",
+  "voice_note",
+  "started_on",
   "submitted_on",
-  "staff_note",
-  "staff_file",
   "return_reason",
+  "staff_comments",
   "staff_rule"
  ],
  "fields": [
@@ -140,7 +141,19 @@
    "fieldname": "staff_section",
    "fieldtype": "Section Break",
    "depends_on": "eval:doc.task_type===\"Staff Task\"",
-   "label": "Finished by the Employee"
+   "label": "The Employee's Work"
+  },
+  {
+   "fieldname": "voice_note",
+   "fieldtype": "Attach",
+   "read_only": 1,
+   "label": "Voice Note"
+  },
+  {
+   "fieldname": "started_on",
+   "fieldtype": "Datetime",
+   "read_only": 1,
+   "label": "In Progress Since"
   },
   {
    "fieldname": "submitted_on",
@@ -150,16 +163,11 @@
    "label": "Finished On"
   },
   {
-   "fieldname": "staff_note",
-   "fieldtype": "Small Text",
+   "fieldname": "staff_comments",
+   "fieldtype": "Table",
+   "options": "SP Staff Task Comment",
    "read_only": 1,
-   "label": "Note"
-  },
-  {
-   "fieldname": "staff_file",
-   "fieldtype": "Attach",
-   "read_only": 1,
-   "label": "File"
+   "label": "Comments"
   },
   {
    "fieldname": "return_reason",
@@ -179,7 +187,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-30 10:00:00.000000",
+ "modified": "2026-12-30 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Core",
  "name": "SP Task",

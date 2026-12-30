@@ -328,6 +328,14 @@ def _progress(rows: list) -> None:
 		r.can_deposit = bool(r.closing == ACCEPTED and request.accepted_quotation and records and not paid)
 		r.deposit_waits = bool(paid and r.closing == ACCEPTED)
 		r.deposit = paid if admin and r.deposit_waits else None
+		r.receipt_missing = bool(r.deposit) and _without_receipt(r.deposit)
+
+
+def _without_receipt(payment: str) -> bool:
+	from smart_power.sp_finance.customer_payment import receipt_missing
+
+	fields = ["receipt_photo", "cheque", "receiving_account"]
+	return receipt_missing(frappe.db.get_value(PAYMENT, payment, fields, as_dict=True))
 
 
 def _change_orders(cases: list[str]) -> list:
@@ -373,6 +381,7 @@ def _shown(r) -> dict:
 		"can_deposit": r.can_deposit,
 		"deposit": r.deposit,  # recorded, and waiting for the admin
 		"deposit_waits": r.deposit_waits,
+		"receipt_missing": r.receipt_missing,  # the admin attaches it later
 		"mobile": r.mobile,
 		"opener": _name(r.opener),
 		"creator": _name(r.sp_quote_creator),

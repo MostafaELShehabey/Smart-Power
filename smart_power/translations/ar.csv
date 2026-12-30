@@ -5616,3 +5616,45 @@ Showroom Safe,دفتر المحل (خزنة المعرض)
 Smart Power Bank Misr,بنك مصر (سمارت باور)
 Mohamed Soliman InstaPay,إنستاباي (محمد سليمان)
 The Post,البريد
+The Employee's Work,شغل الموظف في المهمة
+In Progress Since,جاري تنفيذها من
+SP Staff Task Comment,تعليق على مهمة موظف
+"Needed unless it is cash into your own transit account. The admin may attach it later.",مطلوبة إلا لو كاش في إيدك. والأدمن يقدر يرفقها بعدين.
+Said by voice: play the recording,مهمة مسجلة بالصوت: شغّل التسجيل
+"Write the comment, or say it by voice.",اكتب التعليق أو قوله بالصوت.
+{0} is on it: {1},{0} بدأ في المهمة: {1}
+{0} commented on: {1},{0} علّق على: {1}
+Only the admin attaches a receipt later.,الأدمن بس اللي يرفق الإيصال بعدين.
+Payment {0} does not wait for a receipt.,الدفعة {0} مش مستنية إيصال.
+Tasks Asked of Me,المهام المطلوبة مني
+Open the Task,افتح المهمة
+Attach the Receipt,أرفق الإيصال
+The receipt is not attached yet,الإيصال لسه ماترفقش
+The receipt is attached.,الإيصال اترفق.
+Choose Another,اختار غيره
+"You may record without it now, and attach it later.",تقدر تسجل من غيره دلوقتي وترفقه بعدين.
+The payment is not recorded without it.,الدفعة مش هتتسجل من غيره.
+From This Device,من الجهاز
+From the Database,من داخل السيستم
+Search by the file's name,دوّر باسم الملف
+The first {0} files: search for the one you want.,أول {0} ملف: دوّر على اللي عايزه.
+No picture or PDF here.,مفيش صور أو PDF هنا.
+Asked of Me,المطلوب مني
+"Finished, Waiting for the Admin",خلصتها ومستنية علامة المدير
+Nothing waits for the admin.,مفيش حاجة مستنية المدير.
+All Employees,كل الموظفين
+To tick: {0},مستنية علامتك: {0}
+Not finished: {0},لسه ماخلصتش: {0}
+No tasks now,مفيش مهام دلوقتي
+Recorded On,اتسجلت يوم
+In progress since {0},جاري تنفيذها من {0}
+I Am on It,بدأت فيها
+Add a Comment,ضيف تعليق
+Review It Before Sending,راجعها قبل الإرسال
+"Write what is asked for, or say it by voice.",اكتب المطلوب أو قوله بالصوت.
+Is the Task Right?,المهمة مظبوطة كده؟
+"Right, Send It",مظبوطة، ابعتها
+Back to Change It,ارجع أعدّلها
+In Progress,جاري التنفيذ
+Finished,خلصت
+Comments,التعليقات

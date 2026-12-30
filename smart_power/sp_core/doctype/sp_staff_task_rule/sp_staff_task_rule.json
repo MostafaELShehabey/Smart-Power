@@ -7,6 +7,7 @@
  "field_order": [
   "subject",
   "description",
+  "voice_note",
   "assigned_to",
   "priority",
   "repeat_every",
@@ -27,6 +28,12 @@
    "fieldname": "description",
    "fieldtype": "Small Text",
    "label": "Description"
+  },
+  {
+   "fieldname": "voice_note",
+   "fieldtype": "Attach",
+   "read_only": 1,
+   "label": "Voice Note"
   },
   {
    "fieldname": "assigned_to",

@@ -160,8 +160,6 @@ FIELDS = (
 	"reference_doctype",
 	"reference_name",
 	"submitted_on",
-	"staff_note",
-	"staff_file",
 	"return_reason",
 )
 
@@ -206,8 +204,8 @@ def team_tasks(person: str | None = None) -> dict:
 
 
 def open_count(user: str | None = None) -> int:
-	"""How many tasks wait for the user now (the shell's count)."""
-	return len([t for t in open_tasks(user) if not t.submitted_on])  # not what waits for the admin
+	"""How many tasks wait for the user now (the shell's count); the admin's have their own."""
+	return len([t for t in open_tasks(user) if t.task_type != STAFF_TASK])
 
 
 @frappe.whitelist()

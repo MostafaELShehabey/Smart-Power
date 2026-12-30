@@ -52,6 +52,8 @@ app_include_js = [
 	_fresh("/assets/smart_power/js/party_search.js"),
 	# F4 Give a discount, on the case and quote forms (SP-68)
 	_fresh("/assets/smart_power/js/sp_discount.js"),
+	# A picture or a PDF chosen from the device or from the database (30-12-2026)
+	_fresh("/assets/smart_power/js/sp_pick_file.js"),
 	# A2 Record a customer payment, on the station and the case (SP-114)
 	_fresh("/assets/smart_power/js/sp_payment.js"),
 	# A4 Transfer / deposit, from the Treasury and the holder's profile (SP-117)

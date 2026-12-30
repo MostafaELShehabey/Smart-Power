@@ -9,6 +9,26 @@ smart_power.record_payment_dialog = async function ({ station, case_name, is_dep
 	const THIRD_PARTY = "Payment Method-THIRD_PARTY";
 	// cash that stays in the shop («دفتر المحل») or in the recorder's hand has no deposit receipt
 	const is_cash = (account) => opts.accounts.some((a) => a.value === account && a.is_cash);
+	let receipt = null; // {url, name}: chosen from the device or from the database
+	const draw_receipt = () => {
+		const $receipt = dialog.get_field("receipt").$wrapper.empty();
+		$(`<label class="control-label"></label>`).text(__("Receipt Photo")).appendTo($receipt);
+		const $row = $(`<div class="d-flex flex-wrap align-items-center" style="gap: 8px"></div>`).appendTo($receipt);
+		const button = (text, press) =>
+			$(`<button type="button" class="btn btn-sm btn-default"></button>`).text(text).on("click", press).appendTo($row);
+		const choose = () =>
+			sp.pick_file((file) => {
+				receipt = file;
+				draw_receipt();
+			});
+		if (receipt) {
+			button(`🧾 ${receipt.name}`, () => sp.view_files([{ title: receipt.name, url: receipt.url }]));
+			button(__("Choose Another"), choose);
+		} else button(`📎 ${__("Attach the Receipt")}`, choose);
+		$(`<div class="help-box small text-muted"></div>`)
+			.text(opts.receipt_later ? __("You may record without it now, and attach it later.") : __("The payment is not recorded without it."))
+			.appendTo($receipt);
+	};
 	const dialog = new frappe.ui.Dialog({
 		title: is_deposit ? __("Record Deposit") : __("Record Payment"),
 		fields: [
@@ -41,9 +61,8 @@ smart_power.record_payment_dialog = async function ({ station, case_name, is_dep
 			},
 			{ fieldname: "reference_no", fieldtype: "Data", label: __("Reference No.") },
 			{
-				fieldname: "receipt_photo",
-				fieldtype: "Attach Image",
-				label: __("Receipt Photo"),
+				fieldname: "receipt",
+				fieldtype: "HTML",
 				depends_on: (doc) => !(is_cash(doc.receiving_account) && doc.method === opts.cash),
 			},
 			{
@@ -62,6 +81,8 @@ smart_power.record_payment_dialog = async function ({ station, case_name, is_dep
 		],
 		primary_action_label: is_deposit ? __("Record Deposit") : __("Record Payment"),
 		primary_action: async (values) => {
+			const in_cash = is_cash(values.receiving_account) && values.method === opts.cash;
+			if (receipt && !in_cash) values.receipt_photo = receipt.url;
 			const { message: name } = await frappe.call({
 				method: `${API}.record_payment`,
 				args: { values: { ...values, station, case: case_name, is_deposit: is_deposit ? 1 : 0 } },
@@ -72,5 +93,19 @@ smart_power.record_payment_dialog = async function ({ station, case_name, is_dep
 			on_done && on_done(name);
 		},
 	});
+	draw_receipt();
 	dialog.show();
+};
+
+// The receipt of a payment the admin recorded without it (Eng. Mohamed, 30-12-2026)
+smart_power.attach_receipt = function (payment, on_done) {
+	sp.pick_file(async (file) => {
+		await frappe.call({
+			method: "smart_power.sp_finance.customer_payment.attach_receipt",
+			args: { name: payment, file_url: file.url },
+			freeze: true,
+		});
+		frappe.show_alert({ message: __("The receipt is attached."), indicator: "green" });
+		on_done && on_done();
+	});
 };

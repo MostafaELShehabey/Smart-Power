@@ -1,5 +1,5 @@
 """The tasks the admin gives the staff (30-12-2026): given once or repeating, finished by the person,
-and ticked done by the admin only."""
+commented on by both, and ticked done by the admin only."""
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -46,11 +46,11 @@ class TestStaffTasks(IntegrationTestCase):
 			doc.save()
 
 		self.assertRaises(frappe.PermissionError, self.as_user, self.aya, close_it_on_the_form)
-		waiting = st.to_check()
-		before = self.as_user(self.aya, get_counts)["tasks"]
+		waiting = st.waiting()
+		before = self.as_user(self.aya, get_counts)["staff"]
 		self.as_user(self.aya, st.finish, name, "خلص الحصر")
 		self.assertEqual(frappe.db.get_value(TASK, name, "status"), "Open")
-		self.assertEqual(self.as_user(self.aya, get_counts)["tasks"], before - 1)
+		self.assertEqual(self.as_user(self.aya, get_counts)["staff"], before - 1)
 		self.assertEqual(get_counts()["staff"], waiting + 1)
 		self.assertIn(name, [t.name for t in st.board(self.aya)["waiting"]])
 		st.approve(name)
@@ -67,9 +67,65 @@ class TestStaffTasks(IntegrationTestCase):
 		self.as_user(self.aya, st.finish, name)
 		self.assertIsNone(frappe.db.get_value(TASK, name, "return_reason"))
 
-	def test_the_staff_do_not_open_the_screen_or_snooze_the_task(self):
+	def test_the_person_and_the_admin_comment_on_it(self):
 		(name,) = self.give()["tasks"]
-		self.assertRaises(frappe.PermissionError, self.as_user, self.aya, st.board)
+		self.as_user(self.aya, st.comment, name, "بدأت بالمواتير", started=1)
+		st.comment(name, "ابدئي بالطلمبات")
+		self.assertRaises(frappe.ValidationError, st.comment, name, " ")
+		self.assertRaises(frappe.PermissionError, self.as_user, self.other, st.comment, name, "x")
+		self.as_user(self.aya, st.finish, name, "خلص الحصر")
+		(row,) = [t for t in st.board(self.aya)["waiting"] if t.name == name]
+		self.assertTrue(row.started_on)
+		self.assertEqual(
+			[(c.kind, c.note, c.said_by) for c in row.comments],
+			[
+				(st.STARTED, "بدأت بالمواتير", self.aya),
+				(st.SAID, "ابدئي بالطلمبات", self.admin),
+				(st.FINISHED, "خلص الحصر", self.aya),
+			],
+		)
+		st.approve(name)  # the comments stay on it
+		self.assertEqual(frappe.db.count(st.COMMENT, {"parent": name}), 3)
+
+	def recording(self):
+		return (
+			frappe.get_doc(
+				{
+					"doctype": "File",
+					"file_name": f"voice-{frappe.generate_hash(length=8)}.webm",
+					"content": frappe.generate_hash(),
+					"is_private": 1,
+				}
+			)
+			.insert(ignore_permissions=True)
+			.file_url
+		)
+
+	def test_a_task_said_by_voice_has_its_recording_for_each_person(self):
+		url, long_text = self.recording(), "تبعتي حصر المخزن " * 20
+		made = st.add({"users": [self.aya, self.other], "subject": long_text, "voice": url})["tasks"]
+		self.assertEqual(len(made), 2)
+		for name in made:
+			task = frappe.get_doc(TASK, name)
+			self.assertEqual(task.voice_note, url)
+			self.assertTrue(task.subject.endswith("…"))
+			self.assertEqual(task.description, long_text.strip())
+			self.assertTrue(
+				frappe.db.exists("File", {"file_url": url, "attached_to_name": name, "is_private": 1})
+			)
+		# nobody puts another's file on a task
+		self.assertRaises(
+			frappe.ValidationError, self.as_user, self.aya, st.comment, made[0], voice=self.recording()
+		)
+
+	def test_the_staff_see_their_own_only_and_do_not_give_or_snooze(self):
+		(name,) = self.give()["tasks"]
+		(others,) = st.add({"users": [self.other], "subject": "مهمة تانية"})["tasks"]
+		seen = self.as_user(self.aya, st.board, self.other)  # whoever they ask for
+		names = [t.name for t in seen["open"]]
+		self.assertIn(name, names)
+		self.assertNotIn(others, names)
+		self.assertEqual((seen["is_admin"], seen["team"], seen["rules"]), (False, [], []))
 		self.assertRaises(frappe.PermissionError, self.as_user, self.aya, self.give)
 		self.assertRaises(frappe.ValidationError, self.as_user, self.aya, inbox.snooze, name, "2099-01-01")
 

@@ -1,13 +1,16 @@
 """The tasks the admin gives the staff (Eng. Mohamed, 30-12-2026).
 
     the admin adds a task for one or more of the staff: once, or every day, week or month
-    → it is in the person's «My Tasks», with a notification
+    → it is on the person's own «Staff Tasks» screen (and in «My Tasks»), with a notification
+    → the person says it is in progress, and comments on it as they go; the admin answers there
     → the person says it is finished, with a note and a file; it stays open, waiting for the admin
     → only the admin ticks it done, or sends it back with what is missing
 
 A task is an SP Task of the type "Staff Task"; one that repeats is made from its SP Staff Task Rule by
 the daily job (create_due), or at once with "Send Now". A person who has not finished the last one is
 not given it again: that one stays, with its own date, and shows late.
+
+The task and the comments may be said by voice: the words are written, and the recording is kept.
 """
 
 import calendar
@@ -18,8 +21,12 @@ from frappe import _
 from frappe.utils import cint, get_fullname, getdate, now_datetime, today
 
 from smart_power.sp_core.inbox import DONE, NORMAL, OPEN, STAFF_TASK, TASK, create_task, publish
+from smart_power.sp_core.services.files import hang
 
 RULE, EVENT = "SP Staff Task Rule", "staff_task"
+COMMENT = "SP Staff Task Comment"
+SAID, STARTED, FINISHED, SENT_BACK = "Comment", "In Progress", "Finished", "Sent Back"
+TITLE = 119  # sp-allow-number: the letters of a task's title; a longer text goes whole in its details
 DAILY, WEEKLY, MONTHLY = "Daily", "Weekly", "Monthly"
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 DAY_OFF = WEEKDAYS.index("Friday")
@@ -35,9 +42,9 @@ FIELDS = (
 	"assigned_to",
 	"due_at",
 	"creation",
+	"voice_note",
+	"started_on",
 	"submitted_on",
-	"staff_note",
-	"staff_file",
 	"return_reason",
 	"completed_on",
 	"staff_rule",
@@ -53,6 +60,8 @@ RULE_FIELDS = (
 	"month_day",
 	"is_active",
 	"last_made",
+	"creation",
+	"voice_note",
 )
 
 
@@ -116,7 +125,7 @@ def _make_if_due(rule) -> list[str]:
 def _make(rule, due) -> list[str]:
 	if not frappe.db.get_value("User", rule.assigned_to, "enabled") or _unfinished(rule.name):
 		return []
-	return _give(rule.assigned_to, rule.subject, rule.description, rule.priority, due, rule.name)
+	return _give(rule.assigned_to, due, rule, rule.name)
 
 
 def _unfinished(rule: str) -> bool:
@@ -126,20 +135,25 @@ def _unfinished(rule: str) -> bool:
 	)
 
 
-def _give(user: str, subject: str, description, priority, due, rule=None) -> list[str]:
+def _give(user: str, due, what, rule=None) -> list[str]:
+	"""what: its subject, description, priority and voice_note."""
+	subject = what.subject
 	names = create_task(
 		STAFF_TASK,
 		None,
 		None,
 		user,
 		subject,
-		description=description,
+		description=what.description,
 		due_at=f"{getdate(due)} {END_OF_DAY}" if due else None,
-		priority=priority or NORMAL,
+		priority=what.priority or NORMAL,
 	)
 	for name in names:
 		if rule:
 			frappe.db.set_value(TASK, name, "staff_rule", rule, update_modified=False)
+		if what.voice_note:
+			frappe.db.set_value(TASK, name, "voice_note", what.voice_note, update_modified=False)
+			hang(what.voice_note, TASK, name)
 		_notify([user], name, lambda: _("New task: {0}").format(subject))
 	return names
 
@@ -150,24 +164,28 @@ def _notify(users, task: str, subject) -> None:
 	send(EVENT, [u for u in users if u != frappe.session.user], TASK, task, subject)
 
 
-# --- the admin's screen ----------------------------------------------------------------------------
+# --- the screen: the admin's, and each person's own ------------------------------------------------
 
 
 @frappe.whitelist()
 def board(person: str | None = None) -> dict:
 	"""The staff's tasks, of all or of one person: what waits for the admin's tick, what is not finished
-	yet (the late first), the repeating ones, and the last finished ones."""
+	yet (the late first), the repeating ones, and the last finished ones. Anyone else has their own."""
 	from smart_power.sp_sales.quote_request import team
 
-	_only_admin()
+	admin = is_admin()
+	if not admin:
+		person = frappe.session.user
 	rows = frappe.get_all(
 		TASK, {"task_type": STAFF_TASK, "status": OPEN}, list(FIELDS), order_by="due_at asc, creation asc"
 	)
 	counts = {}
-	for row in rows:
-		counts[row.assigned_to] = counts.get(row.assigned_to, 0) + 1
+	for row in map(_row, rows):
+		has = counts.setdefault(row.assigned_to, {"open": 0, "late": 0, "waiting": 0})
+		has["waiting" if row.submitted_on else "open"] += 1
+		has["late"] += row.late
 	mine = {"assigned_to": person} if person else {}
-	rows = [_row(r) for r in rows if not person or r.assigned_to == person]
+	rows = [r for r in rows if not person or r.assigned_to == person]
 	done = frappe.get_all(
 		TASK,
 		{"task_type": STAFF_TASK, "status": DONE, **mine},
@@ -175,11 +193,17 @@ def board(person: str | None = None) -> dict:
 		order_by="completed_on desc",
 		limit=DONE_ROWS,
 	)
-	rules = frappe.get_all(RULE, mine, list(RULE_FIELDS), order_by="is_active desc, creation desc")
+	_with_comments([*rows, *done])
+	rules = []
+	if admin:
+		rules = frappe.get_all(RULE, mine, list(RULE_FIELDS), order_by="is_active desc, creation desc")
 	for rule in rules:
 		rule.assignee = get_fullname(rule.assigned_to)
 	return {
-		"team": [{"user": u.name, "name": u.full_name, "open": counts.get(u.name, 0)} for u in team()],
+		"is_admin": admin,
+		"team": [{"user": u.name, "name": u.full_name, **counts.get(u.name, {})} for u in team()]
+		if admin
+		else [],
 		"waiting": [r for r in rows if r.submitted_on],
 		"open": sorted((r for r in rows if not r.submitted_on), key=lambda r: not r.late),
 		"done": [_row(r) for r in done],
@@ -193,45 +217,84 @@ def _row(row):
 	return row
 
 
-def to_check() -> int:
-	"""How many finished tasks wait for the admin's tick (the count on the screen's tab)."""
-	if not is_admin():
-		return 0
-	waiting = {"task_type": STAFF_TASK, "status": OPEN, "submitted_on": ("is", "set")}
-	return frappe.db.count(TASK, waiting)
+def _with_comments(rows: list) -> None:
+	said = {}
+	for c in frappe.get_all(
+		COMMENT,
+		{"parenttype": TASK, "parent": ("in", [r.name for r in rows] or [""])},
+		["parent", "kind", "note", "voice_note", "file", "said_by", "said_at"],
+		order_by="idx asc",
+	):
+		c.by = get_fullname(c.said_by)
+		said.setdefault(c.parent, []).append(c)
+	for row in rows:
+		row.comments = said.get(row.name, [])
+
+
+def waiting() -> int:
+	"""The count beside the screen in the menu: for the admin, the finished tasks that wait for the
+	tick; for anyone else, their own not finished yet."""
+	among = {"task_type": STAFF_TASK, "status": OPEN}
+	if is_admin():
+		return frappe.db.count(TASK, {**among, "submitted_on": ("is", "set")})
+	return frappe.db.count(
+		TASK, {**among, "assigned_to": frappe.session.user, "submitted_on": ("is", "not set")}
+	)
 
 
 @frappe.whitelist(methods=["POST"])
 def add(values: str | dict) -> dict:
 	"""A task for each of the people chosen. values: users, subject, description, priority, due_date,
-	repeat_every (empty: once), weekday, month_day."""
+	repeat_every (empty: once), weekday, month_day, voice (what upload_voice gave)."""
 	_only_admin()
 	values = frappe._dict(frappe.parse_json(values))
 	users = [u for u in frappe.parse_json(values.users or "[]") if u]
 	if not users:
 		frappe.throw(_("Choose who does the task."), frappe.MandatoryError)
-	subject = (values.subject or "").strip()
-	if not subject:
-		frappe.throw(_("Write what is asked for."), frappe.MandatoryError)
+	if values.voice:
+		_own_file(values.voice)
+	what = _what(values)
 	made = {"tasks": [], "rules": []}
 	for user in dict.fromkeys(users):
 		if not values.repeat_every:
-			due = values.due_date or today()
-			made["tasks"] += _give(user, subject, values.description, values.priority, due)
+			made["tasks"] += _give(user, values.due_date or today(), what)
 			continue
 		rule = frappe.get_doc({"doctype": RULE, "assigned_to": user, "is_active": 1})
-		rule.update(_rule_values(values, subject))
+		rule.update({**what, **_repeat(values)})
 		rule.insert()
+		hang(what.voice_note, RULE, rule.name)
 		made["rules"].append(rule.name)
 		made["tasks"] += _make_if_due(rule)
 	return made
 
 
-def _rule_values(values, subject: str) -> dict:
+def _what(values) -> frappe._dict:
+	"""What is asked for: a long text (one said by voice) is the task's details, with its beginning as
+	the title."""
+	text = (values.subject or "").strip()
+	if not text and values.voice:
+		text = _("Said by voice: play the recording")
+	if not text:
+		frappe.throw(_("Write what is asked for."), frappe.MandatoryError)
+	details = (values.description or "").strip()
+	title = " ".join(text.split())
+	if len(title) > TITLE:
+		title = title[:TITLE].rsplit(" ", 1)[0] + "…"
+		details = "\n".join(filter(None, (text, details)))
+	return frappe._dict(
+		subject=title, description=details, priority=values.priority or NORMAL, voice_note=values.voice
+	)
+
+
+def _changed(values) -> dict:
+	"""What an edit changes of it: the recording stays."""
+	what = _what(values)
+	what.pop("voice_note")
+	return what
+
+
+def _repeat(values) -> dict:
 	return {
-		"subject": subject,
-		"description": values.description,
-		"priority": values.priority or NORMAL,
 		"repeat_every": values.repeat_every,
 		"weekday": values.weekday,
 		"month_day": cint(values.month_day),
@@ -243,8 +306,7 @@ def edit_task(task: str, values: str | dict) -> None:
 	_only_admin()
 	doc = _open_task(task)
 	values = frappe._dict(frappe.parse_json(values))
-	doc.subject = (values.subject or "").strip()
-	doc.description, doc.priority = values.description, values.priority or NORMAL
+	doc.update(_changed(values))
 	doc.due_at = f"{getdate(values.due_date)} {END_OF_DAY}" if values.due_date else None
 	doc.save()
 
@@ -256,7 +318,7 @@ def edit_rule(rule: str, values: str | dict) -> None:
 	values = frappe._dict(frappe.parse_json(values))
 	doc = frappe.get_doc(RULE, rule)
 	days = _days(doc)
-	doc.update(_rule_values(values, (values.subject or "").strip()))
+	doc.update({**_changed(values), **_repeat(values)})
 	doc.save()
 	if _days(doc) != days:
 		_from_today(doc)
@@ -319,6 +381,7 @@ def send_back(task: str, reason: str) -> None:
 		frappe.throw(_("{0} has not finished this task yet.").format(get_fullname(doc.assigned_to)))
 	doc.submitted_on, doc.return_reason = None, reason
 	doc.save()
+	_say(doc, SENT_BACK, reason)
 	_notify([doc.assigned_to], doc.name, lambda: _("Sent back: {0}: {1}").format(doc.subject, reason))
 
 
@@ -340,36 +403,88 @@ def _open_task(name: str):
 	return doc
 
 
-# --- the person's side -----------------------------------------------------------------------------
+# --- what is said on it, and the person's side -----------------------------------------------------
 
 
 @frappe.whitelist(methods=["POST"])
-def finish(task: str, note: str | None = None, file_url: str | None = None) -> None:
-	"""The person says it is finished; it stays open until the admin ticks it."""
+def upload_voice() -> str:
+	"""What was said, recorded (the request's `file`), for the task or the comment saved after it."""
+	from smart_power.sp_winch.field_page import save_voice
+
+	has_one = {"task_type": STAFF_TASK, "status": OPEN, "assigned_to": frappe.session.user}
+	if not (is_admin() or frappe.db.exists(TASK, has_one)):
+		_only_admin()
+	upload = frappe.request.files.get("file") if frappe.request else None
+	if not upload:
+		frappe.throw(_("Record the voice note first."))
+	return save_voice(upload.filename, upload.mimetype, upload.stream.read())
+
+
+@frappe.whitelist(methods=["POST"])
+def comment(
+	task: str,
+	note: str | None = None,
+	file_url: str | None = None,
+	voice: str | None = None,
+	started: int = 0,
+) -> None:
+	"""What the person or the admin says on a task not ticked yet. started: the person is on it now."""
+	doc = _open_task(task)
+	mine = doc.assigned_to == frappe.session.user
+	if not (mine or is_admin()):
+		frappe.throw(_("This task is not yours."), frappe.PermissionError)
+	starts = bool(cint(started) and mine and not doc.started_on)
+	if not (starts or (note or "").strip() or voice or file_url):
+		frappe.throw(_("Write the comment, or say it by voice."), frappe.MandatoryError)
+	_say(doc, STARTED if starts else SAID, note, voice, file_url)
+	if starts:
+		doc.db_set("started_on", now_datetime())
+	person = get_fullname(frappe.session.user)
+	if starts:
+		_tell(doc, lambda: _("{0} is on it: {1}").format(person, doc.subject))
+	else:
+		_tell(doc, lambda: _("{0} commented on: {1}").format(person, doc.subject))
+
+
+def _say(doc, kind: str, note=None, voice=None, file_url=None) -> None:
+	for url in filter(None, (voice, file_url)):
+		# whoever sees the task opens it
+		frappe.db.set_value(
+			"File", _own_file(url), {"attached_to_doctype": TASK, "attached_to_name": doc.name}
+		)
+	row = {"kind": kind, "note": (note or "").strip(), "voice_note": voice, "file": file_url}
+	row.update(said_by=frappe.session.user, said_at=now_datetime())
+	doc.append("staff_comments", row).db_insert()  # the task itself is the admin's to change
+
+
+def _own_file(url: str) -> str:
+	"""The file this user has just uploaded, on no record yet."""
+	mine = {"file_url": url, "owner": frappe.session.user, "attached_to_name": ("is", "not set")}
+	name = frappe.db.get_value("File", mine)
+	if not name:
+		frappe.throw(_("Upload the file again: it was not found."))
+	return name
+
+
+def _tell(doc, subject) -> None:
+	"""The other side hears of it, and every open screen follows."""
 	from smart_power.sp_sales.quote_request import _users_with
 
+	everyone = dict.fromkeys([doc.assigned_to, *_users_with(ADMIN_ROLE)])
+	_notify(list(everyone), doc.name, subject)
+	for user in everyone:
+		publish(user)
+
+
+@frappe.whitelist(methods=["POST"])
+def finish(task: str, note: str | None = None, file_url: str | None = None, voice: str | None = None) -> None:
+	"""The person says it is finished; it stays open until the admin ticks it."""
 	doc = _open_task(task)
 	if doc.assigned_to != frappe.session.user:
 		frappe.throw(_("This task is not yours."), frappe.PermissionError)
 	if doc.submitted_on:
 		frappe.throw(_("This task already waits for the admin."))
-	values = {"submitted_on": now_datetime(), "staff_note": (note or "").strip(), "return_reason": None}
-	if file_url:
-		values["staff_file"] = _attach(doc.name, file_url)
-	doc.db_set(values)
-	publish(doc.assigned_to)
+	_say(doc, FINISHED, note, voice, file_url)
+	doc.db_set({"submitted_on": now_datetime(), "return_reason": None})
 	person = get_fullname(doc.assigned_to)
-	admins = _users_with(ADMIN_ROLE)
-	_notify(admins, doc.name, lambda: _("{0} finished: {1}").format(person, doc.subject))
-	for admin in admins:
-		publish(admin)
-
-
-def _attach(task: str, file_url: str) -> str:
-	"""The file the person has just uploaded becomes the task's: whoever sees the task opens it."""
-	mine = {"file_url": file_url, "owner": frappe.session.user, "attached_to_name": ("is", "not set")}
-	name = frappe.db.get_value("File", mine)
-	if not name:
-		frappe.throw(_("Upload the file again: it was not found."))
-	frappe.db.set_value("File", name, {"attached_to_doctype": TASK, "attached_to_name": task})
-	return file_url
+	_tell(doc, lambda: _("{0} finished: {1}").format(person, doc.subject))

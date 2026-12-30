@@ -239,6 +239,28 @@ class TestCustomerPayment(IntegrationTestCase):
 		)
 		self.assertEqual(centers, {station_center(COMPANY)})
 
+	def test_only_the_admin_records_without_the_receipt_and_attaches_it_later(self):
+		# Eng. Mohamed, 30-12-2026
+		from smart_power.sp_finance.customer_payment import attach_receipt, receipt_missing
+
+		with self.assertRaises(frappe.MandatoryError):
+			self.record(self.amira, 1000, "Payment Method-INSTAPAY", self.instapay, photo=None)
+		doc = self.record(self.admin, 1000, "Payment Method-INSTAPAY", self.instapay, photo=None)
+		self.assertTrue(receipt_missing(doc))
+		file = frappe.get_doc(
+			{"doctype": "File", "file_name": "receipt.txt", "content": "receipt", "is_private": 1}
+		).insert(ignore_permissions=True)
+		frappe.set_user(self.amira)
+		self.assertRaises(frappe.PermissionError, attach_receipt, doc.name, file.file_url)
+		frappe.set_user(self.admin)
+		confirm(doc.name)  # it may be confirmed before its receipt comes
+		attach_receipt(doc.name, file.file_url)
+		doc.reload()
+		self.assertEqual((doc.status, doc.receipt_photo), ("Confirmed", file.file_url))
+		self.assertFalse(receipt_missing(doc))
+		self.assertTrue(frappe.db.exists("File", {"file_url": file.file_url, "attached_to_name": doc.name}))
+		self.assertRaises(frappe.ValidationError, attach_receipt, doc.name, file.file_url)  # has one
+
 	def test_the_dialog_records_a_pending_payment(self):
 		from smart_power.sp_finance.customer_payment import payment_options, record_payment
 

@@ -10,6 +10,7 @@ with its receipt, and the admin confirms it against the bank or the cash.
 - «دفتر المحل» is the showroom box: the admin and its cashier choose it in the dialog too, for a deposit
   or a payment (Eng. Mohamed, 30-12-2026). Its cash is deposited to the Post every while (SP-105).
 - A receipt photo is needed, except for cash into the recorder's own transit account or that box.
+  The admin alone records without it and attaches it later (attach_receipt; Eng. Mohamed, 30-12-2026).
 - Pending money shows on the station as pending; Paid counts confirmed payments only.
 - On confirm: a Payment Entry (Receive, the customer, into the receiving account, the station's
   project, allocated to the contract as an advance), or for money the customer paid straight to a
@@ -145,8 +146,40 @@ def _check_receiving_account(doc) -> None:
 			)
 		)
 	# a collected postal cheque is its own proof (SP-118)
-	if not doc.receipt_photo and not doc.get("cheque") and not (own_transit and doc.method == CASH):
+	cash_in_hand = own_transit and doc.method == CASH
+	if not (doc.receipt_photo or doc.get("cheque") or cash_in_hand or is_admin(doc.recorded_by)):
 		frappe.throw(_("Attach the receipt photo."), frappe.MandatoryError)
+
+
+def receipt_missing(row) -> bool:
+	"""Recorded into an official account by the admin, with its receipt still to come."""
+	if row.receipt_photo or row.cheque or not row.receiving_account:
+		return False
+	return frappe.get_cached_value("Account", row.receiving_account, "sp_account_kind") == OFFICIAL
+
+
+@frappe.whitelist(methods=["POST"])
+def attach_receipt(name: str, file_url: str) -> None:
+	"""The receipt of a payment the admin recorded without it, before or after it is confirmed."""
+	from smart_power.sp_core.services.files import hang
+
+	if not is_admin():
+		frappe.throw(_("Only the admin attaches a receipt later."), frappe.PermissionError)
+	doc = frappe.get_doc(PAYMENT, name)
+	if doc.status not in (PENDING, CONFIRMED) or doc.receipt_photo:
+		frappe.throw(_("Payment {0} does not wait for a receipt.").format(name))
+	file = frappe.db.get_value("File", {"file_url": file_url})
+	if not file:
+		frappe.throw(_("Upload the file again: it was not found."))
+	frappe.get_doc("File", file).check_permission("read")
+	hang(file_url, PAYMENT, name)
+	doc.db_set("receipt_photo", file_url)
+	waits = {"reference_doctype": PAYMENT, "reference_name": name, "task_type": CONFIRM_TASK}
+	frappe.db.set_value(TASK, waits, "image", file_url)
+	if doc.status == CONFIRMED:
+		from smart_power.sp_sales.case_archive import queue_project_files
+
+		queue_project_files(doc.case)  # a copy of it in the customer's file
 
 
 def on_submit(doc) -> None:
@@ -515,6 +548,7 @@ def payment_options(station: str | None = None, case: str | None = None) -> dict
 		"can_record": can_record(),
 		"company": company,
 		"cash": CASH,
+		"receipt_later": is_admin(),
 		"accounts": [
 			{
 				"value": a.name,
@@ -588,6 +622,7 @@ def pending_items(filters: dict) -> list[dict]:
 		fields=[
 			"name", "recorded_by", "work_date", "receiving_account", "third_party", "amount",
 			"receipt_photo", "station", "case", "customer_name", "is_deposit", "channel",
+			"cheque",
 		],
 		order_by="work_date asc, creation asc",
 	)  # fmt: skip
@@ -601,6 +636,7 @@ def pending_items(filters: dict) -> list[dict]:
 			"account": r.receiving_account or r.third_party,
 			"amount": flt(r.amount),
 			"photo": r.receipt_photo,
+			"receipt_missing": receipt_missing(r),
 			"station": r.station or r.case,
 			"party": r.customer_name,
 		}

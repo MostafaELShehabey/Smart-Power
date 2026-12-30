@@ -37,7 +37,7 @@ smart_power.shell = {
 	async refresh_counts() {
 		const { message } = await frappe.call({ method: `${this.API}.get_counts`, type: "GET" });
 		const { tasks = 0, notifications = 0, staff = 0 } = message || {};
-		this.counts = { tasks, notifications, staff, all: tasks + notifications + staff };
+		this.counts = { tasks, notifications, staff, all: tasks + notifications };
 		this.draw_counts();
 	},
 
@@ -213,6 +213,18 @@ smart_power.menu = {
 		return row.append(`<span class="sp-dock-count hidden" data-count="all" aria-live="polite"></span>`);
 	},
 
+	// «مهام الموظفين» (Eng. Mohamed, 30-12-2026): a row of its own, clear to see. The admin's has the
+	// tasks of all and counts what waits for the tick; each employee's has their own not finished yet
+	staff_row() {
+		const admin = ["SP Admin", "System Manager"].some((role) => frappe.user.has_role(role));
+		const label = admin ? __("Staff Tasks") : __("Tasks Asked of Me");
+		return this.shortcuts(["sp-staff-tasks"], label).map((row) =>
+			row
+				.addClass("sp-menu-staff")
+				.append(`<span class="sp-dock-count hidden" data-count="staff" aria-live="polite"></span>`)
+		);
+	},
+
 	opened() {
 		try {
 			return JSON.parse(localStorage.getItem(this.OPEN)) || [];
@@ -303,6 +315,7 @@ smart_power.menu = {
 		const add = frappe.utils.icon("add", "sm");
 		$menus.append(
 			this.shortcuts([this.HOME_PAGE], __(this.HOME)),
+			this.staff_row(),
 			this.work_row(),
 			this.row(add, __("New"), (e) => smart_power.shell.toggle_menu(e)),
 			this.shortcuts(this.SHORTCUTS)
@@ -362,7 +375,7 @@ $(document).on("page-change", () => smart_power.menu.init());
 // were three rows of the menu; they are one, and tabs on top of each of its screens open the others.
 smart_power.work = {
 	GROUP: "Follow-up",
-	PAGES: { "sp-task-inbox": "tasks", "sp-staff-tasks": "staff", "sp-notifications": "notifications" }, // {screen: its count}
+	PAGES: { "sp-task-inbox": "tasks", "sp-notifications": "notifications" }, // {screen: its count}
 
 	// [{item, group, count}]: only what the user's own menus have
 	tabs() {

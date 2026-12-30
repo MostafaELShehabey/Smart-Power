@@ -312,17 +312,23 @@ def _payments(doc) -> dict:
 			"recorded_by",
 			"confirmed_by",
 			"receipt_photo",
+			"receiving_account",
+			"cheque",
 			"third_party",
 		],
 		order_by="work_date asc, creation asc",
 	)
+	from smart_power.sp_finance.customer_payment import is_admin, receipt_missing
+
 	labels = st._labels(r.method for r in rows)
 	photos = _receipts(rows)
 	for r in rows:
 		r.method = labels.get(r.method) or r.method
 		r.receiver, r.confirmer = st._name(r.pop("recorded_by")), st._name(r.pop("confirmed_by"))
 		r.receipt = _shown(doc.name, photos[r.name]) if r.name in photos else None
-		r.pop("receipt_photo")
+		r.receipt_missing = receipt_missing(r)
+		for field in ("receipt_photo", "receiving_account", "cheque"):
+			r.pop(field)
 	counted = sum(flt(r.amount) for r in rows if r.status == "Confirmed" and not r.third_party)
 	return {
 		"rows": rows,
@@ -333,6 +339,7 @@ def _payments(doc) -> dict:
 		"pending": flt(doc.pending_amount),
 		"remaining": flt(doc.remaining_amount),
 		"can_record": _can_record() and doc.status != CANCELLED,
+		"can_attach": is_admin(),  # a receipt that was still to come
 	}
 
 
