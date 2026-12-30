@@ -488,6 +488,8 @@ scheduler_events = {
 	"daily": [
 		# the time-based automations (X9, SP-135): each record once
 		"smart_power.sp_core.automation.run_daily",
+		# the tasks the admin gives the staff every day, week or month (30-12-2026)
+		"smart_power.sp_core.staff_tasks.create_due",
 		# campaign results, for what changed outside a doc event (SP-52)
 		"smart_power.sp_sales.campaigns.refresh_active",
 		# quotes whose main items' prices changed before the deposit: Needs repricing, with alerts (SP-170)

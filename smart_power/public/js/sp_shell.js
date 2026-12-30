@@ -36,8 +36,8 @@ smart_power.shell = {
 
 	async refresh_counts() {
 		const { message } = await frappe.call({ method: `${this.API}.get_counts`, type: "GET" });
-		const { tasks = 0, notifications = 0 } = message || {};
-		this.counts = { tasks, notifications, all: tasks + notifications };
+		const { tasks = 0, notifications = 0, staff = 0 } = message || {};
+		this.counts = { tasks, notifications, staff, all: tasks + notifications + staff };
 		this.draw_counts();
 	},
 
@@ -362,7 +362,7 @@ $(document).on("page-change", () => smart_power.menu.init());
 // were three rows of the menu; they are one, and tabs on top of each of its screens open the others.
 smart_power.work = {
 	GROUP: "Follow-up",
-	PAGES: { "sp-task-inbox": "tasks", "sp-notifications": "notifications" }, // {screen: its count}
+	PAGES: { "sp-task-inbox": "tasks", "sp-staff-tasks": "staff", "sp-notifications": "notifications" }, // {screen: its count}
 
 	// [{item, group, count}]: only what the user's own menus have
 	tabs() {

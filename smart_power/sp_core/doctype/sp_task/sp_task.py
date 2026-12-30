@@ -62,6 +62,9 @@ class SPTask(Document):
 	# end: auto-generated types
 
 	def validate(self):
+		from smart_power.sp_core.staff_tasks import check_change
+
+		check_change(self)
 		if self.status == "Done" and not self.completed_on:
 			self.completed_by = frappe.session.user
 			self.completed_on = now_datetime()

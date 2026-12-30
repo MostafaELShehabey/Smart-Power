@@ -23,7 +23,13 @@
   "description",
   "image",
   "completed_by",
-  "completed_on"
+  "completed_on",
+  "staff_section",
+  "submitted_on",
+  "staff_note",
+  "staff_file",
+  "return_reason",
+  "staff_rule"
  ],
  "fields": [
   {
@@ -40,7 +46,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Task Type",
-   "options": "Quote Request\nFollow-up Call\nDiscount Request\nReceipt to Confirm\nReceipt Rejected\nPayment to Confirm\nSupplier Payment to Confirm\nTransfer to Confirm\nEntry to Review\nReopen Request\nMake Contract\nSite Survey\nTransfer to Issue\nTransfer to Receive\nTransfer Difference\nMaterial Request\nReturn to Receive\nSettlement to Approve\nStock Count\nCount Difference\nConsignment Reconciliation\nPassword Reset\nFix Rejected Sync\nReassign Request\nTechnical Review\nAgri Bank Advance\nPhoto Request\nTechnical Close\nSet Referrer\nDay Close to Confirm\nGrid Connection\nCutover Step\nService Ticket\nOther"
+   "options": "Quote Request\nFollow-up Call\nDiscount Request\nReceipt to Confirm\nReceipt Rejected\nPayment to Confirm\nSupplier Payment to Confirm\nTransfer to Confirm\nEntry to Review\nReopen Request\nMake Contract\nSite Survey\nTransfer to Issue\nTransfer to Receive\nTransfer Difference\nMaterial Request\nReturn to Receive\nSettlement to Approve\nStock Count\nCount Difference\nConsignment Reconciliation\nPassword Reset\nFix Rejected Sync\nReassign Request\nTechnical Review\nAgri Bank Advance\nPhoto Request\nTechnical Close\nSet Referrer\nDay Close to Confirm\nGrid Connection\nCutover Step\nService Ticket\nStaff Task\nOther"
   },
   {
    "default": "Open",
@@ -129,12 +135,51 @@
    "fieldtype": "Datetime",
    "label": "Completed On",
    "read_only": 1
+  },
+  {
+   "fieldname": "staff_section",
+   "fieldtype": "Section Break",
+   "depends_on": "eval:doc.task_type===\"Staff Task\"",
+   "label": "Finished by the Employee"
+  },
+  {
+   "fieldname": "submitted_on",
+   "fieldtype": "Datetime",
+   "description": "The person says it is finished; it is done when the admin ticks it.",
+   "read_only": 1,
+   "label": "Finished On"
+  },
+  {
+   "fieldname": "staff_note",
+   "fieldtype": "Small Text",
+   "read_only": 1,
+   "label": "Note"
+  },
+  {
+   "fieldname": "staff_file",
+   "fieldtype": "Attach",
+   "read_only": 1,
+   "label": "File"
+  },
+  {
+   "fieldname": "return_reason",
+   "fieldtype": "Small Text",
+   "read_only": 1,
+   "label": "What Is Missing"
+  },
+  {
+   "fieldname": "staff_rule",
+   "fieldtype": "Link",
+   "options": "SP Staff Task Rule",
+   "read_only": 1,
+   "search_index": 1,
+   "label": "Repeating Task"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-23 17:00:00.000000",
+ "modified": "2026-12-30 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Core",
  "name": "SP Task",

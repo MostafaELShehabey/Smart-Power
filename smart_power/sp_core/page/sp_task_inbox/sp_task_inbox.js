@@ -5,6 +5,7 @@
 // is still done by its own person.
 
 const SP_TI_API = "smart_power.sp_core.inbox";
+const SP_TI_STAFF_API = "smart_power.sp_core.staff_tasks";
 
 frappe.pages["sp-task-inbox"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({ parent: wrapper, title: __("My Tasks"), single_column: true });
@@ -119,7 +120,14 @@ class SPTaskInbox {
 				style="width: 56px; height: 56px; object-fit: cover; border-radius: 6px;"></a>`
 			: "";
 		const amount = t.amount ? `<b>${esc(format_currency(t.amount))}</b>` : "";
-		const due = t.due_at ? `${__("Due")}: ${esc(frappe.datetime.str_to_user(t.due_at))}` : "";
+		const staff = t.task_type === "Staff Task"; // given by the admin, for a day
+		const due_at = t.due_at && (staff ? String(t.due_at).slice(0, 10) : t.due_at); // sp-allow-number: the date alone
+		const due = due_at ? `${__("Due")}: ${esc(frappe.datetime.str_to_user(due_at))}` : "";
+		const text = (label, value) =>
+			value ? `<div class="small mt-1" style="white-space: pre-line">${label ? `${esc(label)}: ` : ""}${esc(value)}</div>` : "";
+		const notes = staff
+			? text("", t.description) + text(__("Sent Back For"), t.return_reason) + text(__("Note"), t.staff_note)
+			: "";
 		const snoozed = t.snoozed_until
 			? `${__("Until")}: ${esc(frappe.datetime.str_to_user(t.snoozed_until))}`
 			: "";
@@ -131,6 +139,7 @@ class SPTaskInbox {
 					${t.assignee ? `<b>${esc(t.assignee)}</b> · ` : ""}<span class="indicator-pill gray">${esc(__(t.task_type))}</span>
 					${esc(frappe.datetime.str_to_user(t.creation))} ${amount ? "· " + amount : ""} ${due ? "· " + due : ""} ${snoozed ? "· " + snoozed : ""}
 				</div>
+				${notes}
 			</div>
 			<div class="sp-ti-actions d-flex gap-2 flex-wrap"></div>
 		</div>`);
@@ -141,6 +150,12 @@ class SPTaskInbox {
 			button(__("Open", null, "action"), "btn-default", () => frappe.set_route("Form", t.reference_doctype, t.reference_name));
 		}
 		if (this.team) return $row;
+		if (staff) {
+			if (t.submitted_on) {
+				$(`<span class="indicator-pill orange"></span>`).text(__("Waiting for the admin's tick")).appendTo($actions);
+			} else button(`✔ ${__("I Finished It")}`, "btn-primary", () => this.finish(t));
+			return $row;
+		}
 		if (this.snoozed) {
 			button(__("Wake Now"), "btn-default", () => this.call("wake", { task: t.name }));
 			return $row;
@@ -164,6 +179,23 @@ class SPTaskInbox {
 		return $row;
 	}
 
+	// A task from the admin: it stays here, waiting for the admin's tick
+	finish(t) {
+		const dialog = new frappe.ui.Dialog({
+			title: __("I Finished It"),
+			fields: [
+				{ fieldname: "note", fieldtype: "Small Text", label: __("Note") },
+				{ fieldname: "file_url", fieldtype: "Attach", label: __("File or Photo (Optional)") },
+			],
+			primary_action_label: __("Send to the Admin"),
+			primary_action: async (v) => {
+				await this.call("finish", { task: t.name, ...v }, __("Sent"), SP_TI_STAFF_API);
+				dialog.hide();
+			},
+		});
+		dialog.show();
+	}
+
 	snooze(t) {
 		// tomorrow morning by default: the start of the working day
 		const tomorrow = frappe.datetime.add_days(frappe.datetime.get_today(), 1) + " 09:00:00"; // sp-allow-number: 9 am
@@ -179,8 +211,8 @@ class SPTaskInbox {
 		dialog.show();
 	}
 
-	async call(method, args, done) {
-		await frappe.xcall(`${SP_TI_API}.${method}`, args);
+	async call(method, args, done, api = SP_TI_API) {
+		await frappe.xcall(`${api}.${method}`, args);
 		done && frappe.show_alert({ message: done, indicator: "green" });
 		this.refresh();
 		$(document).trigger("sp_tasks_changed"); // the shell's count, without waiting for realtime

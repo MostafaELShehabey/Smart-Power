@@ -103,6 +103,7 @@ GROUP_ROLES = {
 
 # (group, item label) → the roles that see that item inside its group
 ITEM_ROLES = {
+	("Smart Power", "Staff Tasks"): ADMIN,  # given and ticked by the admin (30-12-2026)
 	("Requests & Customers", "Campaigns"): ("SP Marketing Agent", "SP Followup All", *ADMIN),
 	("Requests & Customers", "Leads"): ("SP Marketing Agent", "SP Lead Intake", "SP Followup All", *ADMIN),
 	("Requests & Customers", "Import Leads"): ("SP Marketing Agent", "SP Lead Intake", *ADMIN),
@@ -278,6 +279,7 @@ NEW_ACTIONS = (
 		None,
 		("SP Lead Intake", "SP Customer Followup", "SP Marketing Agent", *ADMIN),
 	),
+	("staff_task", "Task for an Employee", "page", "sp-staff-tasks", None, ADMIN),
 	("payment", "Payment on a Station", "dialog", "payment", "SP Customer Payment", None),
 	("transfer", "Deposit or Transfer", "dialog", "transfer", "SP Transfer", None),
 	# a one-off record with its own simple entry: a storage fee, a small income (SP-43)
@@ -330,5 +332,6 @@ def get_counts() -> dict:
 	"""The shell's counts: unread notifications and the tasks waiting now."""
 	from smart_power.notify import unread
 	from smart_power.sp_core.inbox import open_count
+	from smart_power.sp_core.staff_tasks import to_check
 
-	return {"notifications": unread(frappe.session.user), "tasks": open_count()}
+	return {"notifications": unread(frappe.session.user), "tasks": open_count(), "staff": to_check()}
