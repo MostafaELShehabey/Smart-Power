@@ -92,6 +92,7 @@ class SPProjects {
 			.sp-pj-total { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 			.sp-pj-total > div { padding: 16px 20px; border-inline-end: 1px solid var(--border-color); }
 			.sp-pj-total > div:last-child { border-inline-end: 0; }
+			.sp-pj-total + .sp-pj-second { border-top: 1px solid var(--border-color); }
 			.sp-pj-total span { color: var(--text-muted); font-weight: bold; }
 			.sp-pj-total b { display: block; font-size: 26px; line-height: normal; color: #1f4678; }
 			.sp-pj-total b.sp-pj-minus { color: #c0392b; }
@@ -212,8 +213,8 @@ class SPProjects {
 		const $box = this.box($list, __("The Total of {0}", [year]), $count);
 		const share = (part, whole = sum.agreed) => (whole ? Math.round((part / whole) * 100) : 0);
 		const $tiles = $(`<div class="sp-pj-total"></div>`);
-		const tile = (label, key) => {
-			const $tile = $("<div></div>").append($("<span></span>").text(__(label))).appendTo($tiles);
+		const tile = (label, key, $in = $tiles) => {
+			const $tile = $("<div></div>").append($("<span></span>").text(__(label))).appendTo($in);
 			const $sum = this.money($("<b></b>").appendTo($tile), sum[key], true);
 			if (key === "profit" && sum[key] >= 0) $sum.addClass("sp-pj-gain");
 			return $tile;
@@ -235,15 +236,13 @@ class SPProjects {
 			this.left_out($profit, counted.length - priced.length);
 		}
 		if ($tiles.children().length) $tiles.appendTo($box);
-		const $rest = $(`<div class="sp-pj-rest"></div>`).appendTo($box);
-		this.draw_capacity($rest, counted);
+		// under them, written as large as they are (Eng. Mohamed, 30-12-2026)
+		const $under = $(`<div class="sp-pj-total sp-pj-second"></div>`);
 		this.money_columns(rights)
 			.filter(([key]) => ["remaining", "estimated", "actual"].includes(key))
-			.forEach(([key, label]) =>
-				$("<div></div>")
-					.append($("<span></span>").text(`${__(label)}: `), this.money($("<b></b>"), sum[key]))
-					.appendTo($rest)
-			);
+			.forEach(([key, label]) => tile(label, key, $under));
+		if ($under.children().length) $under.appendTo($box);
+		this.draw_capacity($(`<div class="sp-pj-rest"></div>`).appendTo($box), counted);
 	}
 
 	// the staff's incentives of the year's projects, for the admin only (Eng. Mohamed, 30-12-2026)
