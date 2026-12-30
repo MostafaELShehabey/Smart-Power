@@ -5024,7 +5024,7 @@ Open in a New Tab,افتحه في تاب جديد
 Close,اقفل
 Previous File,الملف اللي قبله
 Next File,الملف اللي بعده
-Delete the folder,امسح الفولدر
+Delete the folder,حذف الفولدر
 "With it go {0} folders and {1} files in it.","هيتمسح معاه {0} فولدر و{1} ملف جواه."
 It is empty.,الفولدر فاضي.
 Delete the folder «{0}»?,تمسح الفولدر «{0}»؟
@@ -5065,7 +5065,7 @@ You cannot upload to this section.,مش مسموح لك ترفع في القسم
 The server refused it,السيرفر رفضه
 The folder «{0}» could not be made in the database.,الفولدر «{0}» مااتعملش في قاعدة البيانات.
 "A file larger than the server takes (100 MB) stays on the Drive: the record keeps its link.","الملف الأكبر من اللي السيرفر بيقبله (100 ميجا) بيفضل على الدرايف، والسجل بيحتفظ بلينكه."
-Delete This Folder,امسح الفولدر ده
+Delete This Folder,حذف الفولدر ده
 Save on the Device,حفظ على الجهاز
 The PDF Is Ready,ملف الـ PDF جاهز
 Choose Where to Save,اختار مكان الحفظ

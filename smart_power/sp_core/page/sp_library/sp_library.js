@@ -101,6 +101,7 @@ class SPLibrary {
 			.sp-lib-folder .sp-lib-access:hover { color: #fff; background: #1f4678; }
 			.sp-lib-crumbs .btn.sp-lib-access-here { margin-inline-start: 8px; color: #1f4678; border-color: #1f4678; }
 			.sp-lib-group td { background: var(--subtle-fg); font-weight: bold; color: #1f4678; }
+			.sp-lib-group td > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 			.sp-lib-path-sep { color: #f2a23a; margin: 0 4px; }
 			.sp-lib-more { display: block; margin: 12px auto; }
 			.sp-lib-waiting { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 32px 16px;
@@ -514,10 +515,23 @@ class SPLibrary {
 		rows.forEach((row) => {
 			if (row.section !== this.group) {
 				this.group = row.section;
-				$(`<tr class="sp-lib-group"><td colspan="6">📁 ${this.path_html(row.section) || esc(row.section_name)}</td></tr>`)
+				const $group = $(
+					`<tr class="sp-lib-group"><td colspan="6"><div><span>📁 ${this.path_html(row.section) || esc(row.section_name)}</span></div></td></tr>`
+				)
 					.css("cursor", "pointer")
 					.on("click", () => this.open(row.section))
 					.appendTo($body);
+				// the whole folder deleted from here, not file by file (Eng. Mohamed, 30-12-2026)
+				const folder = this.by_name[row.section];
+				if (this.data.is_manager && folder) {
+					$(`<button class="btn btn-xs btn-danger"></button>`)
+						.text(`🗑 ${__("Delete the folder")}`)
+						.on("click", (e) => {
+							e.stopPropagation();
+							this.remove_folder(folder);
+						})
+						.appendTo($group.find("div"));
+				}
 			}
 			const $tr = $("<tr></tr>").appendTo($body);
 			const $title = $("<td></td>").appendTo($tr);
