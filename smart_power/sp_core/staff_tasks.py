@@ -11,6 +11,9 @@ A task is an SP Task of the type "Staff Task"; one that repeats is made from its
 the daily job (create_due), or at once with "Send Now". A person who has not finished the last one is
 not given it again: that one stays, with its own date, and shows late.
 
+Whether the project manager follows a task at all is the admin's to say: for all of an employee's tasks
+(SP Staff Task Person), and for one task, which comes first (its manager_sees).
+
 The task and the comments may be said by voice: the words are written, and the recording is kept.
 """
 
@@ -25,7 +28,8 @@ from smart_power.sp_core.inbox import DONE, NORMAL, OPEN, STAFF_TASK, TASK, crea
 from smart_power.sp_core.services.files import hang
 
 RULE, EVENT = "SP Staff Task Rule", "staff_task"
-COMMENT = "SP Staff Task Comment"
+COMMENT, PERSON = "SP Staff Task Comment", "SP Staff Task Person"
+YES, NO = "Yes", "No"  # a task's own manager_sees; empty: as its person's
 SAID, STARTED, FINISHED, SENT_BACK = "Comment", "In Progress", "Finished", "Sent Back"
 PROBLEM = "Problem"  # what stops the person; and how a closed task went:
 RIGHT, NOT_DONE = "Done Right", "Not Done"
@@ -54,6 +58,7 @@ FIELDS = (
 	"completed_by",
 	"staff_result",
 	"staff_rule",
+	"manager_sees",
 )
 RULE_FIELDS = (
 	"name",
@@ -68,6 +73,7 @@ RULE_FIELDS = (
 	"last_made",
 	"creation",
 	"voice_note",
+	"manager_sees",
 )
 
 
@@ -87,12 +93,38 @@ def is_reviewer(user: str | None = None) -> bool:
 	return is_admin(user) or MANAGER_ROLE in frappe.get_roles(user)
 
 
+def _not_followed() -> set[str]:
+	"""The employees whose tasks the project manager does not follow, as the admin set."""
+	return set(frappe.get_all(PERSON, {"manager_sees": 0}, pluck="user"))
+
+
+def _followed(task, hidden: set[str]) -> bool:
+	"""The project manager follows the task (or the repeating one): what it says itself comes first.
+	Their own is always before them."""
+	if MANAGER_ROLE in frappe.get_roles(task.assigned_to):
+		return True
+	if task.manager_sees:
+		return task.manager_sees == YES
+	return task.assigned_to not in hidden
+
+
+def follows(task, user: str | None = None, hidden: set[str] | None = None) -> bool:
+	"""The task is before this reviewer: the admin has all, the project manager what is not kept from
+	them, and their own always."""
+	user = user or frappe.session.user
+	if is_admin(user):
+		return True
+	if not is_reviewer(user):
+		return False
+	return task.assigned_to == user or _followed(task, _not_followed() if hidden is None else hidden)
+
+
 def _to_review(name: str):
 	"""The open task, for one who may say how it went."""
 	if not is_reviewer():
 		frappe.throw(_("Only the admin or the project manager says how a task went."), frappe.PermissionError)
 	doc = _open_task(name)
-	if doc.assigned_to == frappe.session.user:
+	if doc.assigned_to == frappe.session.user or not follows(doc):
 		_only_admin()
 	return doc
 
@@ -165,7 +197,7 @@ def _unfinished(rule: str) -> bool:
 
 
 def _give(user: str, due, what, rule=None) -> list[str]:
-	"""what: its subject, description, priority and voice_note."""
+	"""what: its subject, description, priority, manager_sees and voice_note."""
 	subject = what.subject
 	names = create_task(
 		STAFF_TASK,
@@ -178,8 +210,8 @@ def _give(user: str, due, what, rule=None) -> list[str]:
 		priority=what.priority or NORMAL,
 	)
 	for name in names:
-		if rule:
-			frappe.db.set_value(TASK, name, "staff_rule", rule, update_modified=False)
+		own = {"staff_rule": rule, "manager_sees": what.manager_sees}
+		frappe.db.set_value(TASK, name, own, update_modified=False)
 		if what.voice_note:
 			frappe.db.set_value(TASK, name, "voice_note", what.voice_note, update_modified=False)
 			hang(what.voice_note, TASK, name)
@@ -209,43 +241,63 @@ def board(person: str | None = None) -> dict:
 	rows = frappe.get_all(
 		TASK, {"task_type": STAFF_TASK, "status": OPEN}, list(FIELDS), order_by="due_at asc, creation asc"
 	)
-	counts = {}
-	rows = [_row(r) for r in rows]
+	counts, hidden = {}, _not_followed()
+	if reviewer:
+		rows = [r for r in rows if follows(r, hidden=hidden)]
+	rows = [_row(r, hidden) for r in rows]
 	for row in rows:
 		has = counts.setdefault(row.assigned_to, {"open": 0, "late": 0, "waiting": 0})
 		has["waiting" if row.submitted_on else "open"] += 1
 		has["late"] += row.late
 	mine = {"assigned_to": person} if person else {}
 	rows = [r for r in rows if not person or r.assigned_to == person]
-	done = frappe.get_all(
+	closed = frappe.get_all(
 		TASK,
 		{"task_type": STAFF_TASK, "status": DONE, **mine},
-		list(FIELDS),
+		["name", "assigned_to", "manager_sees"],
 		order_by="completed_on desc",
-		limit=DONE_ROWS,
 	)
+	if reviewer:
+		closed = [r for r in closed if follows(r, hidden=hidden)]
+	last = [r.name for r in closed[:DONE_ROWS]]
+	done = frappe.get_all(TASK, {"name": ("in", last or [""])}, list(FIELDS), order_by="completed_on desc")
+	done = [_row(r, hidden) for r in done]
 	_with_comments([*rows, *done])
 	rules = []
 	if admin:
 		rules = frappe.get_all(RULE, mine, list(RULE_FIELDS), order_by="is_active desc, creation desc")
 	for rule in rules:
 		rule.assignee = get_fullname(rule.assigned_to)
+		rule.followed = _followed(rule, hidden)
 	return {
 		"is_admin": admin,
 		"is_reviewer": reviewer,
-		"team": [{"user": u.name, "name": u.full_name, **counts.get(u.name, {})} for u in team()]
+		"team": [_person(u, counts, hidden) for u in team() if admin or _is_before(u.name, counts, hidden)]
 		if reviewer
 		else [],
 		"waiting": [r for r in rows if r.submitted_on],
 		"open": sorted((r for r in rows if not r.submitted_on), key=lambda r: (not r.problem, not r.late)),
-		"done": [_row(r) for r in done],
+		"done": done,
 		"rules": rules,
 	}
 
 
-def _row(row):
+def _person(user, counts: dict, hidden: set[str]) -> dict:
+	"""An employee's card. followed: the project manager follows their tasks in general."""
+	card = {"user": user.name, "name": user.full_name, "followed": user.name not in hidden}
+	card["is_manager"] = MANAGER_ROLE in frappe.get_roles(user.name)
+	return {**card, **counts.get(user.name, {})}
+
+
+def _is_before(user: str, counts: dict, hidden: set[str]) -> bool:
+	"""The project manager has the employee's card: followed, or with a task they are to follow."""
+	return user not in hidden or user in counts or user == frappe.session.user
+
+
+def _row(row, hidden: set[str]):
 	row.assignee = get_fullname(row.assigned_to)
 	row.checked_by = get_fullname(row.completed_by) if row.completed_by else None
+	row.followed = _followed(row, hidden)
 	at_work = row.due_at and not row.submitted_on and not row.completed_on
 	row.late = bool(at_work and getdate(row.due_at) < getdate(today()))
 	return row
@@ -277,13 +329,45 @@ def waiting() -> int:
 	mine = frappe.db.count(TASK, {**among, "assigned_to": me, "submitted_on": ("is", "not set")})
 	if not is_reviewer():
 		return mine
-	return mine + frappe.db.count(TASK, {**to_check, "assigned_to": ("!=", me)})
+	theirs = frappe.get_all(TASK, {**to_check, "assigned_to": ("!=", me)}, ["assigned_to", "manager_sees"])
+	hidden = _not_followed()
+	return mine + len([t for t in theirs if follows(t, hidden=hidden)])
+
+
+def for_inbox(names: list[str]) -> dict:
+	"""How the person's own tasks stand, by name, for their inbox: as on this screen."""
+	hidden = _not_followed()
+	rows = frappe.get_all(TASK, {"name": ("in", names or [""])}, list(FIELDS))
+	rows = [_row(r, hidden) for r in rows]
+	_with_comments(rows)
+	return {r.name: r for r in rows}
+
+
+@frappe.whitelist(methods=["POST"])
+def set_followed(users: str | list, followed: int) -> None:
+	"""The project manager follows these employees' tasks in general, or does not. A task that says
+	otherwise for itself stays as it says."""
+	_only_admin()
+	for user in frappe.parse_json(users):
+		name = frappe.db.exists(PERSON, {"user": user})
+		doc = frappe.get_doc(PERSON, name) if name else frappe.new_doc(PERSON, user=user)
+		doc.manager_sees = cint(followed)
+		doc.save()
+	for manager in _managers():
+		publish(manager)
+
+
+def _managers() -> list[str]:
+	from smart_power.sp_sales.quote_request import _users_with
+
+	return _users_with(MANAGER_ROLE)
 
 
 @frappe.whitelist(methods=["POST"])
 def add(values: str | dict) -> dict:
 	"""A task for each of the people chosen. values: users, subject, description, priority, due_date,
-	repeat_every (empty: once), weekday, month_day, voice (what upload_voice gave)."""
+	repeat_every (empty: once), weekday, month_day, voice (what upload_voice gave), manager_sees (Yes, No,
+	or empty: as each person's own setting)."""
 	_only_admin()
 	values = frappe._dict(frappe.parse_json(values))
 	users = [u for u in frappe.parse_json(values.users or "[]") if u]
@@ -320,7 +404,11 @@ def _what(values) -> frappe._dict:
 		title = title[:TITLE].rsplit(" ", 1)[0] + "…"
 		details = "\n".join(part for part in (text, details) if part)
 	return frappe._dict(
-		subject=title, description=details, priority=values.priority or NORMAL, voice_note=values.voice
+		subject=title,
+		description=details,
+		priority=values.priority or NORMAL,
+		voice_note=values.voice,
+		manager_sees=values.manager_sees if values.manager_sees in (YES, NO) else None,
 	)
 
 
@@ -482,7 +570,7 @@ def comment(
 	problem: something stops them, and it shows on the task until they say something else."""
 	doc = _open_task(task)
 	mine = doc.assigned_to == frappe.session.user
-	if not (mine or is_reviewer()):
+	if not (mine or follows(doc)):
 		frappe.throw(_("This task is not yours."), frappe.PermissionError)
 	starts = bool(cint(started) and mine and not doc.started_on)
 	if not (starts or (note or "").strip() or voice or file_url):
@@ -526,7 +614,8 @@ def _tell(doc, subject) -> None:
 	"""The other side hears of it, and every open screen follows."""
 	from smart_power.sp_sales.quote_request import _users_with
 
-	everyone = dict.fromkeys([doc.assigned_to, *_users_with(ADMIN_ROLE), *_users_with(MANAGER_ROLE)])
+	managers = [u for u in _managers() if follows(doc, u)]
+	everyone = dict.fromkeys([doc.assigned_to, *_users_with(ADMIN_ROLE), *managers])
 	_notify(list(everyone), doc.name, subject)
 	for user in everyone:
 		publish(user)

@@ -71,6 +71,8 @@ app_include_js = [
 	_fresh("/assets/smart_power/js/sp_send.js"),
 	# A note spoken in place of typing it, on a follow-up (27-12-2026)
 	_fresh("/assets/smart_power/js/sp_voice.js"),
+	# A task the admin gave, on its own screen and in My Tasks (30-12-2026)
+	_fresh("/assets/smart_power/js/sp_staff_task.js"),
 	_fresh("/assets/smart_power/js/sp_sales.js"),
 	# «تحديث من الدرايف»: the price list from the Drive sheet (26-12-2026)
 	_fresh("/assets/smart_power/js/sp_price_sync.js"),

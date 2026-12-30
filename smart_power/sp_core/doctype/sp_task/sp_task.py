@@ -97,8 +97,8 @@ def has_permission(doc, ptype: str | None = None, user: str | None = None) -> bo
 	if _sees_all(user):
 		return True
 	if doc.task_type == "Staff Task" and ptype == "read":
-		from smart_power.sp_core.staff_tasks import is_reviewer
+		from smart_power.sp_core.staff_tasks import follows
 
-		if is_reviewer(user):  # the project manager follows the staff's tasks, and opens their files
+		if follows(doc, user):  # the project manager, unless the admin said not: and opens its files
 			return True
 	return user in (doc.assigned_to, doc.owner)

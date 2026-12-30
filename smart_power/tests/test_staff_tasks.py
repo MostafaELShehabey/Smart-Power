@@ -120,6 +120,57 @@ class TestStaffTasks(IntegrationTestCase):
 		self.assertRaises(frappe.PermissionError, self.as_user, self.manager, st.cancel, own)
 		st.approve(own)
 
+	def manager_has(self, name):
+		seen = self.as_user(self.manager, st.board)
+		return name in [t.name for t in [*seen["open"], *seen["waiting"], *seen["done"]]]
+
+	def test_the_admin_says_whose_tasks_the_project_manager_follows(self):
+		(usual,), (kept,) = self.give()["tasks"], self.give(manager_sees="No")["tasks"]
+		self.assertTrue(self.manager_has(usual))
+		self.assertFalse(self.manager_has(kept))  # this one is not theirs to follow
+		self.as_user(self.aya, st.finish, kept)
+		for method, args in ((st.approve, ()), (st.comment, ("x",)), (st.send_back, ("x",))):
+			self.assertRaises(frappe.PermissionError, self.as_user, self.manager, method, kept, *args)
+
+		def reads(name):
+			return frappe.has_permission(TASK, "read", doc=name)
+
+		self.assertFalse(self.as_user(self.manager, reads, kept))
+
+		# none of hers in general, but one that says so for itself
+		st.set_followed([self.aya], 0)
+		(shown,) = self.give(manager_sees="Yes")["tasks"]
+		self.assertFalse(self.manager_has(usual))
+		self.assertTrue(self.manager_has(shown))
+		self.assertFalse(self.as_user(self.manager, reads, usual))
+		before = self.as_user(self.manager, st.waiting)
+		self.as_user(self.aya, st.finish, usual)
+		self.assertEqual(self.as_user(self.manager, st.waiting), before)
+		(card,) = [p for p in st.board()["team"] if p["user"] == self.aya]
+		self.assertFalse(card["followed"])
+		st.approve(usual)
+		self.assertFalse(self.manager_has(usual))
+		st.set_followed([self.aya], 1)
+		self.assertTrue(self.manager_has(usual))
+		self.assertRaises(frappe.PermissionError, self.as_user, self.manager, st.set_followed, [self.aya], 0)
+
+		# the choice may be changed on the task, and the project manager's own are always theirs
+		st.edit_task(shown, {"subject": "حصر", "manager_sees": "No"})
+		self.assertFalse(self.manager_has(shown))
+		(own,) = st.add({"users": [self.manager], "subject": "مهمته", "manager_sees": "No"})["tasks"]
+		self.assertTrue(self.manager_has(own))
+
+	def test_a_repeating_task_keeps_who_follows_it(self):
+		weekday = st.WEEKDAYS[getdate(today()).weekday()]
+		(name,) = self.give(repeat_every=st.WEEKLY, weekday=weekday, manager_sees="No")["tasks"]
+		self.assertEqual(frappe.db.get_value(TASK, name, "manager_sees"), "No")
+
+	def test_the_task_is_among_the_day_s_other_tasks(self):
+		(name,) = self.give()["tasks"]
+		self.as_user(self.aya, st.comment, name, "المخزن مقفول", problem=1)
+		(row,) = [t for t in self.as_user(self.aya, inbox.my_tasks)["tasks"] if t.name == name]
+		self.assertEqual((row.task_type, row.problem, len(row.comments)), ("Staff Task", True, 1))
+
 	def test_a_problem_shows_until_the_person_says_something_else(self):
 		(name,) = self.give(due_date="2099-01-01")["tasks"]
 

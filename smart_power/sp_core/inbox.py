@@ -219,9 +219,19 @@ def my_tasks(task_type: str | None = None, snoozed: int = 0) -> dict:
 		rows = [r for r in rows if r.task_type == task_type]
 	for row in rows:
 		row.inline = row.task_type in TASK_HANDLERS
+	_with_staff(rows)
 	snoozed_now = len(open_tasks(snoozed=True))
 	sees_team = _sees_all(frappe.session.user)
 	return {"tasks": rows, "counts": counts, "snoozed": snoozed_now, "sees_team": sees_team}
+
+
+def _with_staff(rows: list) -> None:
+	"""The tasks the admin gave, as on their own screen: how each stands, its comments and its voice."""
+	from smart_power.sp_core.staff_tasks import for_inbox
+
+	tasks = for_inbox([r.name for r in rows if r.task_type == STAFF_TASK])
+	for row in rows:
+		row.update(tasks.get(row.name, {}))
 
 
 def _my_open_task(name: str):
