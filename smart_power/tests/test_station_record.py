@@ -320,10 +320,10 @@ class TestStationRecord(IntegrationTestCase):
 				),
 			}
 		).insert(ignore_permissions=True)
-		fields = [c["field"] for c in self.tab(self.collector, "history")["changes"]]
+		fields = [c["field"] for c in self.tab(self.amira, "history")["changes"]]
 		self.assertIn("Location", fields)
 		self.assertNotIn("Agreed", fields)  # empty to zero is no change (found in the browser check)
 		self.assertNotIn("Referrer Commission", fields)
 		admin_fields = [c["field"] for c in self.tab(self.admin, "history")["changes"]]
 		self.assertIn("Referrer Commission", admin_fields)
-		self.assertTrue(self.tab(self.collector, "history")["owners"])
+		self.assertTrue(self.tab(self.amira, "history")["owners"])

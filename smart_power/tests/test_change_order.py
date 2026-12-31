@@ -283,7 +283,7 @@ class TestChangeOrder(IntegrationTestCase):
 			[(line["item_code"], line["left"], line["rate"], line["cost"]) for line in lines],
 			[(PANEL, 40, 5000, 4000)],
 		)
-		self.assertEqual(set(price), {"rate", "cost"})
+		self.assertEqual(set(price), {"item_name", "rate", "cost"})
 		frappe.set_user(self.mostafa)
 		try:
 			with self.assertRaises(frappe.PermissionError):

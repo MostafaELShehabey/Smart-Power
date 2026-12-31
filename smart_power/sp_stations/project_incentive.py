@@ -220,7 +220,14 @@ def people() -> list[dict]:
 
 def _due(month) -> list:
 	"""The shares due by the end of the month and not paid yet."""
-	due = frappe.get_all(INCENTIVE, {"due_on": ("<=", get_last_day(getdate(month)))}, pluck="name")
+	due = frappe.get_all(
+		INCENTIVE,
+		[
+			["due_on", "is", "set"],
+			["due_on", "<=", get_last_day(getdate(month))],
+		],  # an empty date is before any
+		pluck="name",
+	)
 	return frappe.get_all(
 		SHARE,
 		{"parent": ("in", due or [""]), "parenttype": INCENTIVE, "payroll": ("is", "not set")},
