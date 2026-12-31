@@ -130,13 +130,26 @@
 		"money": ["overview", "scope", "agreement", "payments", "documents", "history"],
 		"winch": ["overview", "site"],
 		"see_photos": ["SP Admin", "SP Project Manager", "SP Contract Manager", "SP Installation Manager", "SP Installation Technician", "SP Followup All", "SP Customer Followup", "SP Collection Officer", "SP Quote Creator"],
+		"none": [],
+		"projects_screen": {
+			"_source": "Eng. Mohamed, 30-12-2026: who sees which projects and what of each. The admin edits it in Smart Power Settings.",
+			"all": ["SP Admin", "SP Installation Manager", "SP Followup All", "SP Collection Officer", "SP Accountant"],
+			"own": ["SP Project Manager", "SP Catalog Manager"],
+			"see_agreed": ["SP Admin", "SP Project Manager", "SP Catalog Manager", "SP Accountant"],
+			"see_paid": ["SP Admin", "SP Project Manager", "SP Catalog Manager", "SP Accountant"],
+			"see_remaining": ["SP Admin", "SP Project Manager", "SP Catalog Manager", "SP Accountant", "SP Followup All", "SP Collection Officer"],
+			"see_terms": ["SP Admin", "SP Project Manager", "SP Catalog Manager", "SP Accountant", "SP Followup All", "SP Collection Officer"],
+			"see_estimate": ["SP Admin", "SP Project Manager", "SP Catalog Manager"],
+			"see_profit": ["SP Admin"]
+		},
 		"add_photos": ["SP Admin", "SP Project Manager", "SP Contract Manager", "SP Installation Manager", "SP Installation Technician"],
 		"roles": {
 			"SP Admin": "all",
 			"SP Project Manager": "projects", "SP Contract Manager": "projects", "SP Purchase Officer": "projects",
 			"SP Installation Manager": "site", "SP Site Receiver": "site", "SP Installation Technician": "site", "SP Commissioning Programmer": "site", "SP Warranty Service": "site",
 			"SP Collection Officer": "money", "SP Accountant": "money", "SP Customer Followup": "money", "SP Followup All": "money", "SP Showroom Cashier": "money", "SP Quote Creator": "money",
-			"SP Winch Manager": "winch"
+			"SP Winch Manager": "winch",
+			"SP Catalog Manager": "none"
 		}
 	},
 	"price_lists": {

@@ -6,6 +6,11 @@ frappe.ui.form.on("SP Site Daily Log", {
 	setup(frm) {
 		// cancelling reverses its own stock entry and labour entry
 		frm.ignore_doctypes_on_cancel_all = ["Stock Entry", "Journal Entry"];
+		// the project's stages, its own ones too (30-12-2026)
+		frm.set_query("stage", "stages", () => ({
+			query: "smart_power.sp_stations.project_stages.stage_query",
+			filters: { station: frm.doc.station },
+		}));
 		frm.set_query("paid_from", () => ({
 			filters: { sp_account_kind: "Custody", is_group: 0, company: frm.doc.company },
 		}));

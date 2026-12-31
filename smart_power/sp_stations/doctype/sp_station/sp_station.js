@@ -36,6 +36,12 @@ const SP_ST_TRANSFER_ROLES = ["SP Purchase Officer", "SP Project Manager", ...SP
 frappe.ui.form.on("SP Station", {
 	refresh(frm) {
 		if (frm.is_new()) return;
+		// who has the projects screen only: a link to the record takes them there (30-12-2026)
+		if (frm.doc.__onload?.sp_projects_screen) {
+			frm.disable_form();
+			frappe.set_route("sp-projects", "project", frm.doc.name);
+			return;
+		}
 		// read-only for sales after the contract (SP-35); the banner leads the owners line
 		if (frm.doc.__onload?.sp_read_only) frm.disable_form();
 		sp_station_tabs(frm);
@@ -45,7 +51,9 @@ frappe.ui.form.on("SP Station", {
 		smart_power.site_photos(frm, "photos_html", "");
 		const admin = SP_ST_ADMIN_ROLES.some((r) => frappe.user.has_role(r));
 		// the project's screen: its account, its payments and its stages with their photos (28-12-2026)
-		frm.add_custom_button(__("The Project's Screen"), () => frappe.set_route("sp-projects", "project", frm.doc.name));
+		if ((frappe.boot.page_info || {})["sp-projects"]) {
+			frm.add_custom_button(__("The Project's Screen"), () => frappe.set_route("sp-projects", "project", frm.doc.name));
+		}
 		// the customer's folder in the database: every quote, sheet and the case's history (20-12-2026)
 		if (frm.doc.case) {
 			frm.add_custom_button(__("Customer's File"), async () => {
@@ -120,6 +128,17 @@ frappe.ui.form.on("SP Station", {
 				() => frappe.new_doc("SP Change Order", { station: frm.doc.name }),
 				__("Create")
 			);
+		}
+		// what had a place in the menu and is reached from its project now (30-12-2026)
+		if (frm.doc.status !== "Cancelled" && frappe.model.can_create("SP Site Daily Log")) {
+			frm.add_custom_button(
+				__("Site Daily Log"),
+				() => frappe.new_doc("SP Site Daily Log", { station: frm.doc.name }),
+				__("Create")
+			);
+		}
+		if ((frappe.boot.page_info || {})["sp-settings-library"]) {
+			frm.add_custom_button(__("Settings Library"), () => frappe.set_route("sp-settings-library"), __("View"));
 		}
 		// PR1 programming and the operation date, one per system (SP-97)
 		if (frm.doc.status !== "Cancelled" && frappe.model.can_create("SP Commissioning")) {
@@ -952,7 +971,7 @@ const SP_ST_RENDER = {
 				[__("Agreed"), sp_st_money(d.agreed)],
 				[__("Estimated Cost (frozen)"), `${sp_st_money(d.estimated)}${d.frozen_on ? ` <span class="text-muted small">${sp_st_date(d.frozen_on)}</span>` : ""}`],
 				[__("Actual Cost"), `${sp_st_money(d.actual)} <span class="text-muted small">${__("incl. indirect {0}", [sp_st_money(d.indirect)])}</span>`],
-				[__("Expected Profit"), profit(d.expected_profit)],
+				[__("Expected Profit"), d.expected_profit === null ? __("Its cost is not written") : profit(d.expected_profit)],
 				[__("Actual Profit"), profit(d.actual_profit)],
 			]) +
 			sp_st_h(__("Actual Cost by Source")) +

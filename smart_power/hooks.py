@@ -71,6 +71,10 @@ app_include_js = [
 	_fresh("/assets/smart_power/js/sp_send.js"),
 	# A note spoken in place of typing it, on a follow-up (27-12-2026)
 	_fresh("/assets/smart_power/js/sp_voice.js"),
+	# A task the admin gave, on its own screen and in My Tasks (30-12-2026)
+	_fresh("/assets/smart_power/js/sp_staff_task.js"),
+	# The customer's file, in «عروض الأسعار» and in his project (30-12-2026)
+	_fresh("/assets/smart_power/js/sp_customer_file.js"),
 	_fresh("/assets/smart_power/js/sp_sales.js"),
 	# «تحديث من الدرايف»: the price list from the Drive sheet (26-12-2026)
 	_fresh("/assets/smart_power/js/sp_price_sync.js"),
@@ -264,7 +268,12 @@ doc_events = {
 		"on_update": "smart_power.sp_sales.campaigns.on_lead_change",
 		"on_trash": "smart_power.sp_sales.campaigns.on_lead_change",
 	},
-	"SP Station": {"onload": "smart_power.permissions.set_read_only_banner"},
+	"SP Station": {
+		"onload": [
+			"smart_power.permissions.set_read_only_banner",
+			"smart_power.sp_stations.project_rights.on_form_load",
+		]
+	},
 	"*": {
 		**_RULE_EVENTS,
 		# a cancelled source cancels the Journal Entries it posted (SP-113)
@@ -566,6 +575,7 @@ permission_query_conditions = {
 	# a collection officer sees only the stations they collect (SP-120)
 	"SP Station": [
 		"smart_power.permissions.station_query_conditions",
+		"smart_power.sp_stations.project_rights.list_conditions",
 		"smart_power.sp_core.row_rules.query_conditions",
 	],
 	# a customer payment: its recorder, its collector and the admin (SP-35)

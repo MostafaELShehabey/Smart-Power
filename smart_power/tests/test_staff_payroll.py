@@ -98,6 +98,12 @@ class TestStaffPayroll(IntegrationTestCase):
 		doc.cancel()  # its entries go with it
 		self.assertFalse(postings(doc))
 
+	def test_the_projects_incentives_due_are_paid_with_the_salary(self):
+		with patch("smart_power.sp_stations.project_incentive.due_for", return_value=BONUS):
+			doc = self.payroll([{"employee": self.clerk, "incentives": BONUS}], submit=False)
+		self.assertEqual(doc.lines[0].net_amount, SALARY + BONUS + BONUS)
+		self.assertEqual(doc.total_incentives, BONUS + BONUS)
+
 	def test_an_employee_is_paid_once_a_month(self):
 		self.payroll([{"employee": self.clerk}])
 		with self.assertRaises(frappe.ValidationError):

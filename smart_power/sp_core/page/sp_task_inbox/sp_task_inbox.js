@@ -108,7 +108,15 @@ class SPTaskInbox {
 			)}</div>`).appendTo(this.$list);
 			return;
 		}
-		this.data.tasks.forEach((t) => this.row(t).appendTo(this.$list));
+		// the admin's tasks first, then what the system asks for
+		const staff = this.data.tasks.filter((t) => t.task_type === "Staff Task");
+		const others = this.data.tasks.filter((t) => t.task_type !== "Staff Task");
+		const title = (text, rows) =>
+			$(`<h5 class="mt-3 mb-2"></h5>`).text(`${text} (${rows.length})`).appendTo(this.$list);
+		if (staff.length) title(__("Asked of Me by the Admin"), staff);
+		staff.forEach((t) => this.row(t).appendTo(this.$list));
+		if (staff.length && others.length) title(__("Asked of Me by the System"), others);
+		others.forEach((t) => this.row(t).appendTo(this.$list));
 	}
 
 	row(t) {
@@ -135,7 +143,7 @@ class SPTaskInbox {
 			<div class="flex-grow-1">
 				<div>${high ? `<span class="indicator-pill red">${esc(__("High"))}</span> ` : ""}<b>${esc(t.subject)}</b></div>
 				<div class="text-muted small">
-					${t.assignee ? `<b>${esc(t.assignee)}</b> · ` : ""}<span class="indicator-pill gray">${esc(__(t.task_type))}</span>
+					${this.team && t.assignee ? `<b>${esc(t.assignee)}</b> · ` : ""}<span class="indicator-pill gray">${esc(__(t.task_type))}</span>
 					${esc(frappe.datetime.str_to_user(t.creation))} ${amount ? "· " + amount : ""} ${due ? "· " + due : ""} ${snoozed ? "· " + snoozed : ""}
 				</div>
 				${notes}
@@ -150,11 +158,17 @@ class SPTaskInbox {
 		}
 		if (this.team) return $row;
 		if (staff) {
-			if (t.submitted_on) {
-				$(`<span class="indicator-pill orange"></span>`).text(__("Waiting for the admin's tick")).appendTo($actions);
-			}
-			// it is commented on and finished on its own screen
-			button(__("Open the Task"), "btn-primary", () => frappe.set_route("sp-staff-tasks"));
+			sp.staff_task.mark($row.find("b").first().parent(), t);
+			$row.find(".flex-grow-1").append(sp.voice.player(t.voice_note));
+			const run = async (method, args, done) => {
+				await frappe.xcall(`${sp.staff_task.API}.${method}`, args);
+				frappe.show_alert({ message: done, indicator: "green" });
+				$(document).trigger("sp_tasks_changed");
+				await this.refresh();
+			};
+			sp.staff_task.buttons(button, t, run);
+			const said = t.comments.length ? `${__("Comments")} (${t.comments.length})` : __("Open the Task");
+			button(said, "btn-default", () => frappe.set_route("sp-staff-tasks"));
 			return $row;
 		}
 		if (this.snoozed) {

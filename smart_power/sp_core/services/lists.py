@@ -11,12 +11,13 @@ import frappe
 from frappe import _
 
 DOCTYPE = "SP List Value"
+NOT_SHOWN = ("Own Stage",)  # written in a project, for it alone (sp_stations.project_stages)
 
 
 def list_names() -> list[str]:
 	"""The list keys, in the order the X4 screen shows them."""
 	options = frappe.get_meta(DOCTYPE).get_field("list_name").options or ""
-	return [o for o in options.split("\n") if o]
+	return [o for o in options.split("\n") if o and o not in NOT_SHOWN]
 
 
 def link_filters(list_name: str) -> str:

@@ -216,8 +216,8 @@ smart_power.menu = {
 	// «مهام الموظفين» (Eng. Mohamed, 30-12-2026): a row of its own, clear to see. The admin's has the
 	// tasks of all and counts what waits for the tick; each employee's has their own not finished yet
 	staff_row() {
-		const admin = ["SP Admin", "System Manager"].some((role) => frappe.user.has_role(role));
-		const label = admin ? __("Staff Tasks") : __("Tasks Asked of Me");
+		const reviewer = ["SP Admin", "System Manager", "SP Project Manager"].some((role) => frappe.user.has_role(role));
+		const label = reviewer ? __("Staff Tasks") : __("Tasks Asked of Me");
 		return this.shortcuts(["sp-staff-tasks"], label).map((row) =>
 			row
 				.addClass("sp-menu-staff")

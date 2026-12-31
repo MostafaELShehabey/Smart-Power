@@ -714,6 +714,11 @@ def add_files(name: str, file_urls: str, doc_date: str | None = None) -> list[st
 	folder = case_archive.folder_of(frappe.get_doc(CASE, doc.sp_case))
 	if not folder:
 		frappe.throw(_("The database has no «عروض الأسعار» section."))
+	return keep_files(folder, file_urls, doc_date)
+
+
+def keep_files(folder: str, file_urls: str, doc_date: str | None = None) -> list[str]:
+	"""The files the user has just uploaded, in the customer's folder. Whoever calls it checks who adds."""
 	kept = []
 	for url in json.loads(file_urls or "[]"):
 		mine = {"file_url": url, "owner": frappe.session.user, "attached_to_name": ("is", "not set")}

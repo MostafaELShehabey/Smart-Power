@@ -134,3 +134,4 @@ smart_power.patches.followup_results
 smart_power.patches.quote_week
 smart_power.patches.projects_screen
 smart_power.patches.no_request_screen
+smart_power.patches.projects_rights

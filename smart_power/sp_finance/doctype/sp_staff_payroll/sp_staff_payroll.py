@@ -17,3 +17,8 @@ class SPStaffPayroll(SPDatedDocument):  # paid on vs entry time (SP-44)
 		from smart_power.sp_finance import staff_payroll
 
 		staff_payroll.on_submit(self)
+
+	def on_cancel(self):
+		from smart_power.sp_finance import staff_payroll
+
+		staff_payroll.on_cancel(self)

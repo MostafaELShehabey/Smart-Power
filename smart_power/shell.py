@@ -113,11 +113,6 @@ ITEM_ROLES = {
 	# the staff's payroll and the taxes' file (20-12-2026)
 	("Finance", "Staff Payroll"): ("SP HR Payroll", "SP Accountant", *ADMIN),
 	("Finance", "Tax Filings"): ("SP Tax Insurance", "SP Accountant", *ADMIN),
-	("Stations", "Contracts"): ("SP Contract Manager", "SP Project Manager", "SP Accountant", *ADMIN),
-	# qualification and compliance (RG1, SP-101)
-	("Stations", "Installed Capacity"): ("SP Regulatory Compliance", *ADMIN),
-	("Stations", "Compliance Documents"): ("SP Regulatory Compliance", *ADMIN),
-	("Stations", "Compliance Reports"): ("SP Regulatory Compliance", *ADMIN),
 	# design tools (T1, SP-65)
 	("Design and Pricing Tools", "Design Tools"): ("SP System Designer", "SP Quote Creator", *ADMIN),
 	("Design and Pricing Tools", "Template Calibration"): ADMIN,  # SP-183, it shows costs
@@ -133,6 +128,18 @@ HIDDEN_ITEMS = (
 	# «عروض الأسعار» is one screen, the quotes by year and month; its button opens this list. Not named
 	# «عروض الأسعار» too: an item is hidden by its Arabic name as well
 	("Quotes", "All Quotations"),
+	# «المشروعات» is one screen too (Eng. Mohamed, 30-12-2026): the contract, the changes, the payments and
+	# the site's days are in each project, the surveys in «عروض الأسعار», the installed kW in the total
+	("Stations", "Executed Projects"),
+	("Stations", "Site Surveys"),
+	("Stations", "Site Daily Log"),
+	("Stations", "Settings Library"),
+	("Stations", "Contracts"),
+	("Stations", "Change Orders"),
+	("Stations", "Installed Capacity"),
+	# the qualification file gets a place of its own later
+	("Stations", "Compliance Documents"),
+	("Stations", "Compliance Reports"),
 )
 
 
@@ -158,7 +165,17 @@ def visible_groups(user: str | None = None) -> dict[str, set]:
 	user = user or frappe.session.user
 	if user == "Administrator":
 		return _without_repeats({group: _hidden_in(group) for group in GROUP_ROLES})
-	return groups_for_roles(set(frappe.get_roles(user)))
+	groups = groups_for_roles(set(frappe.get_roles(user)))
+	if not _sees_projects(user):
+		groups.pop("Stations", None)
+	return groups
+
+
+def _sees_projects(user: str) -> bool:
+	"""By the admin's table (Eng. Mohamed, 30-12-2026): the roles of the group are not enough."""
+	from smart_power.sp_stations.project_rights import scope
+
+	return bool(scope(user))
 
 
 def _matrix_reads(roles: set) -> set[str]:
@@ -207,6 +224,8 @@ def apply_to_boot(bootinfo) -> None:
 	"""boot_session: keep only the groups (and items) the user works in, everywhere the desk reads
 	them: the sidebars, the dock, the app's entry set, and the shells routes open in."""
 	visible = visible_groups()
+	if "Stations" not in visible:
+		(bootinfo.get("page_info") or {}).pop("sp-projects", None)  # no buttons to it on other screens
 	hidden = set(GROUP_ROLES) - set(visible)
 	sidebars = bootinfo.get("module_sidebars") or {}
 	listed = {group: list((sidebars.get(group) or {}).get("items") or []) for group in visible}

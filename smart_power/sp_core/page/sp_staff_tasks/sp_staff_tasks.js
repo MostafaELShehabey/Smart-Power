@@ -1,5 +1,6 @@
 // «مهام الموظفين» (Eng. Mohamed, 30-12-2026): the admin gives each employee tasks, once or repeating,
-// sees who finished and who is late, and is the only one who ticks a task done. Each employee opens it
+// and with the project manager sees who finished and who is late, and says how each task went: done right
+// or not done. Each employee opens it
 // to their own tasks: says one is in progress, comments on it, and says it is finished. A task and a
 // comment may be said by voice. The rules are on the server (smart_power.sp_core.staff_tasks).
 
@@ -7,7 +8,7 @@ const SP_ST_API = "smart_power.sp_core.staff_tasks";
 const SP_ST_WEEKDAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 frappe.pages["sp-staff-tasks"].on_page_load = function (wrapper) {
-	const page = frappe.ui.make_app_page({ parent: wrapper, title: sp_st_admin() ? __("Staff Tasks") : __("Tasks Asked of Me"), single_column: true });
+	const page = frappe.ui.make_app_page({ parent: wrapper, title: sp_st_reviewer() ? __("Staff Tasks") : __("Tasks Asked of Me"), single_column: true });
 	wrapper.sp_staff_tasks = new SPStaffTasks(page);
 };
 
@@ -16,7 +17,8 @@ frappe.pages["sp-staff-tasks"].on_page_show = function (wrapper) {
 };
 
 const sp_st_admin = () => ["SP Admin", "System Manager"].some((role) => frappe.user.has_role(role));
-const sp_st_day = (value) => frappe.datetime.str_to_user(String(value).slice(0, 10)); // sp-allow-number: the date alone
+const sp_st_reviewer = () => sp_st_admin() || frappe.user.has_role("SP Project Manager");
+const sp_st_day = (value) => sp.staff_task.day(value);
 
 class SPStaffTasks {
 	constructor(page) {
@@ -34,14 +36,16 @@ class SPStaffTasks {
 	}
 
 	render() {
-		const { is_admin, waiting, open, done, rules } = this.data;
+		const { is_admin, is_reviewer, waiting, open, done, rules } = this.data;
 		this.$body.empty();
 		const task = (t) => this.task(t);
-		if (is_admin) {
+		if (is_reviewer) {
 			this.draw_people();
-			this.section(__("Finished, Waiting for Your Tick"), waiting, task, __("Nothing to check."));
+			const [own, others] = [waiting.filter((t) => t.assigned_to === this.own()), waiting.filter((t) => t.assigned_to !== this.own())];
+			this.section(__("Finished, Waiting for Your Tick"), others, task, __("Nothing to check."));
+			if (own.length) this.section(__("Finished, Waiting for the Admin"), own, task);
 			this.section(__("Not Finished Yet"), open, task, __("No open tasks."), { by_person: !this.person });
-			this.section(__("Repeating Tasks"), rules, (r) => this.rule(r), __("No repeating tasks."));
+			if (is_admin) this.section(__("Repeating Tasks"), rules, (r) => this.rule(r), __("No repeating tasks."));
 		} else {
 			this.section(__("Asked of Me"), open, task, __("No open tasks."));
 			this.section(__("Finished, Waiting for the Admin"), waiting, task, __("Nothing waits for the admin."));
@@ -49,14 +53,47 @@ class SPStaffTasks {
 		this.section(__("Done"), done, task, __("Nothing is done yet."), { closed: true });
 	}
 
+	// the project manager's own tasks are the admin's to check
+	own() {
+		return this.data.is_admin ? "" : frappe.session.user;
+	}
+
+	followed(row) {
+		return row.followed ? `👁 ${__("The project manager follows it")}` : `🔒 ${__("The project manager does not see it")}`;
+	}
+
+	// under an employee's card, for the admin: whether the project manager follows their tasks in general;
+	// under the first card, all the employees' at once
+	follow_switch(people) {
+		const on = people.every((p) => p.followed);
+		const some = !on && people.some((p) => p.followed);
+		const said = on ? __("The project manager follows") : some ? __("The project manager follows some") : __("The project manager does not see");
+		const turn = () => {
+			const followed = on ? 0 : 1;
+			this.call("set_followed", { users: people.map((p) => p.user), followed }, __("Saved"));
+		};
+		return $(`<button type="button" class="btn btn-xs ${on || some ? "btn-default" : "btn-warning"} mt-1" style="white-space: normal"></button>`)
+			.text(`${on || some ? "👁" : "🔒"} ${said}`)
+			.attr({ "aria-pressed": on, title: on ? __("Press so that they do not see them") : __("Press so that they follow them") })
+			.on("click", () => {
+				if (people.length === 1) return turn();
+				const ask = on
+					? __("Keep all the employees' tasks from the project manager?")
+					: __("Let the project manager follow all the employees' tasks?");
+				frappe.confirm(ask, turn);
+			});
+	}
+
 	// a card for each employee, with how their tasks stand: a press shows their tasks alone
 	draw_people() {
 		const { team } = this.data;
 		const sum = (key) => team.reduce((all, p) => all + (p[key] || 0), 0);
-		const all = { user: null, name: __("All Employees"), open: sum("open"), late: sum("late"), waiting: sum("waiting") };
+		const all = { user: null, name: __("All Employees"), open: sum("open"), late: sum("late"), waiting: 0 };
+		team.forEach((p) => (all.waiting += p.user === this.own() ? 0 : p.waiting || 0));
 		this.$people.empty();
 		[all, ...team].forEach((p) => {
 			const chosen = this.person === p.user;
+			const $person = $(`<div class="d-flex flex-column"></div>`).appendTo(this.$people);
 			const $card = $(`<button type="button" class="btn ${chosen ? "btn-primary" : "btn-default"}" style="min-width: 130px; padding: 10px 14px; height: auto; text-align: start"></button>`)
 				.attr("aria-pressed", chosen)
 				.append($(`<b class="d-block"></b>`).text(p.name))
@@ -64,13 +101,16 @@ class SPStaffTasks {
 					this.person = p.user;
 					this.refresh();
 				})
-				.appendTo(this.$people);
+				.appendTo($person);
 			const said = [
-				p.waiting && `✋ ${__("To tick: {0}", [p.waiting])}`,
+				p.waiting && `✋ ${p.user === this.own() ? __("Waits to Be Checked") : __("To tick: {0}", [p.waiting])}`,
 				p.late && `🚩 ${__("Late: {0}", [p.late])}`,
 				p.open ? __("Not finished: {0}", [p.open]) : !p.waiting && __("No tasks now"),
 			];
 			said.filter(Boolean).forEach((text) => $(`<span class="d-block small"></span>`).text(text).appendTo($card));
+			// a project manager's own tasks are always before them
+			const people = (p.user ? [p] : team).filter((one) => !one.is_manager);
+			if (this.data.is_admin && people.length) this.follow_switch(people).appendTo($person);
 		});
 	}
 
@@ -120,35 +160,30 @@ class SPStaffTasks {
 
 	task(t) {
 		const day = sp_st_day;
-		const { is_admin } = this.data;
+		const { is_admin, is_reviewer } = this.data;
+		// the project manager's own task: they do it, and the admin says how it went
+		const checks = is_reviewer && t.assigned_to !== this.own();
 		const $card = this.card(
 			t.subject,
 			[
-				is_admin && t.assignee,
+				is_reviewer && t.assignee,
 				`${__("Recorded On")}: ${day(t.creation)}`,
-				t.due_at && `${__("Due At")}: ${day(t.due_at)}`,
+				t.due_at && `${__("To Finish by at Most")}: ${day(t.due_at)}`,
 				t.submitted_on && `${__("Finished On")}: ${day(t.submitted_on)}`,
 				t.completed_on && `${__("Approved On")}: ${day(t.completed_on)}`,
+				t.checked_by && `${__("Checked By")}: ${t.checked_by}`,
+				is_admin && this.followed(t),
 			],
 			[["", t.description]],
 			t.priority === "High"
 		);
-		const pill = (text, colour) => $(`<span class="indicator-pill ${colour} ml-2"></span>`).text(text).appendTo($card.find(".sp-st-title"));
-		if (t.late) pill(__("Late"), "red");
-		if (!t.submitted_on && t.return_reason) pill(__("Sent Back"), "orange");
-		if (t.started_on && !t.submitted_on) pill(__("In progress since {0}", [day(t.started_on)]), "blue");
-		if (t.completed_on) pill(`✔ ${__("Done")}`, "green");
+		sp.staff_task.mark($card.find(".sp-st-title"), t);
+		const run = (...args) => this.call(...args);
 		const $text = $card.find(".flex-grow-1").append(sp.voice.player(t.voice_note));
 		t.comments.forEach((c) => this.comment(c, t).appendTo($text));
 		if (t.completed_on) return $card;
-		if (!is_admin) {
-			if (!t.submitted_on) {
-				$card.button(`✔ ${__("I Finished It")}`, "btn-primary", () => this.say(t, __("I Finished It"), "finish"));
-				if (!t.started_on) {
-					$card.button(`▶ ${__("I Am on It")}`, "btn-default", () => this.say(t, __("I Am on It"), "comment", { started: 1 }));
-				}
-			}
-			$card.button(`💬 ${__("Add a Comment")}`, "btn-default", () => this.say(t, __("Add a Comment"), "comment"));
+		if (!checks) {
+			sp.staff_task.buttons($card.button, t, run);
 			return $card;
 		}
 		$card.button(`✔ ${__("Tick Done")}`, "btn-primary", () => {
@@ -156,7 +191,15 @@ class SPStaffTasks {
 			if (t.submitted_on) return approve();
 			frappe.confirm(__("{0} has not said it is finished. Tick it done anyway?", [frappe.utils.escape_html(t.assignee)]), approve);
 		});
-		$card.button(`💬 ${__("Add a Comment")}`, "btn-default", () => this.say(t, __("Add a Comment"), "comment"));
+		$card.button(`✖ ${__("Not Done")}`, "btn-default", () =>
+			frappe.prompt(
+				{ fieldname: "reason", fieldtype: "Small Text", label: __("Why It Was Not Done"), reqd: 1 },
+				({ reason }) => this.call("close_not_done", { task: t.name, reason }, __("Closed")),
+				__("Close It, Not Done"),
+				__("Close It")
+			)
+		);
+		$card.button(`💬 ${__("Add a Comment")}`, "btn-default", () => sp.staff_task.say(t, __("Add a Comment"), run));
 		if (t.submitted_on) {
 			$card.button(__("Send Back"), "btn-default", () =>
 				frappe.prompt(
@@ -168,6 +211,7 @@ class SPStaffTasks {
 			);
 			return $card;
 		}
+		if (!is_admin) return $card;
 		$card.button(__("Edit"), "btn-default", () => this.edit_task(t));
 		$card.button(__("Cancel Task"), "btn-default", () =>
 			frappe.confirm(__("Cancel this task? It leaves the employee's list."), () =>
@@ -179,7 +223,7 @@ class SPStaffTasks {
 
 	// what the admin or the employee said on it: who, when, the words, the recording and the file
 	comment(c, t) {
-		const kinds = { "In Progress": "▶", Finished: "✔", "Sent Back": "↩", Comment: "💬" };
+		const kinds = { "In Progress": "▶", Finished: "✔", "Sent Back": "↩", Problem: "⚠", "Not Done": "✖", Comment: "💬" };
 		const $comment = $(`<div class="small mt-2" style="border-inline-start: 3px solid var(--sp-gold); padding-inline-start: 8px"></div>`);
 		$(`<div class="text-muted"></div>`)
 			.text(`${kinds[c.kind] || ""} ${c.by} · ${__(c.kind)} · ${sp_st_day(c.said_at)}`)
@@ -204,7 +248,7 @@ class SPStaffTasks {
 	rule(r) {
 		const $card = this.card(
 			r.subject,
-			[r.assignee, this.repeats(r), `${__("Recorded On")}: ${sp_st_day(r.creation)}`, r.last_made && `${__("Last Given")}: ${frappe.datetime.str_to_user(r.last_made)}`],
+			[r.assignee, this.repeats(r), `${__("Recorded On")}: ${sp_st_day(r.creation)}`, r.last_made && `${__("Last Given")}: ${frappe.datetime.str_to_user(r.last_made)}`, this.followed(r)],
 			[["", r.description]],
 			r.priority === "High"
 		);
@@ -227,6 +271,7 @@ class SPStaffTasks {
 			{ fieldname: "subject", fieldtype: "Small Text", label: __("What Is Asked For"), default: row.subject },
 			{ fieldname: "description", fieldtype: "Small Text", label: __("Details"), default: row.description },
 			{ fieldname: "priority", fieldtype: "Select", label: __("Priority"), options: this.options(["Normal", "High"]), default: row.priority || "Normal" },
+			{ fieldname: "manager_sees", fieldtype: "Select", label: __("Does the Project Manager Follow It?"), options: this.FOLLOW.map(({ value, label }) => ({ value, label: __(label) })), default: row.manager_sees || "" },
 		];
 	}
 
@@ -243,6 +288,12 @@ class SPStaffTasks {
 		return values.map((value) => ({ value, label: __(value) }));
 	}
 
+	FOLLOW = [
+		{ value: "", label: "As the employee's own setting" },
+		{ value: "Yes", label: "Yes, they see it and follow it" },
+		{ value: "No", label: "No, they do not see it" },
+	];
+
 	REPEATS = [
 		{ value: "Daily", label: "Every Day" },
 		{ value: "Weekly", label: "Every Week" },
@@ -251,6 +302,17 @@ class SPStaffTasks {
 
 	repeat_options() {
 		return this.REPEATS.map(({ value, label }) => ({ value, label: __(label) }));
+	}
+
+	// the longest a task may take: a press, with its date beside it; or a date of the admin's own
+	limits() {
+		const days = [__("Today"), __("Tomorrow"), __("In Two Days"), __("In Three Days")];
+		const date = (n) => sp_st_day(frappe.datetime.add_days(frappe.datetime.get_today(), n));
+		return [...days.map((label, n) => ({ value: String(n), label: `${label} (${date(n)})` })), { value: "date", label: __("Another Date") }];
+	}
+
+	due_date({ limit, due_date }) {
+		return limit === "date" ? due_date : frappe.datetime.add_days(frappe.datetime.get_today(), cint(limit));
 	}
 
 	add() {
@@ -267,7 +329,8 @@ class SPStaffTasks {
 				...this.what(),
 				{ fieldname: "when", fieldtype: "Section Break" },
 				{ fieldname: "repeat_every", fieldtype: "Select", label: __("Repeats"), options: [{ value: "", label: __("Once") }, ...this.repeat_options()] },
-				{ fieldname: "due_date", fieldtype: "Date", label: __("Due At"), default: frappe.datetime.get_today(), depends_on: "eval:!doc.repeat_every" },
+				{ fieldname: "limit", fieldtype: "Select", label: __("To Finish by at Most"), options: this.limits(), default: "0", depends_on: "eval:!doc.repeat_every" },
+				{ fieldname: "due_date", fieldtype: "Date", label: __("Date"), default: frappe.datetime.get_today(), depends_on: 'eval:!doc.repeat_every && doc.limit==="date"' },
 				...this.when(),
 			],
 			primary_action_label: __("Review It Before Sending"),
@@ -277,7 +340,7 @@ class SPStaffTasks {
 				await voice.stop(); // still recording: its last words are in the text first
 				values.subject = dialog.get_value("subject");
 				if (!(values.subject || "").trim() && !voice.file) return frappe.msgprint(__("Write what is asked for, or say it by voice."));
-				this.review({ ...values, users }, voice, () => dialog.hide());
+				this.review({ ...values, users, due_date: this.due_date(values) }, voice, () => dialog.hide());
 			},
 		});
 		const voice = new sp.voice.Note(dialog.get_field("subject"));
@@ -317,38 +380,15 @@ class SPStaffTasks {
 		line(__("What Is Asked For"), (values.subject || "").trim());
 		line(__("Details"), values.description);
 		if (values.repeat_every) line(__("Repeats"), this.repeats(values));
-		else line(__("Due At"), sp_st_day(values.due_date || frappe.datetime.get_today()));
+		else line(__("To Finish by at Most"), sp_st_day(values.due_date || frappe.datetime.get_today()));
+		const chosen = this.data.team.filter((p) => values.users.includes(p.user));
+		const follows = (p) => p.is_manager || (values.manager_sees ? values.manager_sees === "Yes" : p.followed);
+		const [seen, kept] = [chosen.filter(follows), chosen.filter((p) => !follows(p))];
+		const those = (people) => (kept.length && seen.length ? ` (${people.map((p) => p.name).join("، ")})` : "");
+		if (seen.length) line(__("The Project Manager"), `👁 ${__("Follows it")}${those(seen)}`);
+		if (kept.length) line(__("The Project Manager"), `🔒 ${__("Does not see it")}${those(kept)}`);
 		if (values.priority === "High") line(__("Priority"), __("High"));
 		if (voice.file) $task.append(sp.voice.player(voice.play));
-		dialog.show();
-	}
-
-	// what is said on a task, written or by voice, with a file: a comment, «in progress» or «finished»
-	say(t, title, method, args = {}) {
-		let saving = false;
-		const dialog = new frappe.ui.Dialog({
-			title,
-			fields: [
-				{ fieldname: "note", fieldtype: "Small Text", label: __("Comment") },
-				{ fieldname: "file_url", fieldtype: "Attach", label: __("File or Photo (Optional)") },
-			],
-			primary_action_label: __("Send"),
-			primary_action: async ({ file_url }) => {
-				if (saving) return;
-				saving = true;
-				try {
-					await voice.stop();
-					const note = dialog.get_value("note");
-					const url = await voice.upload_to(`${SP_ST_API}.upload_voice`);
-					await this.call(method, { task: t.name, note, file_url, voice: url, ...args }, __("Sent"));
-				} finally {
-					saving = false;
-				}
-				dialog.hide();
-			},
-		});
-		const voice = new sp.voice.Note(dialog.get_field("note"));
-		dialog.on_hide = () => voice.close();
 		dialog.show();
 	}
 
@@ -366,7 +406,7 @@ class SPStaffTasks {
 	}
 
 	edit_task(t) {
-		const due = { fieldname: "due_date", fieldtype: "Date", label: __("Due At"), default: t.due_at && String(t.due_at).slice(0, 10) }; // sp-allow-number: the date alone
+		const due = { fieldname: "due_date", fieldtype: "Date", label: __("To Finish by at Most"), default: t.due_at && String(t.due_at).slice(0, 10) }; // sp-allow-number: the date alone
 		this.edit(__("Edit"), [...this.what(t), due], "edit_task", { task: t.name });
 	}
 

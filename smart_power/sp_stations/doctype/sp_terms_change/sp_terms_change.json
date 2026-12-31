@@ -1,0 +1,85 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-30 20:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "station",
+  "agreed_on",
+  "basis",
+  "before",
+  "after"
+ ],
+ "fields": [
+  {
+   "fieldname": "station",
+   "fieldtype": "Link",
+   "label": "Station",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "options": "SP Station",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "agreed_on",
+   "fieldtype": "Date",
+   "label": "Agreed On",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "basis",
+   "fieldtype": "Small Text",
+   "label": "Based On",
+   "in_list_view": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "before",
+   "fieldtype": "Long Text",
+   "label": "The Payments Before",
+   "read_only": 1
+  },
+  {
+   "fieldname": "after",
+   "fieldtype": "Long Text",
+   "label": "The Payments After",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-30 20:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SP Stations",
+ "name": "SP Terms Change",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "SP Admin",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

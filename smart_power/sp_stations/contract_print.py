@@ -14,7 +14,8 @@ import frappe
 from frappe.utils import flt, strip_html
 
 from smart_power.sp_core.printing import ar_date, ar_words
-from smart_power.sp_quotes.quote_print import print_lines
+from smart_power.sp_quotes.quote_print import _arabic_names, print_lines
+from smart_power.sp_quotes.special_lines import service_items
 
 
 def _company() -> frappe._dict:
@@ -48,6 +49,23 @@ def _customer(doc) -> frappe._dict:
 	)
 
 
+def _lines(doc) -> list[dict]:
+	"""The contract's lines in the words of the quote the customer agreed to (Eng. Mohamed, 30-12-2026). A
+	line typed by hand is of the item «بند يدوي», whose name says nothing: its own text is printed. So is
+	every line of a quote made outside the system, which the customer has in those words."""
+	rows = [r.as_dict() for r in doc.get("items") or []]
+	of_quote = {"name": ("in", [r.get("quotation_item") for r in rows if r.get("quotation_item")] or [""])}
+	quoted = {r.name: r for r in frappe.get_all("Quotation Item", of_quote, ["name", "item_name", "parent"])}
+	for r in rows:
+		if r.get("quotation_item") in quoted:
+			r["item_name"] = quoted[r.quotation_item].item_name or r.get("item_name")
+	quote = next((r.parent for r in quoted.values()), None)
+	if quote and frappe.db.get_value("Quotation", quote, "sp_outside_pdf"):
+		return print_lines(rows, names={})
+	typed = set(service_items().values())
+	return print_lines(rows, names=_arabic_names(r.item_code for r in rows if r.item_code not in typed))
+
+
 def contract_print(doc) -> frappe._dict:
 	total = flt(doc.get("rounded_total") or doc.get("grand_total"))
 	financing = doc.get("sp_financing_type")
@@ -64,10 +82,10 @@ def contract_print(doc) -> frappe._dict:
 			else "",
 		),
 		parties=frappe._dict(company=_company(), customer=_customer(doc)),
-		lines=print_lines(doc.get("items") or []),
+		lines=_lines(doc),
 		totals=frappe._dict(
 			subtotal=flt(doc.get("total")),
-			discount=flt(doc.get("discount_amount")),
+			discount=abs(flt(doc.get("discount_amount"))),
 			total=total,
 			words=ar_words(total),
 			currency=doc.get("currency"),

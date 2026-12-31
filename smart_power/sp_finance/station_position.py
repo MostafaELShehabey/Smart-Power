@@ -117,7 +117,7 @@ def rows(filters: dict | None = None) -> list[dict]:
 				"collected": collected,
 				"cash_position": collected - owed,
 				"remaining_from_customer": flt(s.remaining_amount),
-				"expected_profit": agreed - estimated,
+				"expected_profit": agreed - estimated if estimated else None,  # no cost written yet
 				"profit": agreed - actual,
 			}
 		)

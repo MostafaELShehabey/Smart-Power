@@ -5024,7 +5024,7 @@ Open in a New Tab,افتحه في تاب جديد
 Close,اقفل
 Previous File,الملف اللي قبله
 Next File,الملف اللي بعده
-Delete the folder,امسح الفولدر
+Delete the folder,حذف الفولدر
 "With it go {0} folders and {1} files in it.","هيتمسح معاه {0} فولدر و{1} ملف جواه."
 It is empty.,الفولدر فاضي.
 Delete the folder «{0}»?,تمسح الفولدر «{0}»؟
@@ -5065,7 +5065,7 @@ You cannot upload to this section.,مش مسموح لك ترفع في القسم
 The server refused it,السيرفر رفضه
 The folder «{0}» could not be made in the database.,الفولدر «{0}» مااتعملش في قاعدة البيانات.
 "A file larger than the server takes (100 MB) stays on the Drive: the record keeps its link.","الملف الأكبر من اللي السيرفر بيقبله (100 ميجا) بيفضل على الدرايف، والسجل بيحتفظ بلينكه."
-Delete This Folder,امسح الفولدر ده
+Delete This Folder,حذف الفولدر ده
 Save on the Device,حفظ على الجهاز
 The PDF Is Ready,ملف الـ PDF جاهز
 Choose Where to Save,اختار مكان الحفظ
@@ -5659,3 +5659,175 @@ In Progress,جاري التنفيذ
 Finished,خلصت
 Comments,التعليقات
 You cannot open this file.,مش مسموحلك تفتح الملف ده.
+Only the admin or the project manager says how a task went.,الأدمن أو مدير المشروعات بس اللي بيقول المهمة تمت ولا لأ.
+Write why it was not done.,اكتب ماتمتش ليه.
+"Closed, not done: {0}: {1}",اتقفلت وماتمتش: {0}: {1}
+{0} has a problem with: {1},{0} عنده مشكلة في: {1}
+How It Went,نتيجة المهمة
+Done Right,اتعملت تمام
+Not Done,ماتمتش
+Problem,فيها مشكلة
+There Is a Problem,في مشكلة
+To Finish by at Most,تخلص بالكتير يوم
+Checked By,راجعها
+Today Is Its Last Day,آخر يوم ليها النهارده
+Why It Was Not Done,ماتمتش ليه
+"Close It, Not Done",اقفلها على إنها ماتمتش
+Close It,اقفلها
+Waits to Be Checked,خلصت ومستنية المراجعة
+Not Started Yet,لسه مابدأتش
+Tomorrow,بكرة
+In Two Days,خلال يومين
+In Three Days,خلال 3 أيام
+Another Date,تاريخ تاني
+SP Staff Task Person,متابعة مدير المشروعات لمهام موظف
+The Project Manager Follows Their Tasks,مدير المشروعات بيتابع مهامه
+The Project Manager Follows It,مدير المشروعات بيتابعها
+Empty: as the employee's own setting says.,فاضي: زي إعداد الموظف نفسه.
+The project manager follows it,مدير المشروعات بيتابعها
+The project manager does not see it,مدير المشروعات مش بيشوفها
+The project manager follows,مدير المشروعات بيتابع
+The project manager follows some,مدير المشروعات بيتابع بعضهم
+The project manager does not see,مدير المشروعات مش بيشوف
+Press so that they do not see them,دوس علشان مايشوفش مهامه
+Press so that they follow them,دوس علشان يتابع مهامه
+Keep all the employees' tasks from the project manager?,تخفي مهام كل الموظفين عن مدير المشروعات؟
+Let the project manager follow all the employees' tasks?,تخلّي مدير المشروعات يتابع مهام كل الموظفين؟
+Does the Project Manager Follow It?,مدير المشروعات يتابعها؟
+As the employee's own setting,زي إعداد الموظف
+"Yes, they see it and follow it",أيوه، يشوفها ويتابعها
+"No, they do not see it",لأ، مايشوفهاش
+Asked of Me by the Admin,مطلوب مني من الإدارة
+Asked of Me by the System,مطلوب مني في السيستم
+The Project Manager,مدير المشروعات
+Follows it,بيتابعها
+Does not see it,مش بيشوفها
+Add a Stage,إضافة مرحلة
+The Stage's Name,اسم المرحلة
+The Stage's Number,رقم المرحلة
+0 puts it before them all. Those of this number and after it move down one.,اكتب 0 لو عايزها قبل الكل. والمراحل اللي من الرقم ده وبعده بتنزل رقم.
+Write Other Stages,مراحل من تأليفي
+The Ready Stages,المراحل الجاهزة
+"The project's stages, each on a line",مراحل المشروع، كل مرحلة في سطر
+"They take the place of the ready stages. A stage with a status, photos or a payment stays.",هتيجي مكان المراحل الجاهزة. والمرحلة اللي متسجل فيها موقف أو صور أو مربوطة بدفعة بتفضل.
+The Number of the First Stage,رقم أول مرحلة
+Bring back the ready stages in their order? Your own stages that are not used yet are taken off.,أرجّع المراحل الجاهزة بترتيبها؟ المراحل اللي إنت ألفتها ولسه ما استخدمتهاش هتتشال.
+Take It Off the Project,شيلها من المشروع
+Take the stage «{0}» off this project?,أشيل مرحلة «{0}» من المشروع ده؟
+Record the Status,تسجيل الموقف
+Last Photos On,آخر صور
+The Agreed Quote,عرض السعر المتفق عليه
+The Price Analysis Sheet,شيت تحليل السعر
+"The Price Analysis, the Quotes and the Papers",تحليل السعر وعروض الأسعار والورق
+The Customer's Photos and Videos,صور وفيديوهات العميل
+Own Stage,مرحلة خاصة بالمشروع
+Taken Off the Project,اتشالت من المشروع
+Its number in the project and one; 0: by the list of the stages,رقمها في المشروع زائد واحد؛ و0 يعني بترتيب قايمة المراحل
+Only the project manager and the admin change the project's stages.,مدير المشروعات والأدمن بس اللي بيغيروا مراحل المشروع.
+"Write the stages, each on a line.",اكتب المراحل، كل مرحلة في سطر.
+These are too many stages: write each stage on a line.,المراحل دي كتير أوي: اكتب كل مرحلة في سطر.
+"This stage has photos, days of the site's log or a payment tied to it: it stays.",المرحلة دي فيها صور أو أيام في يومية الموقع أو دفعة مربوطة بيها، فمش بتتشال.
+The stage is in use,المرحلة مستخدمة
+Write the stage's name.,اكتب اسم المرحلة.
+You do not add files to this customer's file.,مش من صلاحيتك تضيف ملفات في ملف العميل ده.
+"Row {0}: choose the item, or write its name.",الصف {0}: اختار الصنف، أو اكتب اسم البند.
+Row {0}: write the name of the item.,الصف {0}: اكتب اسم البند.
+The cost cannot be below zero.,التكلفة ما ينفعش تبقى أقل من صفر.
+"Leave it empty for an item that is not in the price list, and write its name.",سيبه فاضي لو البند مش في لستة الأسعار، واكتب اسمه.
+What one unit costs us: it goes to the project's costs (the item's cost when empty).,الوحدة واقفة علينا بكام: بتنزل في تكاليف المشروع (ولو سبتها فاضية بتاخد تكلفة الصنف).
+Its cost is not written,تكلفته مش مكتوبة
+Write Its Cost,اكتب تكلفته
+What One Unit Costs Us,الوحدة واقفة علينا بكام
+"Qty {0}, sold to the customer at {1}",الكمية {0}، ومتباعة للعميل بـ {1}
+Not submitted yet: not counted,لسه ما اتأكدش: مش محسوب
+The Item's Cost,تكلفة البند
+Capacity,القدرة
+{0} kW,{0} كيلووات
+Executed of it: {0},اللي اتنفذ منها: {0}
+{0} projects have no capacity written,مشروعات قدرتها مش مكتوبة: {0}
+"Not in it, their cost is not written: {0}",مشروعات برّه الربح لأن تكلفتها مش مكتوبة: {0}
+Items without a cost: {0},بنود من غير تكلفة: {0}
+The profit shows once every item has its cost written.,الربح هيظهر أول ما تكلفة كل البنود تتكتب.
+Projects Screen,شاشة المشروعات
+Own: only the projects whose quote the user made. Empty: the screen is closed.,«بتاعته»: المشروعات اللي هو عامل عرضها بس. فاضي: الشاشة مقفولة عليه.
+Own,بتاعته
+Sees the Agreed Price,يشوف المتفق عليه
+Sees the Paid,يشوف المدفوع
+Sees the Remaining,يشوف المتبقي
+Sees the Way of Payment,يشوف طريقة الدفع
+Sees the Estimated Cost,يشوف التكلفة التقديرية
+Sees the Profit,يشوف الربح
+This project is not one of yours.,المشروع ده مش من المشروعات اللي بتفتحها.
+SP Terms Change,تعديل طريقة الدفع
+SP Project Incentive,حافز العاملين في مشروع
+SP Project Incentive Share,نصيب عامل من الحافز
+Agreed On,تاريخ الاتفاق
+Based On,بناء على
+The Payments Before,الدفعات قبل التعديل
+The Payments After,الدفعات بعد التعديل
+Only the admin changes the agreed way of payment.,طريقة الدفع المتفق عليها بيعدلها الأدمن بس.
+The project has no contract yet.,المشروع لسه مالوش عقد.
+Write what the change is based on.,اكتب التعديل ده بناء على إيه.
+The agreed way of payment was changed: {0},طريقة الدفع المتفق عليها اتعدلت: {0}
+Each payment has a date and an amount.,كل دفعة لازم يبقى ليها تاريخ ومبلغ.
+The payment of {0} is before the contract's date.,دفعة {0} قبل تاريخ العقد.
+"Two payments are on {0}: put them together, or change a date.",فيه دفعتين في نفس اليوم {0}: اجمعهم في دفعة واحدة، أو غيّر تاريخ واحدة.
+{0} is posted in the books on the payment of {1}: it is not made less.,متسجل في الحسابات {0} على دفعة {1}: ما ينفعش تقل عن كده.
+The payment of {0} has money posted on it in the books: it is not taken away.,دفعة {0} عليها فلوس متسجلة في الحسابات: ما ينفعش تتحذف.
+"The payments add up to {0}, and the agreed price is {1}.",مجموع الدفعات {0}، والمتفق عليه {1}.
+The Incentive Is,نوع الحافز
+Percent or Amount,النسبة أو المبلغ
+Incentive Amount,قيمة الحافز
+Due Since,مستحق من
+The Share Is,نوع النصيب
+Project Incentives,حوافز المشروعات
+The employee's shares of the projects the customers finished paying: written when the payroll is saved.,نصيب الموظف من المشروعات اللي عملاؤها خلصوا دفع: بيتكتب لوحده لما الكشف يتحفظ.
+Only the admin sets the incentive of a project.,حافز المشروع بيحدده الأدمن بس.
+The incentive of this project is already paid in a payroll.,حافز المشروع ده اتصرف خلاص في كشف مرتبات.
+Write the part of the profit that goes to the staff.,اكتب الجزء اللي هيروح للعاملين من الربح.
+The percent is not more than 100.,النسبة ما تزيدش عن 100.
+Choose each employee and write their share.,اختار كل موظف واكتب نصيبه.
+{0} is in the incentive twice.,{0} مكتوب في الحافز مرتين.
+The incentive is more than the expected profit: {0}.,الحافز أكبر من الربح المتوقع: {0}.
+The shares are more than the incentive itself.,مجموع الأنصبة أكبر من الحافز نفسه.
+The Estimated Costs,التكاليف التقديرية
+Set the Incentive,تحديد الحافز
+The Staff's Incentive,حافز العاملين
+No incentive is set for this project yet.,لسه ما اتحددش حافز للمشروع ده.
+{0}% of the {1},{0}% من {1}
+A Fixed Amount,مبلغ مقطوع
+Percent %,نسبة %
+Incentive,الحافز
+Known once the costs are written,هيتحسب لما التكلفة تتكتب
+Not shared out yet: {0},لسه ما اتوزعش: {0}
+Due since {0},مستحق من {0}
+Waits for the customer to pay the rest: {0},مستني العميل يدفع الباقي: {0}
+The Share,النصيب
+In the salary of {0},نزل في مرتب {0}
+Goes in the month's payroll,هينزل في مرتب الشهر
+Not due yet,لسه ما استحقش
+The part of the profit that goes to the staff,الجزء اللي هيروح للعاملين من الربح
+"Who takes it, and how much each",مين هياخده، وكل واحد كام
+Choose the Employee,اختار الموظف
+Add an Employee,إضافة موظف
+No employees are in the monthly payroll yet: add them in «Employees» first.,لسه مفيش موظفين في كشف المرتبات: ضيفهم الأول في «الموظفين».
+"It is due once the customer has paid the whole price, and is added to the salary of that month.",بيستحق أول ما العميل يدفع المبلغ كله، وبينزل على مرتب نفس الشهر.
+Delete the Incentive,حذف الحافز
+Delete the incentive of this project?,تحذف حافز المشروع ده؟
+"Edit, Put Off or Add a Payment",تعديل أو تأجيل أو إضافة دفعة
+The Changes of the Way of Payment,تعديلات طريقة الدفع
+Based on: {0},بناء على: {0}
+"Agreed on {0}, written by {1} on {2}",اتفقنا يوم {0}، وكتبه {1} يوم {2}
+It was: {0},كانت: {0}
+It became: {0},بقت: {0}
+Still to be put on a payment: {0},لسه ما اتحطش في دفعة: {0}
+More than the agreed price by {0},أكتر من المتفق عليه بـ {0}
+The payments add up to the agreed price: {0},مجموع الدفعات مظبوط على المتفق عليه: {0}
+Add a Payment,إضافة دفعة
+What is the change based on?,التعديل ده بناء على إيه؟
+For example: agreed with him in the meeting at the office,مثلًا: طبقًا للاتفاق معاه في اجتماع المكتب
+The Day of the Agreement,تاريخ الاتفاق أو الاجتماع
+No incentive is set yet: it is set at the end of each project's screen.,لسه ما اتحددش حافز: بيتحدد من آخر شاشة كل مشروع.
+Waits for the Customer to Pay,مستني العميل يدفع
+"Due, Not Paid Yet",مستحق ولسه ما اتصرفش
+Paid with the Salary,اتصرف مع المرتب

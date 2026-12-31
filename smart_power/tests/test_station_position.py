@@ -86,7 +86,7 @@ class TestStationPosition(IntegrationTestCase):
 				"agreed": 30000, "estimated_cost": 0, "actual_cost": 0,
 				"owed_to_suppliers": 0, "paid_to_suppliers": 0, "remaining_to_suppliers": 0,
 				"collected": 0, "cash_position": 0, "remaining_from_customer": 30000,
-				"expected_profit": 30000, "profit": 30000,
+				"expected_profit": 0, "profit": 30000,  # no cost written: no expected profit
 			},
 			c.name: {
 				"agreed": 50000, "estimated_cost": 35000, "actual_cost": 30000,

@@ -12,13 +12,13 @@ The estimated costs are the price analysis, frozen at the deposit, with the chan
 line really cost is written against it (SP Project Cost) when it is done, and so is a cost that was
 not in the analysis. The books' own actual cost (costing.actual_cost) is shown beside their total.
 
-Who sees what is the admin's table in Smart Power Settings, «Station Tabs by Role»: the costs by its
-Costs tab, the agreed price by Agreement, the payments by Payments (both for those who see amounts),
-the photos by «See Photos» and «Add Photos». Without amounts a stage says only that something is still
-due before it.
+Who sees which projects, and what of each, is the admin's table in Smart Power Settings, «Station Tabs by
+Role» (project_rights); the photos by its «See Photos» and «Add Photos». Without amounts a stage says only
+that something is still due before it.
 
 A stage starts once what is due before it is paid: an instalment of the contract is tied to the stage
-it is due before. To go on without it, the reason is written, and it stays on the stage.
+it is due before. To go on without it, the reason is written, and it stays on the stage. A project has the
+list's stages, or stages of its own among them or in their place (project_stages, 30-12-2026).
 """
 
 import json
@@ -30,6 +30,7 @@ from frappe import _
 from frappe.utils import cint, flt, get_fullname, getdate, today
 
 from smart_power.sp_core.search_key import key_of
+from smart_power.sp_stations import project_rights as pr
 from smart_power.sp_stations import station_tabs as st
 
 STATION, STAGE, COST, SURVEY, LOG = (
@@ -41,14 +42,18 @@ STATION, STAGE, COST, SURVEY, LOG = (
 )
 SO, ROW, PAYMENT, CHANGE_ORDER = "Sales Order", "Payment Schedule", "SP Customer Payment", "SP Change Order"
 VALUE, STAGES = "SP List Value", "Site Stage"
+OWN = "Own Stage"  # a stage written for one project, not in the list of every project
 SURVEY_STAGE = "SURVEY"
+FIRST_PLACE = 2  # sp-allow-number: the place of stage number 1, as number 0 comes before it
 STARTED, DONE, SKIPPED = "Started", "Done", "Skipped"
 STATUSES = (STARTED, DONE, SKIPPED)
 CANCELLED = "Cancelled"
+PLAN_ROLES = ("SP Project Manager", "SP Admin", "System Manager")  # who writes a project's own stages
 SEE_PHOTOS, ADD_PHOTOS = "see_photos", "add_photos"  # the columns of «Station Tabs by Role»
 READ_PTYPES = (None, "read", "select", "print", "email", "report", "export", "share")
 TERMS_ROLES = ("SP Contract Manager", "SP Project Manager", "SP Admin", "System Manager")
 ALL_ROLES = ("SP Admin", "System Manager")
+WRITTEN = ("actual_amount", "supplier_paid", "done_on", "paid_on", "note")  # of a cost's actual
 ROUNDING = 0.005  # sp-allow-number: half a piastre
 # what the browser shows in its place; anything else is only downloaded
 SHOWN = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".heic", ".mp4", ".webm", ".mov", ".m4v", ".pdf")
@@ -69,12 +74,8 @@ def photo_right(right: str, user: str | None = None) -> bool:
 
 def _rights() -> dict:
 	"""What this user sees of any project they open."""
-	tabs = st.tabs_for()
-	amounts = st.sees_amounts(frappe.new_doc(STATION))
 	return {
-		"contract": amounts and "agreement" in tabs,
-		"payments": amounts and "payments" in tabs,
-		"costs": amounts and st.COSTS in tabs,
+		**pr.rights(),
 		"photos": photo_right(SEE_PHOTOS),
 		"add_photos": photo_right(ADD_PHOTOS),
 	}
@@ -83,6 +84,8 @@ def _rights() -> dict:
 def _station(station: str):
 	doc = frappe.get_doc(STATION, station)
 	doc.check_permission("read")
+	if not pr.opens(doc):
+		frappe.throw(_("This project is not one of yours."), frappe.PermissionError)
 	return doc
 
 
@@ -151,7 +154,7 @@ def cost_lines(doc) -> list[dict]:
 		_actual(line, written.get(line["key"]))
 	for r in extras:
 		line = _line(None, {}, {"item_name": r.item_name})
-		lines.append(_actual({**line, "extra": True}, r))
+		lines.append(_actual({**line, "extra": True, "cost_open": False}, r))
 	return lines
 
 
@@ -168,6 +171,8 @@ def _line(key: str | None, r: dict, row: dict, order: str | None = None) -> dict
 		"rate": flt(r.get("cost")),
 		"estimated": flt(r.get("qty")) * flt(r.get("cost")),
 		"change_order": order,
+		# its cost is written on the project: it was added to the contract, or frozen with no cost
+		"cost_open": bool(order or not flt(r.get("cost")) or r.get("cost_written")),
 		"returned": 0.0,
 		"extra": False,
 	}
@@ -196,19 +201,36 @@ def _actual(line: dict, r) -> dict:
 		paid_on=r.get("paid_on"),
 		note=r.get("note"),
 	)
+	# sold to the customer, and no cost of any kind is written of it
+	line["bare"] = bool(
+		not line["extra"]
+		and line["actual"] is None
+		and not line["rate"]
+		and line["sold_at"]
+		and line["qty"] > ROUNDING
+	)
 	return line
 
 
 def cost_totals(lines: list) -> dict:
 	"""estimated; actual, of the lines written; expected: what the project will have cost, the
-	actual where it is written and the estimate where it is not yet."""
+	actual where it is written and the estimate where it is not yet; bare: the lines sold with no cost."""
 	return {
 		"estimated": sum(r["estimated"] for r in lines),
 		"actual": sum(flt(r["actual"]) for r in lines),
 		"expected": sum(r["estimated"] if r["actual"] is None else r["actual"] for r in lines),
 		"supplier_paid": sum(r["supplier_paid"] for r in lines),
 		"waiting": len([r for r in lines if r["actual"] is None]),
+		"bare": len([r for r in lines if r["bare"]]),
 	}
+
+
+def _profit(net: float, totals: dict, commission) -> float | None:
+	"""None while a cost is missing: what has no cost would be counted as all profit (Eng. Mohamed,
+	30-12-2026)."""
+	if totals["bare"] or not totals["expected"]:
+		return None
+	return net - totals["expected"] - flt(commission)
 
 
 def _costs(doc) -> dict:
@@ -222,7 +244,24 @@ def _costs(doc) -> dict:
 		**totals,
 		"commission": flt(doc.commission_amount),
 		"books": actual_cost(doc.name)["total"],
-		"profit": net - totals["expected"] - flt(doc.commission_amount),
+		"profit": _profit(net, totals, doc.commission_amount),
+	}
+
+
+def expected_profit(doc) -> float | None:
+	net = flt(doc.agreed_amount) - flt(doc.write_off_amount)
+	return _profit(net, cost_totals(cost_lines(doc)), doc.commission_amount)
+
+
+ESTIMATED = ("key", "item", "uom", "qty", "rate", "estimated", "change_order", "returned")
+
+
+def _estimate(doc) -> dict:
+	"""The estimated costs alone, for who does not see what the project gains."""
+	lines = [r for r in cost_lines(doc) if not r["extra"]]
+	return {
+		"lines": [{key: r[key] for key in ESTIMATED} for r in lines],
+		"estimated": sum(r["estimated"] for r in lines),
 	}
 
 
@@ -232,8 +271,20 @@ def save_cost(station: str, values: str | dict) -> str:
 	doc = _cost_writer(station)
 	values = frappe.parse_json(values)
 	key = values.get("key")
-	if key and key not in {r["key"] for r in cost_lines(doc)}:
+	line = next((r for r in cost_lines(doc) if r["key"] == key), None) if key else None
+	if key and not line:
 		frappe.throw(_("This line is not in the project's costs."))
+	if values.get("unit_cost") is not None and line and line["cost_open"]:
+		# what was added to the contract, or sold with no cost, has its estimate written here (30-12-2026)
+		from smart_power.sp_stations.change_order import set_cost
+
+		if flt(values.unit_cost) < 0:
+			frappe.throw(_("The cost cannot be below zero."))
+		order, idx = key.rsplit(":", 1)
+		set_cost(doc, order, cint(idx), flt(values.unit_cost))
+		if not line["name"] and not any(values.get(f) for f in WRITTEN):
+			_settle(doc)
+			return ""  # the estimate alone: nothing is written of the actual
 	if key:
 		name = frappe.db.get_value(COST, {"station": doc.name, "line_key": key})
 	else:
@@ -250,6 +301,7 @@ def save_cost(station: str, values: str | dict) -> str:
 	for field in ("done_on", "paid_on", "note"):
 		cost.set(field, values.get(field) or None)
 	cost.save()
+	_settle(doc)
 	return cost.name
 
 
@@ -260,6 +312,14 @@ def delete_cost(station: str, name: str) -> None:
 	if frappe.db.get_value(COST, name, "station") != doc.name:
 		frappe.throw(_("This line is not in the project's costs."))
 	frappe.delete_doc(COST, name)
+	_settle(doc)
+
+
+def _settle(doc) -> None:
+	"""The staff's incentive may be a percent of the profit."""
+	from smart_power.sp_stations.project_incentive import settle
+
+	settle(doc.name)
 
 
 def _cost_writer(station: str):
@@ -275,11 +335,17 @@ def _cost_writer(station: str):
 
 
 def _contract(doc) -> dict:
+	from smart_power.sp_stations.project_file import agreed_quote
+
 	changes = frappe.get_all(
 		CHANGE_ORDER,
 		{"station": doc.name, "docstatus": st.SUBMITTED},
 		["name", "posting_date", "reason", "delta_amount"],
 		order_by="posting_date asc, creation asc",
+	)
+	# saved and not submitted yet: neither the agreed price nor the costs have them
+	drafts = frappe.get_all(
+		CHANGE_ORDER, {"station": doc.name, "docstatus": 0}, ["name", "reason", "delta_amount"]
 	)
 	items: dict = {}
 	among = {"parent": ("in", [c.name for c in changes] or [""]), "parenttype": CHANGE_ORDER}
@@ -291,10 +357,21 @@ def _contract(doc) -> dict:
 	return {
 		"original": flt(doc.agreed_amount) - sum(flt(c.delta_amount) for c in changes),
 		"changes": changes,
+		"drafts": drafts,
 		"discount": flt(doc.write_off_amount),
 		"net": flt(doc.agreed_amount) - flt(doc.write_off_amount),
-		"pdf": st.contract_pdf_url(doc.sales_order) if doc.sales_order else None,
+		"quote": agreed_quote(doc),
 		"can_change": bool(doc.sales_order) and bool(frappe.has_permission(CHANGE_ORDER, "create")),
+	}
+
+
+def _to_collect(doc) -> dict:
+	"""What the collection needs of the payments: what remains, and to record one."""
+	return {
+		"rows": None,
+		"pending": flt(doc.pending_amount),
+		"remaining": flt(doc.remaining_amount),
+		"can_record": _can_record() and doc.status != CANCELLED,
 	}
 
 
@@ -402,7 +479,7 @@ def tie_payment(station: str, row: str, stage: str | None = None) -> None:
 	):
 		frappe.throw(_("This payment is not in the project's contract."))
 	if stage:
-		_check_stage(stage)
+		_check_stage(stage, doc.name)
 	frappe.db.set_value(ROW, row, "sp_stage", stage or None)
 	what = frappe.db.get_value(VALUE, stage, "value_ar") if stage else _("None")
 	doc.add_comment("Info", _("The payment due on {0} is before the stage: {1}").format(_due(row), what))
@@ -419,30 +496,60 @@ def _stage_list() -> list:
 	return frappe.get_all(
 		VALUE,
 		{"list_name": STAGES, "is_active": 1},
-		["name", "code", "value_ar", "value_en"],
+		["name", "code", "value_ar", "value_en", "list_name"],
 		order_by="sort_order asc, creation asc",
 	)
 
 
-def _check_stage(stage: str) -> None:
-	if frappe.db.get_value(VALUE, stage, "list_name") != STAGES:
+def _check_stage(stage: str, station: str) -> None:
+	of = frappe.db.get_value(VALUE, stage, "list_name")
+	if of == OWN and frappe.db.exists(STAGE, {"station": station, "stage": stage}):
+		return
+	if of != STAGES:
 		frappe.throw(_("Choose the stage from the list."))
 
 
+def _label(value) -> str:
+	arabic = (frappe.local.lang or "").startswith("ar")
+	return (value.value_ar if arabic else value.value_en) or value.value_ar or value.name
+
+
+def _ordered(kept: dict) -> list:
+	"""[(place, value)]: the list's stages and the project's own ones ({stage: its record}), in the project's
+	order. A place is the stage's number and one, so that a stage may be number 0; a stage with none has its
+	place in the list."""
+	values = _stage_list()
+	others = [name for name in kept if name not in {v.name for v in values}]
+	own = {"name": ("in", others or [""]), "list_name": OWN}
+	fields = ["name", "code", "value_ar", "value_en", "list_name"]
+	values += frappe.get_all(VALUE, own, fields, order_by="creation asc")
+	placed = [
+		(cint((kept.get(v.name) or {}).get("place")) or i, i, v)
+		for i, v in enumerate(values, start=FIRST_PLACE)
+	]
+	return [(place, v) for place, _i, v in sorted(placed, key=lambda p: p[:-1])]
+
+
 def _stages(doc, photos: bool) -> list[dict]:
-	"""The stages of the work in their order: where each is, its days, its note and its photos."""
+	"""The stages of the work in their order: where each is, its days, its note and its photos. One taken
+	off the project is shown again when it has photos or days of the site's log: nothing is lost."""
 	fields = ["name", "stage", "status", "started_on", "done_on", "note", "unpaid_reason"]
+	fields += ["place", "hidden", "recorded_on"]
 	kept = {r.stage: r for r in frappe.get_all(STAGE, {"station": doc.name}, fields)}
 	survey = _survey(doc)
 	logged = _logged(doc)
-	files = _files(doc) if photos else {}
-	out = []
-	arabic = (frappe.local.lang or "").startswith("ar")
-	for v in _stage_list():
+	files = _files(doc)
+	out: list = []
+	first = 0
+	for place, v in _ordered(kept):
 		mine = kept.get(v.name) or frappe._dict()
+		has = files.get(v.name, [])
+		if mine.hidden and not has and not logged.get(v.name):
+			continue
 		row = {
 			"stage": v.name,
-			"label": (v.value_ar if arabic else v.value_en) or v.value_ar or v.name,
+			"label": _label(v),
+			"own": v.list_name == OWN,
 			"doc": mine.name,
 			"status": mine.status,
 			"started_on": mine.started_on,
@@ -450,10 +557,15 @@ def _stages(doc, photos: bool) -> list[dict]:
 			"note": mine.note,
 			"unpaid_reason": mine.unpaid_reason,
 			"days": sorted(logged.get(v.name, [])),
-			"photos": [_shown(doc.name, f) for f in files.get(v.name, [])],
+			# the day of it, by itself: when it was written, and when its last photo was added
+			"recorded_on": mine.recorded_on,
+			"photos_on": max((getdate(f.creation) for f in has), default=None),
+			"photos": [_shown(doc.name, f) for f in has] if photos else [],
 		}
 		if v.code == SURVEY_STAGE and not mine.status and survey and survey.status == DONE:
 			row.update(status=DONE, done_on=survey.surveyed_at and getdate(survey.surveyed_at))
+		first = place if not out else first
+		row["number"] = len(out) + (0 if first == 1 else 1)
 		out.append(row)
 	return out
 
@@ -566,13 +678,17 @@ def _cover(stages: list, terms: list) -> None:
 		s["due"] = due if due > ROUNDING else 0.0
 
 
+def can_plan() -> bool:
+	return frappe.session.user == "Administrator" or bool(set(PLAN_ROLES) & set(frappe.get_roles()))
+
+
 def _stage_writer(station: str, stage: str):
 	doc = _station(station)
 	if not photo_right(ADD_PHOTOS):
 		frappe.throw(_("You do not write the stages of the projects."), frappe.PermissionError)
 	if doc.status == CANCELLED:
 		frappe.throw(_("Project {0} is cancelled.").format(doc.name))
-	_check_stage(stage)
+	_check_stage(stage, doc.name)
 	name = frappe.db.get_value(STAGE, {"station": doc.name, "stage": stage})
 	kept = frappe.get_doc(STAGE, name) if name else frappe.new_doc(STAGE)
 	kept.update({"station": doc.name, "stage": stage})
@@ -596,8 +712,13 @@ def save_stage(
 	day: str | None = None,
 	note: str | None = None,
 	unpaid_reason: str | None = None,
+	number: int | str | None = None,
+	label: str | None = None,
 ) -> str:
-	"""Where a stage is. It starts, or is done, when what is due before it is paid; else why not."""
+	"""Where a stage is. It starts, or is done, when what is due before it is paid; else why not.
+	`number`, `label`: its place among the project's stages, and the name of the project's own one."""
+	from smart_power.sp_stations.project_stages import arrange
+
 	doc, kept = _stage_writer(station, stage)
 	if status and status not in STATUSES:
 		frappe.throw(_("Choose the stage's status from the list."))
@@ -621,7 +742,9 @@ def save_stage(
 	else:
 		kept.started_on = kept.done_on = None
 	kept.note = (note or "").strip() or None
+	kept.recorded_on = today()
 	kept.save()
+	arrange(doc, stage, number, label)
 	return kept.name
 
 
@@ -640,14 +763,21 @@ def photos_added(station: str) -> None:
 
 @frappe.whitelist()
 def project(station: str) -> dict:
+	from smart_power.sp_stations.project_incentive import view as incentive
+	from smart_power.sp_stations.project_terms import changes
+
 	doc = _station(station)
 	rights = _rights()
 	stages = _stages(doc, rights["photos"])
 	terms = _terms(doc, stages)
 	_cover(stages, terms)
-	if not (rights["contract"] or rights["payments"]):
+	if not (rights["contract"] or rights["payments"] or rights["terms"]):
 		for s in stages:  # that something is due, not how much
 			s["due"] = bool(s["due"])
+	payments = _payments(doc) if rights["payments"] else None
+	if not payments and rights["remaining"]:
+		payments = _to_collect(doc)
+	costs = _costs(doc) if rights["costs"] else None
 	labels = st._labels([doc.financing_type])
 	mobile = frappe.db.get_value("SP Case", doc.case, "mobile") if doc.case else None
 	return {
@@ -668,10 +798,16 @@ def project(station: str) -> dict:
 		"collection_owner": st._name(doc.collection_owner),
 		"rights": rights,
 		"can_terms": bool(set(TERMS_ROLES) & set(frappe.get_roles())),
+		"can_plan": can_plan() and doc.status != CANCELLED,
+		"planned": bool(frappe.db.exists(STAGE, {"station": doc.name, "place": (">", 0)})),
 		"contract": _contract(doc) if rights["contract"] else None,
-		"payments": _payments(doc) if rights["payments"] else None,
-		"terms": terms if rights["contract"] else None,
-		"costs": _costs(doc) if rights["costs"] else None,
+		"payments": payments,
+		"terms": terms if rights["terms"] else None,
+		"terms_changes": changes(doc.name) if rights["terms"] else [],
+		"can_edit_terms": rights["admin"] and bool(doc.sales_order) and doc.status != CANCELLED,
+		"costs": costs,
+		"estimate": _estimate(doc) if rights["estimate"] and not costs else None,
+		"incentive": incentive(doc) if rights["admin"] else None,
 		"stages": stages,
 	}
 
@@ -689,6 +825,7 @@ def _year(row) -> int:
 REGISTER_FIELDS = (
 	"name",
 	"creation",
+	"case",
 	"customer_name",
 	"location_text",
 	"systems_summary",
@@ -707,30 +844,37 @@ REGISTER_FIELDS = (
 	"quotation_accepted",
 	"estimated_cost_snapshot",
 )
+EXECUTED = ("Technically closed", "Financially closed")
 TOTALS = ("agreed", "paid", "remaining", "estimated", "actual", "profit")
 
 
 def _register_rows() -> list:
 	names = frappe.get_list(STATION, pluck="name", limit_page_length=0)
-	return frappe.get_all(
+	rows = frappe.get_all(
 		STATION, {"name": ("in", names or [""])}, list(REGISTER_FIELDS), order_by="name desc"
 	)
+	return pr.mine(rows)
 
 
 @frappe.whitelist()
 def totals() -> dict:
 	"""{"years": [{"year", "projects", and the money the user sees}], "rights"}: every year in one line,
-	the newest first (Eng. Mohamed, 28-12-2026). A cancelled project is not in it."""
+	the newest first (Eng. Mohamed, 28-12-2026). A cancelled project is not in it; one whose cost is not
+	written is not in the profit, and "no_cost" counts it."""
 	rights = _rights()
 	years: dict = {}
 	for r in _register_rows():
 		if r.status == "Cancelled":
 			continue
-		year = years.setdefault(_year(r), {"year": _year(r), "projects": 0})
+		year = years.setdefault(_year(r), {"year": _year(r), "projects": 0, "kw": 0.0})
 		year["projects"] += 1
-		for key, amount in _money(r, rights).items():
+		year["kw"] += flt(r.capacity_kw_total)
+		money = _money(r, rights)
+		for key, amount in money.items():
 			if key in TOTALS:
 				year[key] = flt(year.get(key)) + flt(amount)
+		if rights["costs"]:
+			year["no_cost"] = cint(year.get("no_cost")) + (money["profit"] is None)
 	return {"years": [years[y] for y in sorted(years, reverse=True)], "rights": rights}
 
 
@@ -749,6 +893,8 @@ def register(year: int | str | None = None, search: str | None = None) -> dict:
 	else:
 		rows = [r for r in rows if _year(r) == year]
 	rights = _rights()
+	from smart_power.sp_stations.project_incentive import summary
+
 	now = _where(rows)
 	financing = st._labels(r.financing_type for r in rows)
 	months: dict = {}
@@ -763,6 +909,7 @@ def register(year: int | str | None = None, search: str | None = None) -> dict:
 				"location": r.location_text,
 				"system": r.systems_summary,
 				"kw": flt(r.capacity_kw_total),
+				"executed": r.status in EXECUTED,
 				"financing": financing.get(r.financing_type) or r.financing_type,
 				"date": day,
 				"status": r.status,
@@ -776,6 +923,7 @@ def register(year: int | str | None = None, search: str | None = None) -> dict:
 		"months": [
 			{"year": y, "month": m, "projects": months[(y, m)]} for y, m in sorted(months, reverse=True)
 		],
+		"incentives": summary([r.name for r in rows]) if rights["admin"] and not search else None,
 		"rights": rights,
 	}
 
@@ -789,31 +937,35 @@ def _money(r, rights: dict) -> dict:
 		out.update(
 			paid=flt(r.paid_amount),
 			pending=flt(r.pending_amount),
+		)
+	if rights["remaining"]:
+		out.update(
 			remaining=flt(r.remaining_amount),
 			next_due=r.next_due_date,
 			overdue=bool(r.has_overdue),
 		)
-	if rights["costs"]:
+	if rights["estimate"]:
 		totals = cost_totals(cost_lines(r))
+		out.update(estimated=totals["estimated"])
+	if rights["costs"]:
 		out.update(
-			estimated=totals["estimated"],
 			actual=totals["actual"],
-			profit=net - totals["expected"] - flt(r.commission_amount),
+			bare=totals["bare"],
+			profit=_profit(net, totals, r.commission_amount),
 		)
 	return out
 
 
 def _where(rows: list) -> dict:
 	"""{project: {"label", "status"}}: the last stage of each that was started or done."""
-	order = {v.name: (i, v) for i, v in enumerate(_stage_list())}
-	arabic = (frappe.local.lang or "").startswith("ar")
 	among = {"station": ("in", [r.name for r in rows] or [""]), "status": ("in", (STARTED, DONE))}
+	kept = frappe.get_all(STAGE, {**among, "hidden": 0}, ["station", "stage", "status", "place"])
+	order = {v.name: (place, v) for place, v in _ordered({s.stage: {} for s in kept})}
 	last: dict = {}
-	for s in frappe.get_all(STAGE, among, ["station", "stage", "status"]):
-		if s.stage in order and order[s.stage][0] >= last.get(s.station, (-1,))[0]:
-			last[s.station] = (order[s.stage][0], s)
-	out = {}
-	for name, (_i, s) in last.items():
-		v = order[s.stage][1]
-		out[name] = {"label": (v.value_ar if arabic else v.value_en) or v.value_ar, "status": s.status}
-	return out
+	for s in kept:
+		place = s.stage in order and (cint(s.place) or order[s.stage][0])
+		if place and place >= last.get(s.station, (0,))[0]:
+			last[s.station] = (place, s)
+	return {
+		name: {"label": _label(order[s.stage][1]), "status": s.status} for name, (_place, s) in last.items()
+	}

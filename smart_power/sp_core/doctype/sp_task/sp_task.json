@@ -29,8 +29,10 @@
   "started_on",
   "submitted_on",
   "return_reason",
+  "staff_result",
   "staff_comments",
-  "staff_rule"
+  "staff_rule",
+  "manager_sees"
  ],
  "fields": [
   {
@@ -176,6 +178,21 @@
    "label": "What Is Missing"
   },
   {
+   "fieldname": "staff_result",
+   "fieldtype": "Select",
+   "options": "\nDone Right\nNot Done",
+   "read_only": 1,
+   "label": "How It Went"
+  },
+  {
+   "fieldname": "manager_sees",
+   "fieldtype": "Select",
+   "options": "\nYes\nNo",
+   "read_only": 1,
+   "description": "Empty: as the employee's own setting says.",
+   "label": "The Project Manager Follows It"
+  },
+  {
    "fieldname": "staff_rule",
    "fieldtype": "Link",
    "options": "SP Staff Task Rule",
@@ -187,7 +204,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-30 14:00:00.000000",
+ "modified": "2026-12-30 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Core",
  "name": "SP Task",

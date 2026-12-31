@@ -96,4 +96,9 @@ def has_permission(doc, ptype: str | None = None, user: str | None = None) -> bo
 	user = user or frappe.session.user
 	if _sees_all(user):
 		return True
+	if doc.task_type == "Staff Task" and ptype == "read":
+		from smart_power.sp_core.staff_tasks import follows
+
+		if follows(doc, user):  # the project manager, unless the admin said not: and opens its files
+			return True
 	return user in (doc.assigned_to, doc.owner)

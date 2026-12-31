@@ -325,3 +325,12 @@ body.sp-one-menu .body-sidebar-top { flex: 0 0 auto !important; min-height: 0; }
 	.sp-viewer-bar { flex-wrap: wrap; gap: 6px; }
 	.sp-viewer-arrow { width: 40px; height: 40px; opacity: 0.7; }
 }
+
+/* the customer's file, in «عروض الأسعار» and in his project (sp_customer_file.js) */
+.sp-cust-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.sp-cust-facts span { color: var(--text-muted); }
+.sp-cust-thumb { width: 72px; text-align: center; font-size: 26px; }
+.sp-cust-thumb img { width: 64px; height: 48px; object-fit: cover; border-radius: 4px; }
+.sp-cust-dates { white-space: nowrap; font-size: 12px; line-height: 1.7; }
+.sp-cust-dates span { color: var(--text-muted); }
+.sp-cust-dates bdi { font-weight: bold; }

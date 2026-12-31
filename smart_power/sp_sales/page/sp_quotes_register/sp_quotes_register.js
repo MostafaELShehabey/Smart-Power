@@ -50,28 +50,10 @@ const SP_QR_COLOURS = {
 	Lost: "red",
 	Expired: "orange",
 };
-const SP_QR_TYPES = [
-	[/^(jpe?g|png|gif|webp|bmp|heic|svg)$/, "🖼", "Photo"],
-	[/^(mp4|webm|mov|m4v|ogv|avi|mkv|3gp)$/, "🎬", "Video Clip"],
-	[/^(mp3|amr|wav|m4a|ogg|opus|aac)$/, "🎤", "Voice Clip"],
-	[/^pdf$/, "📕", "PDF File"],
-	[/^(xlsx?|xlsm|csv)$/, "📊", "Excel Sheet"],
-	[/^docx?$/, "📘", "Word Document"],
-];
 
 // a quote's days in its row: the first ones and the last; all of them are on its own screen
 const SP_QR_DATES = 6; // sp-allow-number: lines in a row
 const SP_QR_SAID = 90; // sp-allow-number: the letters of the last follow-up shown in a row
-const SP_QR_EVENTS = {
-	Request: "Request Opened On",
-	Quote: "Quote Date",
-	Sent: "Quote Sent On",
-	Revision: "Change Asked For On",
-	Won: "Contracted On",
-	Ready: "Quote Finished On",
-	Accepted: "Accepted On",
-	Lost: "Refused On",
-};
 // where a quote is now, in words
 const SP_QR_STEPS = {
 	Making: "The quote is being made",
@@ -107,7 +89,6 @@ const sp_qr_key = (text) =>
 		.replace(/\s+/g, " ")
 		.trim()
 		.toLowerCase();
-const SP_QR_FOLLOW_UPS = ["First Follow-up", "Second Follow-up", "Third Follow-up", "Fourth Follow-up", "Fifth Follow-up"];
 
 frappe.pages[SP_QR].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({ parent: wrapper, title: __("Quotes"), single_column: true });
@@ -154,9 +135,6 @@ class SPQuotesRegister {
 			.sp-qr table td .btn { white-space: nowrap; }
 			.sp-qr table .indicator-pill { white-space: nowrap; }
 			.sp-qr-row { cursor: pointer; }
-			.sp-qr-dates { white-space: nowrap; font-size: 12px; line-height: 1.7; } /* sp-allow-number: the space between two lines */
-			.sp-qr-dates span { color: var(--text-muted); }
-			.sp-qr-dates bdi { font-weight: bold; }
 			.sp-qr-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 			.sp-qr-step bdi[dir="ltr"] { white-space: nowrap; }
 			.sp-qr-missing { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -178,10 +156,6 @@ class SPQuotesRegister {
 			.sp-qr-way .press:hover { background: #f2a23a; color: #1f4678; }
 			.sp-qr-way .refused { background: #c0392b; color: #fff; }
 			.sp-qr-heading { font-weight: bold; color: #1f4678; margin: 20px 0 8px; }
-			.sp-qr-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; }
-			.sp-qr-facts span { color: var(--text-muted); }
-			.sp-qr-thumb { width: 72px; text-align: center; font-size: 26px; }
-			.sp-qr-thumb img { width: 64px; height: 48px; object-fit: cover; border-radius: 4px; }
 		</style>`).appendTo(page.main);
 		this.$body = $(`<div class="sp-qr"></div>`).appendTo(page.main);
 		// the customer's folder of the device is uploaded while its quote is open here
@@ -416,7 +390,7 @@ class SPQuotesRegister {
 			const $tr = $("<tr></tr>").appendTo($table.find("tbody"));
 			const $customer = this.cell($tr).append(late ? "🚩 " : "", $("<b></b>").text(r.customer_name || r.name));
 			this.small($customer, r.mobile, true);
-			const $dates = $(`<div class="sp-qr-dates"></div>`).appendTo(this.cell($tr));
+			const $dates = $(`<div class="sp-cust-dates"></div>`).appendTo(this.cell($tr));
 			[
 				["Request Opened On", r.opened],
 				["Due On", r.quote_due_at && r.quote_due_at.split(" ")[0]],
@@ -555,7 +529,7 @@ class SPQuotesRegister {
 
 	// who opened the request, who made the quote and who follows it up, a line each (Eng. Mohamed, 26-12-2026)
 	people(lines) {
-		const $people = $(`<div class="sp-qr-dates"></div>`);
+		const $people = $(`<div class="sp-cust-dates"></div>`);
 		lines.forEach(([label, name]) => {
 			if (!name) return;
 			$("<div></div>")
@@ -632,30 +606,8 @@ class SPQuotesRegister {
 		return $td;
 	}
 
-	// the days of a quote in their order, a line each; `most`: how many lines, the last day always one
 	dates(events, most) {
-		const $dates = $(`<div class="sp-qr-dates"></div>`);
-		const hidden = most && events.length > most ? events.length - most + 1 : 0;
-		const lines = hidden ? [...events.slice(0, most - 2), null, ...events.slice(-1)] : events; // sp-allow-number: the last day and the line of those left out
-		lines.forEach((e) => {
-			if (!e) return $(`<div class="text-muted"></div>`).text(__("{0} more dates", [hidden])).appendTo($dates);
-			$("<div></div>")
-				.append(
-					$("<span></span>").text(`${this.event_name(e)}: `),
-					$(`<bdi dir="ltr"></bdi>`).text(frappe.datetime.str_to_user(e.date))
-				)
-				.appendTo($dates);
-		});
-		return $dates;
-	}
-
-	event_name(e) {
-		if (e.event === "Quote" && e.number > 1) return __("Version {0} of the Quote", [e.number]);
-		if (e.event === "Ready" && e.number > 1) return __("Version {0} Finished On", [e.number]);
-		if (e.event === "Sent" && e.number > 1) return __("Version {0} Sent On", [e.number]);
-		if (e.event === "Change") return __("Change No. {0} in Execution", [e.number]);
-		if (e.event !== "Follow-up") return __(SP_QR_EVENTS[e.event]);
-		return SP_QR_FOLLOW_UPS[e.number - 1] ? __(SP_QR_FOLLOW_UPS[e.number - 1]) : __("Follow-up No. {0}", [e.number]);
+		return sp.customer_file.dates(events, most);
 	}
 
 	status(q) {
@@ -784,7 +736,7 @@ class SPQuotesRegister {
 			.toggleClass("late", q.late)
 			.text(`${q.late ? "🚩 " : ""}${q.status === "Lost" ? __("Refused") : __(q.creator ? "The quote is being made" : "Nobody took it yet")}`)
 			.appendTo(this.$body);
-		const $facts = $(`<div class="sp-qr-facts"></div>`).appendTo(this.$body);
+		const $facts = $(`<div class="sp-cust-facts"></div>`).appendTo(this.$body);
 		this.fact($facts, "Request Opened On", frappe.datetime.str_to_user(q.opened));
 		this.fact($facts, "Due On", q.due && frappe.datetime.str_to_user(q.due));
 		this.fact($facts, "Request Opened By", q.opener);
@@ -815,34 +767,17 @@ class SPQuotesRegister {
 	draw_request({ request, system, can_edit }) {
 		if (!request) return;
 		this.heading(__("The Request's Data"));
-		const $facts = $(`<div class="sp-qr-facts"></div>`).appendTo(this.$body);
-		this.fact($facts, "Mobile", request.mobile, true);
-		if (!system) this.fact($facts, "Kind of Station", request.system); // a quote says it above
-		request.key_data.forEach((line) => $("<div></div>").append($("<bdi></bdi>").text(line)).appendTo($facts));
-		this.fact($facts, "Location", request.location);
-		this.fact($facts, "Payment Method", request.payment);
-		this.fact($facts, "Indicative Price", request.indicative && format_currency(request.indicative));
-		if (request.survey === "Done") this.pill("Site Survey Done", "green").appendTo($facts);
-		else if (request.site_visit_needed || request.survey) this.pill("Site Visit Needed", "orange").appendTo($facts);
+		sp.customer_file.request(this.$body, request, system); // a quote says its kind of station above
 		// what is missing matters until the quote is sent
 		if (can_edit && request.missing_fields.length) {
 			const $missing = $(`<div class="sp-qr-missing mt-2"></div>`).text(`${__("Missing Fields")}: `).appendTo(this.$body);
 			request.missing_fields.forEach((m) => $(`<span class="indicator-pill red"></span>`).text(m).appendTo($missing));
 		}
-		if (request.notes) {
-			$(`<div class="mt-2" style="white-space: pre-wrap"></div>`)
-				.append($("<b></b>").text(`${__("Request Notes")}: `), $("<bdi></bdi>").text(request.notes))
-				.appendTo(this.$body);
-		}
+		sp.customer_file.request_notes(this.$body, request);
 	}
 
 	fact($facts, label, value, ltr) {
-		if (!value) return;
-		const $value = $("<bdi></bdi>").text(value);
-		if (ltr) $value.attr("dir", "ltr");
-		$("<div></div>")
-			.append($("<span></span>").text(`${__(label)}: `), $("<b></b>").append($value))
-			.appendTo($facts);
+		sp.customer_file.fact($facts, label, value, ltr);
 	}
 
 	async edit_request(name, again) {
@@ -1099,7 +1034,7 @@ class SPQuotesRegister {
 	}
 
 	draw_facts(q) {
-		const $facts = $(`<div class="sp-qr-facts mt-3"></div>`).appendTo(this.$body);
+		const $facts = $(`<div class="sp-cust-facts mt-3"></div>`).appendTo(this.$body);
 		[
 			["Quote Total", format_currency(q.total)],
 			["Kind of Station", q.system],
@@ -1121,47 +1056,11 @@ class SPQuotesRegister {
 	draw_followups(q) {
 		if (!q.followups.length && !q.can_follow) return;
 		this.heading(__("Follow-ups"));
-		if (!q.followups.length) {
-			$(`<div class="text-muted"></div>`).text(__("No follow-up yet.")).appendTo(this.$body);
-			return;
-		}
-		const $table = this.table(["Date", "Written By", "Result", "What Was Said", "Next Follow-up"]).appendTo(this.$body);
-		q.followups.forEach((f) => {
-			const $tr = $("<tr></tr>").appendTo($table.find("tbody"));
-			this.cell($tr, frappe.datetime.str_to_user(f.when.split(" ")[0]), true);
-			this.cell($tr, f.by);
-			$("<b></b>").text(f.result).appendTo(this.cell($tr));
-			const $said = this.cell($tr);
-			$(`<bdi style="white-space: pre-wrap"></bdi>`).text(f.note).appendTo($said);
-			sp.voice.player(f.voice).appendTo($said);
-			// the day and the hour, without the seconds
-			this.cell($tr, f.next && frappe.datetime.str_to_user(f.next).replace(/(\d+:\d+):\d+/, "$1"), true);
-		});
+		sp.customer_file.followups(this.$body, q.followups);
 	}
 
 	draw_files(files) {
-		if (!files.length) {
-			$(`<div class="text-muted"></div>`).text(__("No files on this quote yet.")).appendTo(this.$body);
-			return;
-		}
-		const $table = this.table(["", "File", "Kind", "Date", ""]).appendTo(this.$body);
-		files.forEach((f) => {
-			const [, sign, type] = SP_QR_TYPES.find(([known]) => known.test(f.type)) || [null, "📄", "File"];
-			const $tr = $("<tr></tr>").appendTo($table.find("tbody"));
-			// it opens over the page (sp_viewer.js)
-			const link = () => $(`<a target="_blank" rel="noopener"></a>`).attr({ href: f.url, "data-title": f.title });
-			const $thumb = this.cell($tr).addClass("sp-qr-thumb");
-			const $sign = f.url ? link().appendTo($thumb) : $thumb;
-			if (f.thumb) $(`<img alt="">`).attr("src", f.thumb).appendTo($sign);
-			else $sign.text(sign);
-			const $title = this.cell($tr);
-			(f.url ? link().appendTo($title) : $title).append($("<bdi></bdi>").text(f.title));
-			if (f.agreed) $title.append(" ", this.status(f));
-			this.cell($tr, __(type));
-			this.cell($tr, frappe.datetime.str_to_user(f.date), true);
-			const $open = this.cell($tr);
-			if (f.url) link().addClass("btn btn-default btn-xs").text(__("Open", null, "action")).appendTo($open);
-		});
+		sp.customer_file.files(this.$body, files);
 	}
 
 	// what was added to the contract and what was taken off it while it is executed
@@ -1207,25 +1106,8 @@ class SPQuotesRegister {
 	}
 
 	add_files(name) {
-		let last = Promise.resolve();
-		new frappe.ui.FileUploader({
-			allow_multiple: true,
-			make_attachments_public: false,
-			// one after the other: the first may make the customer's folder
-			on_success: (file) => {
-				last = last
-					.then(() =>
-						frappe.call({
-							method: `${SP_QR_API}.add_files`,
-							args: { name, file_urls: JSON.stringify([file.file_url]) },
-						})
-					)
-					.then(() => {
-						frappe.show_alert({ message: __("Uploaded: {0}", [file.file_name]), indicator: "green" });
-						if (frappe.get_route()[2] === name) this.show_quote(name); // sp-allow-number: the route's quote
-					})
-					.catch(() => {}); // the server's message is shown already
-			},
+		sp.customer_file.upload(`${SP_QR_API}.add_files`, { name }, () => {
+			if (frappe.get_route()[2] === name) this.show_quote(name); // sp-allow-number: the route's quote
 		});
 	}
 }
