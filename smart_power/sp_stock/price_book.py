@@ -161,6 +161,7 @@ def ordered(tables: list, rest_by_date) -> list:
 @frappe.whitelist()
 def get_tabs() -> dict:
 	"""The tabs in their order, with how many tables each has."""
+	from smart_power.sp_core.library import is_admin
 	from smart_power.sp_stock.price_items import rights
 
 	frappe.has_permission(TABLE, "read", throw=True)
@@ -179,6 +180,7 @@ def get_tabs() -> dict:
 		# «تحديث من الدرايف»: the sheet has the cost prices (price_sync.py)
 		"can_sync": can_see_cost() and bool(frappe.has_permission("Item Price", "write")),
 		"sees_cost": can_see_cost(),
+		"can_copy": is_admin(),  # the whole list in a workbook for the laptop (price_copy.py)
 		**rights(),
 	}
 

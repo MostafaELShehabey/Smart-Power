@@ -351,6 +351,32 @@ class TestPriceBook(IntegrationTestCase):
 			self.assertTrue(made["file_name"].endswith(".pdf") and made["content"])
 			self.assertEqual(frappe.db.count(lib.FILE), files)
 
+	def test_the_admin_takes_a_full_copy_the_system_can_read(self):
+		import base64
+
+		from smart_power.sp_stock import price_copy, price_sheet
+
+		tab = make_tab("_SP PB copy: all/in one").name
+		code = make_item("SP-PB-" + frappe.generate_hash(length=6), sp_model="M-1").name
+		prices.set_price(code, BTC, 120.5)
+		prices.set_price(code, COST, 100, supplier=SUPPLIER)
+		make_table(tab, "لستة أسعار تجربة", [code], rule_btc=0.25, rule_p1=0.33, spec_columns="بار | قطر")
+		made = price_copy.full_copy()
+		self.assertTrue(made["file_name"].startswith("لستة اسعار سمارت باور - "))
+		(copied,) = [
+			t for t in price_sheet.read_book(base64.b64decode(made["content"])) if "_SP PB copy" in t["tab"]
+		]
+		(table,) = copied["tables"]
+		self.assertEqual(table["title"], "لستة أسعار تجربة")
+		self.assertEqual(table["rule"], {"btc": 0.25, "p1": 0.33})
+		(row,) = table["rows"]
+		self.assertEqual((row["model"], row["supplier"]), ("M-1", SUPPLIER))
+		self.assertEqual(row["prices"], {"btc": 120.5, "p1": 100})
+		self.assertTrue(book.get_tabs()["can_copy"])
+		frappe.set_user(self.aya)
+		self.assertFalse(book.get_tabs()["can_copy"])
+		self.assertRaises(frappe.PermissionError, price_copy.full_copy)
+
 	def test_a_tab_is_added_and_deleted_with_its_tables_on_the_list(self):
 		name = "_SP PB new tab " + frappe.generate_hash(length=6)
 		frappe.set_user(self.aya)  # the pricing manager adds a tab, and does not delete one
