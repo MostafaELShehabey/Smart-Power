@@ -345,6 +345,9 @@ class TestPriceBook(IntegrationTestCase):
 			self.assertRaises(frappe.PermissionError, book.save_print, tab, BTC, section=folder)
 			files = frappe.db.count(lib.FILE)
 			made = book.print_pdf(tab, BTC)  # on the laptop: the PDF only, nothing kept in the system
+			# the header and the footer edge to edge: Frappe's own margins are 15 mm (1-1-2027)
+			options = frappe.utils.pdf.get_chrome_pdf.call_args.args[2]
+			self.assertEqual(options, case_archive.PAPER_MARGINS)
 			self.assertTrue(made["file_name"].endswith(".pdf") and made["content"])
 			self.assertEqual(frappe.db.count(lib.FILE), files)
 

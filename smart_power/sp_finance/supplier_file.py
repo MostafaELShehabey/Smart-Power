@@ -404,7 +404,7 @@ def make(supplier: str, year: int | str | None = None) -> dict:
 	year = _year(year)
 	title = frappe.db.get_value(ledger.SUPPLIER, supplier, "supplier_name") or supplier
 	with print_language("ar"):
-		content = case_archive._pdf(page(title, year, statement(supplier, year)))
+		content = case_archive.paper_pdf(page(title, year, statement(supplier, year)))
 		name = (
 			f"{_('Supplier Statement')} {title} {year} - {case_archive._stamp(frappe.utils.now_datetime())}"
 		)

@@ -55,6 +55,10 @@ MONTHS = (
 STAMP = "%d-%m-%Y الساعة %I-%M"
 AM_PM = {"AM": "ص", "PM": "م"}
 NAVY, ORANGE = "#1f4678", "#f2a23a"
+# the margins of a page on the company's paper, as its own @page rule has them: Frappe writes its own
+# margins over the rule, 15 mm on every side unless told, which cut the footer off the page
+# (Eng. Mohamed, 1-1-2027)
+PAPER_MARGINS = {"margin-top": "0mm", "margin-right": "0mm", "margin-bottom": "27mm", "margin-left": "0mm"}
 
 
 # --- when ----------------------------------------------------------------------------------------
@@ -351,14 +355,19 @@ def _quotes(case: str) -> list:
 	)
 
 
-def _pdf(html: str) -> bytes:
+def paper_pdf(html: str) -> bytes:
+	"""A page on the company's paper as a PDF: the header and the footer edge to edge."""
+	return _pdf(html, PAPER_MARGINS)
+
+
+def _pdf(html: str, options: dict | None = None) -> bytes:
 	"""The page as a PDF, by Chromium as every print of the system: wkhtmltopdf is not installed,
 	and does not join Arabic letters."""
 	from frappe.utils.pdf import get_chrome_pdf
 
 	from smart_power.sp_core.setup.print_setup import PDF_GENERATOR
 
-	return get_chrome_pdf(None, html, {}, None, pdf_generator=PDF_GENERATOR)
+	return get_chrome_pdf(None, html, dict(options or {}), None, pdf_generator=PDF_GENERATOR)
 
 
 def _case_file(case, quotes: list, folder: str) -> str | None:

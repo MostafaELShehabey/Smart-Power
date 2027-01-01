@@ -67,7 +67,7 @@ def _made(station: str) -> tuple[str, bytes]:
 	doc = project(station)
 	with print_language("ar"):
 		title = " - ".join((_("Customer Statement"), doc.customer_name or doc.customer or doc.name))
-		content = case_archive._pdf(page(doc))
+		content = case_archive.paper_pdf(page(doc))
 	name = f"{title} - {case_archive._stamp(frappe.utils.now_datetime())}"
 	return f"{NOT_IN_A_NAME.sub('-', name)}.pdf", content
 

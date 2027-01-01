@@ -556,7 +556,7 @@ def save_print(
 	now = frappe.utils.now_datetime()
 	title = "{0} - {1}".format(name, case_archive._stamp(now)).replace("/", "-")
 	kind = case_archive.QUOTE_KIND if cint(quote) else case_archive.PLAIN_KIND
-	pdf = case_archive._pdf(page)
+	pdf = case_archive.paper_pdf(page)
 	record = case_archive._put(folder, f"{title}.pdf", pdf, kind, title, now.date())
 	if not record:  # the same PDF is in the folder already
 		digest = hashlib.md5(pdf, usedforsecurity=False).hexdigest()
@@ -587,7 +587,7 @@ def print_pdf(
 
 	name, page = _printed(tab, price, tables, rows, hide, extra, quote)
 	title = "{0} - {1}".format(name, case_archive._stamp(frappe.utils.now_datetime())).replace("/", "-")
-	return {"file_name": f"{title}.pdf", "content": base64.b64encode(case_archive._pdf(page)).decode()}
+	return {"file_name": f"{title}.pdf", "content": base64.b64encode(case_archive.paper_pdf(page)).decode()}
 
 
 def _extra(row: dict, column: str, sees_cost: bool, table: dict) -> str:
