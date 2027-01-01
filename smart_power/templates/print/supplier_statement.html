@@ -1,0 +1,77 @@
+{#- «كشف حساب المورد» (smart_power.sp_finance.supplier_file): a supplier's year, line by line, as the company's
+    own sheet: the date, the item, its price, the payment and the balance after it. The company's paper on
+    every page, edge to edge, with the page number over the footer (the print rules). Calibri bold. -#}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>{{ _("Supplier Statement") }} - {{ title | e }}</title>
+<style>
+	@page { size: A4 portrait; margin: 0 0 27mm 0; @bottom-center { content: "{{ _("Page") }} " counter(page) " {{ _("of") }} " counter(pages){% if footer %} "\A" url("{{ footer }}"){% endif %}; white-space: pre; line-height: 1.15; vertical-align: bottom; width: 210mm; font-family: Calibri, Carlito, sans-serif; font-weight: bold; font-size: 9pt; color: #1f4678; } }
+	* { box-sizing: border-box; }
+	body { margin: 0; font-family: Calibri, Carlito, sans-serif; font-weight: bold; font-size: 10.5pt; color: #1f4678; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+	.head { position: fixed; top: 0; left: 0; right: 0; }
+	.head img { width: 210mm; height: auto; display: block; }
+	table { width: 100%; border-collapse: collapse; }
+	table.page > thead > tr > td, table.page > tbody > tr > td { border: 0; padding: 0; }
+	.room { height: 33mm; }
+	.sheet { padding: 0 10mm; }
+	.date { text-align: right; margin: 1mm 0 0; }
+	h1 { text-align: center; font-size: 19pt; margin: 0 0 3mm; }
+	.rows thead { display: table-header-group; }
+	.rows tr { page-break-inside: avoid; }
+	.rows th { background: #f2a23a; }
+	.rows th, .rows td { border: 1px solid #1f4678; padding: 2px 4px; text-align: center; vertical-align: middle; }
+	.rows td.words { text-align: right; }
+	.rows .less td { background: #fdebd0; }
+	.rows .pay { color: #1e7e34; }
+	.rows .total td { background: #eef3f9; font-size: 11.5pt; }
+	.note { margin: 3mm 0 0; page-break-inside: avoid; }
+	.end { border: 2px solid #1f4678; border-radius: 6px; padding: 5px 12px; margin-top: 4mm; font-size: 14pt; page-break-inside: avoid; }
+	.end small { display: block; font-size: 12pt; }
+	bdi { white-space: nowrap; }
+</style>
+</head>
+<body>
+{%- macro num(value) %}<bdi dir="ltr">{{ amount(value) }}</bdi>{% endmacro %}
+{%- macro date(value) %}<bdi dir="ltr">{{ day(value) }}</bdi>{% endmacro %}
+<div class="head">{% if header %}<img src="{{ header }}" alt="">{% endif %}</div>
+<table class="page">
+<thead><tr><td><div class="room"></div></td></tr></thead>
+<tbody><tr><td>
+<div class="sheet">
+	<div class="date">{{ _("Date") }}: {{ date(today) }}</div>
+	<h1>{{ _("Supplier Statement") }} {{ title | e }} - {{ year }}</h1>
+	<table class="rows">
+		<thead><tr><th>{{ _("No.") }}</th><th>{{ _("Date") }}</th><th>{{ _("Description") }}</th><th>{{ _("Unit") }}</th><th>{{ _("Quantity") }}</th><th>{{ _("Unit Price") }}</th><th>{{ _("Total") }}</th><th>{{ _("Payment") }}</th><th>{{ _("Balance") }}</th></tr></thead>
+		<tbody>
+			{%- if s.carried %}
+			<tr><td></td><td></td><td class="words">{{ _("Carried from the Year Before") }}</td><td></td><td></td><td></td><td></td><td></td><td>{{ num(s.carried) }}</td></tr>
+			{%- endif %}
+			{%- for r in s.rows %}
+			<tr{% if r.amount < 0 %} class="less"{% endif %}>
+				<td>{{ r.number }}</td>
+				<td>{{ date(r.date) }}</td>
+				<td class="words{% if r.payment %} pay{% endif %}">{{ r.what | e }}</td>
+				<td>{{ (r.uom or "") | e }}</td>
+				<td>{% if r.qty is defined and r.qty is not none %}{{ num(r.qty) }}{% endif %}</td>
+				<td>{% if r.rate is defined and r.rate is not none %}{{ num(r.rate) }}{% endif %}</td>
+				<td>{% if r.amount %}{{ num(r.amount) }}{% endif %}</td>
+				<td class="pay">{% if r.payment %}{{ num(r.payment) }}{% endif %}</td>
+				<td>{{ num(r.balance) }}</td>
+			</tr>
+			{%- endfor %}
+			<tr class="total"><td colspan="6">{{ _("Total") }}</td><td>{{ num(s.opening + s.goods) }}</td><td class="pay">{{ num(s.paid) }}</td><td>{{ num(s.balance) }}</td></tr>
+		</tbody>
+	</table>
+	<div class="end">{{ _("Balance Owed to {0}").format(title) | e if s.balance >= 0 else _("Balance Owed by {0}").format(title) | e }}: {{ num(s.balance | abs) }} {{ _("Egyptian pounds") }}
+		{%- if s.balance %}
+		<small>{{ _("Only") }} {{ words(s.balance | abs) }} {{ _("no more") }}</small>
+		{%- endif %}
+	</div>
+	<div class="note">{{ _("Please review the statement and tell us of any remark.") }}</div>
+</div>
+</td></tr></tbody>
+</table>
+</body>
+</html>

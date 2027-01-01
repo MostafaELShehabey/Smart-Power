@@ -8,6 +8,7 @@
   "subject",
   "description",
   "voice_note",
+  "details_voice",
   "assigned_to",
   "priority",
   "repeat_every",
@@ -35,6 +36,12 @@
    "fieldtype": "Attach",
    "read_only": 1,
    "label": "Voice Note"
+  },
+  {
+   "fieldname": "details_voice",
+   "fieldtype": "Attach",
+   "read_only": 1,
+   "label": "Voice of the Details"
   },
   {
    "fieldname": "assigned_to",
@@ -98,7 +105,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-30 21:00:00.000000",
+ "modified": "2027-01-01 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Core",
  "name": "SP Staff Task Rule",

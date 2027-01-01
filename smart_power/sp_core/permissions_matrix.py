@@ -419,8 +419,8 @@ def clone(source: str, name: str) -> dict:
 
 @frappe.whitelist()
 def preview(role: str) -> dict:
-	"""The menu a user with only this role gets: the groups and their items, and "+ New"."""
-	from smart_power.shell import groups_for_roles, new_actions_for_roles
+	"""The menu a user with only this role gets: the groups and their items."""
+	from smart_power.shell import groups_for_roles
 
 	_admin()
 	bars = sidebars()
@@ -432,4 +432,4 @@ def preview(role: str) -> dict:
 			if i.get("type") == "Link" and i.get("label") not in hidden
 		]
 		groups.append({"group": _(group), "items": items})
-	return {"role": role, "groups": groups, "new": new_actions_for_roles({role})}
+	return {"role": role, "groups": groups}

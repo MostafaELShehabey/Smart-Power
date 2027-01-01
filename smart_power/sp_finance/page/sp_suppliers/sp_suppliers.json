@@ -1,0 +1,32 @@
+{
+ "creation": "2027-01-01 12:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "icon": "building",
+ "idx": 0,
+ "modified": "2027-01-01 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SP Finance",
+ "name": "sp-suppliers",
+ "owner": "Administrator",
+ "page_name": "sp-suppliers",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "SP Admin"
+  },
+  {
+   "role": "SP Purchase Officer"
+  },
+  {
+   "role": "SP Supplier Accounts"
+  },
+  {
+   "role": "SP Accountant"
+  }
+ ],
+ "standard": "Yes",
+ "title": "Suppliers File"
+}

@@ -34,6 +34,10 @@ class TestStaffTasks(IntegrationTestCase):
 	def give(self, **values):
 		return st.add({"users": [self.aya], "subject": "حصر الطلمبات", **values})
 
+	def done(self, user):
+		day = getdate(today())
+		return st.done(day.year, day.month, user)
+
 	def test_the_person_finishes_and_does_not_tick_it(self):
 		(name,) = self.give(description="المخزن كله")["tasks"]
 		mine = self.as_user(self.aya, inbox.my_tasks)["tasks"]
@@ -56,7 +60,7 @@ class TestStaffTasks(IntegrationTestCase):
 		self.assertIn(name, [t.name for t in st.board(self.aya)["waiting"]])
 		st.approve(name)
 		self.assertEqual(frappe.db.get_value(TASK, name, ["status", "completed_by"]), ("Done", self.admin))
-		(row,) = [t for t in st.board(self.aya)["done"] if t.name == name]
+		(row,) = [t for t in self.done(self.aya) if t.name == name]
 		self.assertEqual(row.staff_result, st.RIGHT)
 
 	def test_a_task_is_sent_back_with_what_is_missing(self):
@@ -110,7 +114,7 @@ class TestStaffTasks(IntegrationTestCase):
 		self.assertRaises(frappe.PermissionError, self.as_user, self.aya, st.close_not_done, other, "x")
 		self.assertRaises(frappe.MandatoryError, self.as_user, self.manager, st.close_not_done, other, " ")
 		self.as_user(self.manager, st.close_not_done, other, "المخزن مقفول")
-		(row,) = [t for t in st.board(self.aya)["done"] if t.name == other]
+		(row,) = [t for t in self.done(self.aya) if t.name == other]
 		self.assertEqual((row.staff_result, row.comments[-1].note), (st.NOT_DONE, "المخزن مقفول"))
 		self.assertFalse(row.late)  # closed: it is not late any more
 		# their own is the admin's to check, and giving tasks stays the admin's
@@ -122,7 +126,8 @@ class TestStaffTasks(IntegrationTestCase):
 
 	def manager_has(self, name):
 		seen = self.as_user(self.manager, st.board)
-		return name in [t.name for t in [*seen["open"], *seen["waiting"], *seen["done"]]]
+		done = self.as_user(self.manager, self.done, None)
+		return name in [t.name for t in [*seen["open"], *seen["waiting"], *done]]
 
 	def test_the_admin_says_whose_tasks_the_project_manager_follows(self):
 		(usual,), (kept,) = self.give()["tasks"], self.give(manager_sees="No")["tasks"]
@@ -215,6 +220,69 @@ class TestStaffTasks(IntegrationTestCase):
 		self.assertRaises(
 			frappe.ValidationError, self.as_user, self.aya, st.comment, made[0], voice=self.recording()
 		)
+
+	def test_the_details_said_by_voice_have_their_own_recording(self):
+		asked, details = self.recording(), self.recording()
+		made = self.give(voice=asked, details_voice=details, repeat_every=st.DAILY)
+		(rule,) = made["rules"]
+		self.assertEqual(frappe.db.get_value(RULE, rule, ["voice_note", "details_voice"]), (asked, details))
+		(name,) = self.give(voice=asked, details_voice=details)["tasks"]
+		self.assertEqual(frappe.db.get_value(TASK, name, ["voice_note", "details_voice"]), (asked, details))
+		self.assertTrue(frappe.db.exists("File", {"file_url": details, "attached_to_name": name}))
+		st.edit_task(name, {"subject": "حصر المواتير"})  # the recordings stay
+		self.assertEqual(frappe.db.get_value(TASK, name, "details_voice"), details)
+
+	def test_a_recording_is_deleted_and_the_words_stay(self):
+		url = self.recording()
+		made = st.add({"users": [self.aya, self.other], "subject": "حصر الطلمبات", "voice": url})["tasks"]
+		first, second = made
+		self.assertRaises(frappe.PermissionError, self.as_user, self.aya, st.remove_voice, first)
+		st.remove_voice(first)
+		self.assertIsNone(frappe.db.get_value(TASK, first, "voice_note"))
+		# the other person's task has it still, and then the file goes too
+		self.assertEqual(frappe.db.get_value(TASK, second, "voice_note"), url)
+		self.assertFalse(frappe.db.exists("File", {"file_url": url, "attached_to_name": first}))
+		self.assertTrue(frappe.db.exists("File", {"file_url": url, "attached_to_name": second}))
+		st.remove_voice(second)
+		self.assertFalse(frappe.db.exists("File", {"file_url": url}))
+		# a task that is in its recording only keeps it until it is written
+		(said,) = self.give(subject="", voice=self.recording())["tasks"]
+		self.assertRaises(frappe.ValidationError, st.remove_voice, said)
+
+	def test_who_recorded_a_comment_deletes_it(self):
+		(name,) = self.give()["tasks"]
+		self.as_user(self.aya, lambda: st.comment(name, "بدأت", voice=self.recording()))
+		self.as_user(self.aya, lambda: st.comment(name, voice=self.recording()))
+		written, said = frappe.get_all(st.COMMENT, {"parent": name}, pluck="name", order_by="idx asc")
+		self.assertRaises(
+			frappe.PermissionError, self.as_user, self.other, st.remove_voice, name, comment=written
+		)
+		self.as_user(self.aya, st.remove_voice, name, comment=written)
+		self.assertEqual(frappe.db.get_value(st.COMMENT, written, ["note", "voice_note"]), ("بدأت", None))
+		st.remove_voice(name, comment=said)  # nothing else in it
+		self.assertFalse(frappe.db.exists(st.COMMENT, said))
+
+	def test_what_was_done_is_kept_by_year_and_month(self):
+		old, now, others = (self.give()["tasks"][0] for _ in range(3))  # sp-allow-number: three tasks
+		for name in (old, now, others):
+			self.as_user(self.aya, st.finish, name)
+			st.approve(name)
+		frappe.db.set_value(TASK, old, "completed_on", "2026-02-28 23:30:00")
+		frappe.db.set_value(TASK, others, "assigned_to", self.other)
+
+		def names(user, *args):
+			return [t.name for t in self.as_user(user, st.done, *args)]
+
+		months = {(m["year"], m["month"]): m["count"] for m in st.board(self.aya)["done"]}
+		self.assertEqual(months[(2026, 2)], 1)
+		self.assertEqual(names(self.admin, 2026, 2, self.aya), [old])
+		self.assertEqual(names(self.admin, 2026, 3, self.aya), [])
+		day = getdate(today())
+		self.assertIn(others, names(self.admin, day.year, day.month))
+		# each has their own, whoever they ask for
+		mine = names(self.aya, day.year, day.month, self.other)
+		self.assertIn(now, mine)
+		self.assertNotIn(others, mine)
 
 	def test_the_staff_see_their_own_only_and_do_not_give_or_snooze(self):
 		(name,) = self.give()["tasks"]

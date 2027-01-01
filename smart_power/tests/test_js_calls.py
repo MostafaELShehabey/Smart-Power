@@ -1,7 +1,7 @@
 """Every server method the app's JavaScript calls exists and is whitelisted.
 
 A method without @frappe.whitelist() still passes a test that imports it in Python, and fails
-only in the browser ("+ New" was dead this way after SP-131). This reads the calls out of the
+only in the browser (a button of the menu was dead this way after SP-131). This reads the calls out of the
 JavaScript itself: frappe.call / frappe.xcall with the method written out, or built from a
 constant of the same file (`${API}.method`, the nearest one defined above the call).
 """
@@ -61,5 +61,4 @@ class TestJavaScriptCalls(IntegrationTestCase):
 	def test_the_scan_reads_the_dock_calls(self):
 		# the calls that broke: written as `${this.API}.name` in sp_shell.js
 		methods = called_methods()
-		for name in ("get_new_menu", "get_counts"):
-			self.assertIn("public/js/sp_shell.js", methods.get(f"{APP}.shell.{name}", set()))
+		self.assertIn("public/js/sp_shell.js", methods.get(f"{APP}.shell.get_counts", set()))

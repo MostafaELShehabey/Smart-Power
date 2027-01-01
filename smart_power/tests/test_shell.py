@@ -1,11 +1,11 @@
-"""The app shell (SP-37): Smart Power's dock of module-group sidebars by role, "+ New", the counts."""
+"""The app shell (SP-37): Smart Power's dock of module-group sidebars by role, and the counts."""
 
 import frappe
 from frappe.boot import get_module_sidebars
 from frappe.desk.doctype.dock.dock import resolve_dock
 from frappe.tests import IntegrationTestCase
 
-from smart_power.shell import apply_to_boot, get_counts, get_new_menu
+from smart_power.shell import apply_to_boot, get_counts
 from smart_power.sp_core.setup.role_catalogue import PROFILES
 from smart_power.tests.utils import make_user
 
@@ -77,9 +77,12 @@ class TestShell(IntegrationTestCase):
 		self.assertIn("Receive Goods", groups["Purchasing"])
 
 	def test_the_suppliers_have_their_own_menu(self):
-		# Eng. Mohamed, 26-12-2026: apart from the purchase orders and the receipts
+		# Eng. Mohamed, 26-12-2026: apart from the purchase orders and the receipts; one screen, named as
+		# its menu (1-1-2027)
 		admin = rail(make_user("sp.shell.admin@example.com", ("admin",)))
-		self.assertEqual(admin["Suppliers File"], ["Suppliers", "Supplier Ledger"])
+		self.assertEqual(admin["Suppliers File"], ["Suppliers File"])
+		amira = rail(make_user("sp.shell.amira@example.com", profile_keys("SP Projects Manager")))
+		self.assertEqual(amira["Suppliers File"], ["Suppliers File"])
 		self.assertFalse({"Suppliers", "Supplier Ledger"} & set(admin["Purchasing"]))
 
 	def test_the_call_centre_has_no_admin_or_stock_groups(self):
@@ -158,33 +161,10 @@ class TestShell(IntegrationTestCase):
 		self.assertEqual(boot.canonical_shell["Page"]["sp-library"], "Smart Power")
 
 
-class TestNewMenuAndCounts(IntegrationTestCase):
-	def menu(self, user):
-		frappe.set_user(user)
-		try:
-			return [a["key"] for a in get_new_menu()]
-		finally:
-			frappe.set_user("Administrator")
-
-	def test_new_offers_only_what_the_user_may_start(self):
-		# محمد حسين: showroom and winch (showroom sale and winch booking join when built)
-		hussein = make_user("sp.shell.hussein@example.com", profile_keys("SP Showroom and Winch"))
-		keys = self.menu(hussein)
-		self.assertIn("quote_request", keys)
-		self.assertIn("payment", keys)
-		self.assertNotIn("purchase_order", keys)
-		jaber = make_user("sp.shell.jaber@example.com", profile_keys("SP Store and Installations"))
-		self.assertFalse({"quote_request", "payment", "purchase_order"} & set(self.menu(jaber)))
-		amira = make_user("sp.shell.amira@example.com", profile_keys("SP Projects Manager"))
-		self.assertIn("purchase_order", self.menu(amira))
-
-	def test_the_dock_may_call_new_and_the_counts(self):
-		# sp_shell.js calls both over HTTP; the matrix's preview helper stays server-side
-		from smart_power.shell import new_actions_for_roles
-
-		self.assertIn(get_new_menu, frappe.whitelisted)
+class TestCounts(IntegrationTestCase):
+	def test_the_dock_may_call_the_counts(self):
+		# sp_shell.js calls them over HTTP
 		self.assertIn(get_counts, frappe.whitelisted)
-		self.assertNotIn(new_actions_for_roles, frappe.whitelisted)
 
 	def test_the_counts_follow_the_inbox(self):
 		from smart_power.sp_core.inbox import create_task

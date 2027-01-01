@@ -20,6 +20,7 @@ class SPTask(Document):
 		completed_by: DF.Link | None
 		completed_on: DF.Datetime | None
 		description: DF.SmallText | None
+		details_voice: DF.Attach | None
 		due_at: DF.Datetime | None
 		image: DF.AttachImage | None
 		priority: DF.Literal["Normal", "High"]

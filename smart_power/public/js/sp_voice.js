@@ -4,12 +4,14 @@
 //   await voice.stop()                       the recording is whole, its last words in the note
 //   await voice.upload(case)                 the recording saved on the case: its address, or nothing
 //   sp.voice.player(url) / sp.voice.html(url)   the recording where the note is shown
+//   sp.voice.box(url, remove)                the same with its buttons: download, speed, delete
 window.sp = window.sp || {};
 sp.voice = {};
 
 const SP_VOICE_BITS = 32000; // sp-allow-number: bits a second, enough for speech
 const SP_VOICE_WAIT = 2500; // sp-allow-number: milliseconds the last words are waited for
 const SP_VOICE_TICK = 500; // sp-allow-number: milliseconds between two looks at the clock
+const SP_VOICE_SPEEDS = ["0.75", "1", "1.25", "1.5", "2"];
 const SP_VOICE_KINDS = [
 	["audio/mp4", "m4a"],
 	["audio/webm", "webm"],
@@ -23,6 +25,32 @@ sp.voice.html = (url) =>
 		  )}"></audio></div>`
 		: "";
 sp.voice.player = (url) => $(sp.voice.html(url));
+
+// the recording with its own buttons under it, in place of the browser's menu: download, the speed, and
+// delete for whoever may (Eng. Mohamed, 1-1-2027)
+sp.voice.box = (url, remove) => {
+	if (!url) return $();
+	const $box = $("<div></div>").append(sp.voice.player(url));
+	const audio = $box.find("audio").attr("controlslist", "nodownload noplaybackrate")[0];
+	const $bar = $(`<div class="d-flex flex-wrap align-items-center mt-1" style="gap: 6px"></div>`).appendTo($box);
+	$(`<a class="btn btn-xs btn-default"></a>`)
+		.attr({ href: url, download: "" })
+		.text(`⬇ ${__("Download")}`)
+		.appendTo($bar);
+	const $speed = $(`<select class="btn btn-xs btn-default"></select>`)
+		.attr("aria-label", __("Speed"))
+		.on("change", () => (audio.playbackRate = flt($speed.val())))
+		.appendTo($bar);
+	SP_VOICE_SPEEDS.forEach((speed) => $("<option></option>").val(speed).text(`${__("Speed")} ${speed}×`).appendTo($speed));
+	$speed.val("1");
+	if (remove) {
+		$(`<button type="button" class="btn btn-xs btn-default text-danger"></button>`)
+			.text(`🗑 ${__("Delete")}`)
+			.on("click", () => frappe.confirm(__("Delete this recording for good? What is written stays."), remove))
+			.appendTo($bar);
+	}
+	return $box;
+};
 
 sp.voice.Note = class {
 	constructor(field) {
@@ -77,6 +105,8 @@ sp.voice.Note = class {
 		}
 		if (this.asking) return;
 		this.asking = true;
+		// one microphone: the note recorded beside this one is ended, its words kept
+		if (sp.voice.now && sp.voice.now !== this) await sp.voice.now.stop();
 		let stream;
 		try {
 			stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -107,6 +137,7 @@ sp.voice.Note = class {
 			};
 		});
 		this.recorder = recorder;
+		sp.voice.now = this;
 		this.began = Date.now();
 		recorder.start();
 		this.clock = setInterval(() => this.tell_time(), SP_VOICE_TICK);

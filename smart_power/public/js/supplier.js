@@ -5,8 +5,7 @@ frappe.ui.form.on("Supplier", {
 		const viewers = ["SP Supplier Accounts", "SP Accountant", "SP Admin", "System Manager"];
 		if (!viewers.some((role) => frappe.user.has_role(role))) return;
 		frm.add_custom_button(__("Supplier Ledger"), () => {
-			frappe.route_options = { supplier: frm.doc.name };
-			frappe.set_route("sp-supplier-ledger");
+			frappe.set_route("sp-suppliers", String(new Date().getFullYear()), frm.doc.name);
 		});
 	},
 });

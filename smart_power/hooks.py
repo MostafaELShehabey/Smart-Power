@@ -58,7 +58,7 @@ app_include_js = [
 	_fresh("/assets/smart_power/js/sp_payment.js"),
 	# A4 Transfer / deposit, from the Treasury and the holder's profile (SP-117)
 	_fresh("/assets/smart_power/js/sp_transfer.js"),
-	# App shell: "+ New" and My Tasks in the dock (SP-37)
+	# App shell: My Tasks in the dock, and one menu (SP-37)
 	_fresh("/assets/smart_power/js/sp_shell.js"),
 	# Shared form components: edit with reason, rule banner, confirm, pickers, grid (SP-44)
 	_fresh("/assets/smart_power/js/sp_ui.js"),

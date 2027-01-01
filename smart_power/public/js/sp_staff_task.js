@@ -2,6 +2,8 @@
 // tasks in «مهامي» (Eng. Mohamed, 30-12-2026). How it stands, and what the person does with it. The rules
 // are on the server (smart_power.sp_core.staff_tasks).
 //   sp.staff_task.mark($title, task)          its marks beside its title
+//   sp.staff_task.voices(task, run, rule)    the recordings of what is asked for and of its details;
+//                                             with run, the admin deletes one
 //   sp.staff_task.buttons(button, task, run)  the person's buttons. button(label, class, press);
 //                                             run(method, args, done) calls the server and draws again
 //   sp.staff_task.say(task, title, run, method, args)  a comment, written or by voice, with a file
@@ -29,6 +31,26 @@ sp.staff_task = {
 		else if (!t.submitted_on && !t.completed_on && String(t.due_at || "").startsWith(frappe.datetime.get_today())) {
 			pill(__("Today Is Its Last Day"), "orange");
 		}
+	},
+
+	admin: () => ["SP Admin", "System Manager"].some((role) => frappe.user.has_role(role)),
+
+	voices(t, run, rule = 0) {
+		const box = (field) =>
+			sp.voice.box(
+				t[field],
+				run && this.admin() && (() => run("remove_voice", { name: t.name, field, rule }, __("Deleted")))
+			);
+		if (!t.details_voice) return box("voice_note");
+		const named = (label, field) =>
+			t[field] && $(`<div class="small mt-1"></div>`).text(`🎤 ${label}:`).append(box(field));
+		return [named(__("What Is Asked For"), "voice_note"), named(__("Details"), "details_voice")].filter(Boolean);
+	},
+
+	// a comment's: deleted by the admin, or by who said it while the task is open
+	comment_voice(c, t, run) {
+		const may = this.admin() || (c.said_by === frappe.session.user && !t.completed_on);
+		return sp.voice.box(c.voice_note, may && (() => run("remove_voice", { name: t.name, comment: c.name }, __("Deleted"))));
 	},
 
 	buttons(button, t, run) {

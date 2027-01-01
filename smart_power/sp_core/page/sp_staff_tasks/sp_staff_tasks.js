@@ -36,7 +36,7 @@ class SPStaffTasks {
 	}
 
 	render() {
-		const { is_admin, is_reviewer, waiting, open, done, rules } = this.data;
+		const { is_admin, is_reviewer, waiting, open, rules } = this.data;
 		this.$body.empty();
 		const task = (t) => this.task(t);
 		if (is_reviewer) {
@@ -50,7 +50,58 @@ class SPStaffTasks {
 			this.section(__("Asked of Me"), open, task, __("No open tasks."));
 			this.section(__("Finished, Waiting for the Admin"), waiting, task, __("Nothing waits for the admin."));
 		}
-		this.section(__("Done"), done, task, __("Nothing is done yet."), { closed: true });
+		this.draw_done($("<div></div>").appendTo(this.$body));
+	}
+
+	// what was done, kept for good: a year, its months, and in a month its days, the last first
+	draw_done($in) {
+		const { done } = this.data;
+		const count = (rows) => rows.reduce((all, m) => all + m.count, 0);
+		const $title = $(`<h5 class="mt-4 mb-2" role="button" tabindex="0"></h5>`)
+			.text(`${this.done_open ? "▾" : "◂"} 🗂 ${__("Tasks That Were Done")} (${count(done)})`)
+			.attr("aria-expanded", !!this.done_open)
+			.on("click", () => {
+				this.done_open = !this.done_open;
+				this.draw_done($in.empty());
+			})
+			.appendTo($in);
+		$title.on("keydown", (e) => e.key === "Enter" && $title.trigger("click"));
+		if (!this.done_open) return;
+		if (!done.length) return $(`<div class="text-muted p-2"></div>`).text(__("Nothing was done yet.")).appendTo($in);
+		const bar = () => $(`<div class="d-flex flex-wrap mb-2" style="gap: 8px"></div>`).appendTo($in);
+		const button = ($bar, label, chosen, press) =>
+			$(`<button type="button" class="btn ${chosen ? "btn-primary" : "btn-default"}"></button>`)
+				.attr("aria-pressed", chosen)
+				.text(label)
+				.on("click", press)
+				.appendTo($bar);
+		const choose = (year, month) => () => {
+			this.done_at = { year, month };
+			this.draw_done($in.empty());
+		};
+		const at = this.done_at || {};
+		const $years = bar();
+		[...new Set(done.map((m) => m.year))].forEach((year) => {
+			const all = count(done.filter((m) => m.year === year));
+			button($years, `📁 ${year} (${all})`, year === at.year, choose(year));
+		});
+		const months = done.filter((m) => m.year === at.year);
+		if (!months.length) return;
+		const $months = bar();
+		months.forEach((m) => button($months, `${__("Month {0}", [m.month])} (${m.count})`, m.month === at.month, choose(m.year, m.month)));
+		if (months.some((m) => m.month === at.month)) this.draw_month($("<div></div>").appendTo($in), at);
+	}
+
+	async draw_month($in, { year, month }) {
+		const rows = await frappe.xcall(`${SP_ST_API}.done`, { year, month, person: this.person });
+		const days = [...new Set(rows.map((t) => String(t.completed_on).slice(0, 10)))]; // sp-allow-number: the date alone
+		days.forEach((day) => {
+			const weekday = __(moment(day).locale("en").format("dddd"));
+			$(`<div class="mt-3 mb-1" style="color: var(--sp-navy); font-weight: 700"></div>`)
+				.append("📅 ", document.createTextNode(`${weekday} `), $(`<bdi dir="ltr"></bdi>`).text(sp_st_day(day)))
+				.appendTo($in);
+			rows.filter((t) => String(t.completed_on).startsWith(day)).forEach((t) => this.task(t).appendTo($in));
+		});
 	}
 
 	// the project manager's own tasks are the admin's to check
@@ -114,9 +165,9 @@ class SPStaffTasks {
 		});
 	}
 
-	// `closed`: opens when its title is pressed. `by_person`: under each employee's name
-	section(title, rows, draw, empty, { closed, by_person } = {}) {
-		const $title = $(`<h5 class="mt-4 mb-2"></h5>`).text(`${title} (${rows.length})`).appendTo(this.$body);
+	// `by_person`: under each employee's name
+	section(title, rows, draw, empty, { by_person } = {}) {
+		$(`<h5 class="mt-4 mb-2"></h5>`).text(`${title} (${rows.length})`).appendTo(this.$body);
 		const $rows = $("<div></div>").appendTo(this.$body);
 		if (by_person && rows.length) {
 			[...new Set(rows.map((row) => row.assignee))].forEach((name) => {
@@ -125,15 +176,6 @@ class SPStaffTasks {
 			});
 		} else if (rows.length) rows.forEach((row) => draw(row).appendTo($rows));
 		else $(`<div class="text-muted p-2"></div>`).text(empty).appendTo($rows);
-		if (!closed) return;
-		const show = (open) => {
-			this.done_open = open;
-			$rows.toggle(open);
-			$title.attr("aria-expanded", open).find(".sp-st-arrow").text(open ? "▾" : "◂");
-		};
-		$title.css("cursor", "pointer").prepend(`<span class="sp-st-arrow"></span> `);
-		$title.on("click", () => show(!this.done_open));
-		show(!!this.done_open);
 	}
 
 	// a card: the title, its small line, the notes under it, and its buttons
@@ -179,7 +221,7 @@ class SPStaffTasks {
 		);
 		sp.staff_task.mark($card.find(".sp-st-title"), t);
 		const run = (...args) => this.call(...args);
-		const $text = $card.find(".flex-grow-1").append(sp.voice.player(t.voice_note));
+		const $text = $card.find(".flex-grow-1").append(sp.staff_task.voices(t, run));
 		t.comments.forEach((c) => this.comment(c, t).appendTo($text));
 		if (t.completed_on) return $card;
 		if (!checks) {
@@ -229,7 +271,7 @@ class SPStaffTasks {
 			.text(`${kinds[c.kind] || ""} ${c.by} · ${__(c.kind)} · ${sp_st_day(c.said_at)}`)
 			.appendTo($comment);
 		if (c.note) $(`<div style="white-space: pre-line"></div>`).text(c.note).appendTo($comment);
-		$comment.append(sp.voice.player(c.voice_note));
+		$comment.append(sp.staff_task.comment_voice(c, t, (...args) => this.call(...args)));
 		if (c.file) {
 			$(`<button class="btn btn-xs btn-default mt-1"></button>`)
 				.text(`📎 ${__("File")}`)
@@ -252,7 +294,7 @@ class SPStaffTasks {
 			[["", r.description]],
 			r.priority === "High"
 		);
-		$card.find(".flex-grow-1").append(sp.voice.player(r.voice_note));
+		$card.find(".flex-grow-1").append(sp.staff_task.voices(r, (...args) => this.call(...args), 1));
 		if (!r.is_active) {
 			$(`<span class="indicator-pill gray ml-2"></span>`).text(__("Stopped")).appendTo($card.find(".sp-st-title"));
 			$card.button(__("Start Again"), "btn-default", () => this.call("set_active", { rule: r.name, active: 1 }, __("Started")));
@@ -270,7 +312,7 @@ class SPStaffTasks {
 		return [
 			{ fieldname: "subject", fieldtype: "Small Text", label: __("What Is Asked For"), default: row.subject },
 			{ fieldname: "description", fieldtype: "Small Text", label: __("Details"), default: row.description },
-			{ fieldname: "priority", fieldtype: "Select", label: __("Priority"), options: this.options(["Normal", "High"]), default: row.priority || "Normal" },
+			{ fieldname: "priority", fieldtype: "Select", label: __("Priority"), options: this.options(["Normal", "High"]), default: row.priority || "Normal", description: __("High: a red mark on the task, and it comes before the others in the person's My Tasks.") },
 			{ fieldname: "manager_sees", fieldtype: "Select", label: __("Does the Project Manager Follow It?"), options: this.FOLLOW.map(({ value, label }) => ({ value, label: __(label) })), default: row.manager_sees || "" },
 		];
 	}
@@ -337,19 +379,23 @@ class SPStaffTasks {
 			primary_action: async (values) => {
 				const users = dialog.get_field("users").get_checked_options();
 				if (!users.length) return frappe.msgprint(__("Choose who does the task."));
-				await voice.stop(); // still recording: its last words are in the text first
+				// still recording: its last words are in the text first
+				await voice.stop();
+				await details.stop();
 				values.subject = dialog.get_value("subject");
+				values.description = dialog.get_value("description");
 				if (!(values.subject || "").trim() && !voice.file) return frappe.msgprint(__("Write what is asked for, or say it by voice."));
-				this.review({ ...values, users, due_date: this.due_date(values) }, voice, () => dialog.hide());
+				this.review({ ...values, users, due_date: this.due_date(values) }, { voice, details }, () => dialog.hide());
 			},
 		});
 		const voice = new sp.voice.Note(dialog.get_field("subject"));
-		dialog.on_hide = () => voice.close();
+		const details = new sp.voice.Note(dialog.get_field("description"));
+		dialog.on_hide = () => [voice, details].forEach((note) => note.close());
 		dialog.show();
 	}
 
 	// the task as it will be given, read once more: sent, or back to change something in it
-	review(values, voice, on_sent) {
+	review(values, { voice, details }, on_sent) {
 		const names = this.data.team.filter((p) => values.users.includes(p.user)).map((p) => p.name);
 		const dialog = new frappe.ui.Dialog({
 			title: __("Is the Task Right?"),
@@ -360,7 +406,8 @@ class SPStaffTasks {
 				this.sending = true;
 				try {
 					const url = await voice.upload_to(`${SP_ST_API}.upload_voice`);
-					await this.call("add", { values: { ...values, voice: url } }, __("Sent"));
+					const details_voice = await details.upload_to(`${SP_ST_API}.upload_voice`);
+					await this.call("add", { values: { ...values, voice: url, details_voice } }, __("Sent"));
 				} finally {
 					this.sending = false;
 				}
@@ -388,7 +435,7 @@ class SPStaffTasks {
 		if (seen.length) line(__("The Project Manager"), `👁 ${__("Follows it")}${those(seen)}`);
 		if (kept.length) line(__("The Project Manager"), `🔒 ${__("Does not see it")}${those(kept)}`);
 		if (values.priority === "High") line(__("Priority"), __("High"));
-		if (voice.file) $task.append(sp.voice.player(voice.play));
+		$task.append(sp.staff_task.voices({ voice_note: voice.file && voice.play, details_voice: details.file && details.play }));
 		dialog.show();
 	}
 

@@ -26,6 +26,7 @@
   "completed_on",
   "staff_section",
   "voice_note",
+  "details_voice",
   "started_on",
   "submitted_on",
   "return_reason",
@@ -152,6 +153,12 @@
    "label": "Voice Note"
   },
   {
+   "fieldname": "details_voice",
+   "fieldtype": "Attach",
+   "read_only": 1,
+   "label": "Voice of the Details"
+  },
+  {
    "fieldname": "started_on",
    "fieldtype": "Datetime",
    "read_only": 1,
@@ -204,7 +211,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-30 21:00:00.000000",
+ "modified": "2027-01-01 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "SP Core",
  "name": "SP Task",

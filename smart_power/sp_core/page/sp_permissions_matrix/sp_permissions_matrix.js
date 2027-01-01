@@ -193,8 +193,7 @@ class SPPermissionsMatrix {
 		if (!this.role) return frappe.msgprint(__("Pick a role first."));
 		const { message } = await frappe.call(`${SP_PM}.preview`, { role: this.role });
 		const groups = message.groups.map((g) => `<li><b>${frappe.utils.escape_html(g.group)}</b>: ${g.items.map(frappe.utils.escape_html).join("، ") || "—"}</li>`).join("");
-		const add = message.new.map(frappe.utils.escape_html).join("، ") || "—";
-		frappe.msgprint({ title: __("Menu of {0}", [__(this.role)]), message: `<ul>${groups}</ul><p><b>${__("+ New")}</b>: ${add}</p>` });
+		frappe.msgprint({ title: __("Menu of {0}", [__(this.role)]), message: `<ul>${groups}</ul>` });
 	}
 }
 
