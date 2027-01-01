@@ -1,6 +1,7 @@
 """«المشروعات»: a project's costs, terms, stages and photos, and who sees what (28-12-2026)."""
 
 import json
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -13,6 +14,7 @@ from smart_power.sp_stations import project_board as pb
 from smart_power.sp_stations import project_file as pf
 from smart_power.sp_stations import project_incentive as pi
 from smart_power.sp_stations import project_stages as ps
+from smart_power.sp_stations import project_statement as statement
 from smart_power.sp_stations import project_terms as pt
 from smart_power.sp_stations import station_tabs as st
 from smart_power.sp_stations.contract import make_contract
@@ -276,6 +278,38 @@ class TestProjectBoard(IntegrationTestCase):
 		self.assertEqual(pi.due_for(one, today()), 2000)
 		self.as_user(self.admin, pi.remove, self.station.name)
 		self.assertFalse(self.project(self.admin)["incentive"]["set"])
+
+	def test_the_customers_statement(self):
+		"""Eng. Mohamed, 1-1-2027: the agreed price, the way of payment, the payments and what remains."""
+		said = self.as_user(self.camelia, lambda: statement.figures(statement.project(self.station.name)))
+		self.assertEqual((said["agreed"], said["paid"], said["remaining"]), (200000, 100000, 100000))
+		self.assertEqual([(t["amount"], t["left"]) for t in said["terms"]], [(100000, 0), (100000, 100000)])
+		self.assertEqual(said["next"]["name"], said["terms"][1]["name"])
+		self.assertEqual(sum(r["amount"] for r in said["rows"]), said["paid"])
+		self.assertEqual(said["rows"][-1]["left"], said["remaining"])
+		paper = statement.page(self.station)
+		self.assertIn("100,000", paper)
+		self.assertNotIn("160,000", paper)  # never the cost
+		for user, sees in (
+			(self.admin, True),
+			(self.amira, True),
+			(self.camelia, True),
+			(self.mostafa, False),
+		):
+			self.assertEqual(self.project(user)["can_statement"], sees, user)
+		for user in (self.mostafa, self.maha):
+			with self.assertRaises(frappe.PermissionError):
+				self.as_user(user, statement.project, self.station.name)
+		# a payment not confirmed is said apart, and a name with a slash in it is a good file name
+		rows = [
+			frappe._dict(status="Pending", amount=500, work_date=today(), method="Cash", third_party=None),
+			frappe._dict(status="Rejected", amount=700, work_date=today(), method="Cash", third_party=None),
+		]
+		self.assertEqual([r["amount"] for r in statement._waiting(rows)], [500])
+		frappe.db.set_value("SP Station", self.station.name, "customer_name", "A/B")
+		with patch("smart_power.sp_sales.case_archive._pdf", return_value=b"%PDF"):
+			made = self.as_user(self.camelia, statement.make, self.station.name)
+		self.assertIn("A-B", made["file_name"])
 
 	def test_the_register_sends_each_what_they_see(self):
 		def mine(user):

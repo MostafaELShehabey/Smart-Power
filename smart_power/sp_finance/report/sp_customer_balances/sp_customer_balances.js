@@ -26,13 +26,8 @@ frappe.query_reports["SP Customer Balances"] = {
 		if (column.fieldname === "statement") {
 			if (!data || !data.station) return "";
 			const url = frappe.urllib.get_full_url(
-				"/printview?" +
-					new URLSearchParams({
-						doctype: "SP Station",
-						name: data.station,
-						format: "SP Customer Statement",
-						_lang: "ar",
-					}).toString(),
+				"/api/method/smart_power.sp_stations.project_statement.pdf?" +
+					new URLSearchParams({ station: data.station }).toString(),
 			);
 			return `<a href="${url}" target="_blank">${__("Print")}</a>`;
 		}

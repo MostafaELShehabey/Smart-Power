@@ -7,7 +7,8 @@
 // in its list (Eng. Mohamed, 21-12-2026), the keyboard's too, and Esc closes. A press with Ctrl, or the
 // middle button, still opens a new tab; «Download» gives the file itself, to change it in Excel.
 //
-//     sp.view_files([{title, url, type}], at)      a link to a file does it by itself: data-title names it
+//     sp.view_files([{title, url, type}], at)      a link to a file does it by itself: data-title names it;
+//                                                  actions: [[label, press]], buttons of the file's own
 frappe.provide("sp");
 
 sp.viewer = {
@@ -51,6 +52,14 @@ sp.viewer = {
 		const at = list.findIndex((f) => f.url === file.url);
 		if (at < 0) sp.view_files([file], 0);
 		else sp.view_files(list, at);
+	},
+
+	// the PDF on the screen; a phone shows it in a tab of its own, and prints it from there
+	print($viewer, url) {
+		const frame = $viewer.find(".sp-viewer-body iframe")[0];
+		if (!frame || sp.on_phone()) return window.open(url, "_blank");
+		frame.contentWindow.focus();
+		frame.contentWindow.print();
 	},
 
 	close() {
@@ -169,6 +178,13 @@ sp.view_files = function (list, at = 0) {
 		// in a new tab the browser would download a sheet
 		$viewer.find(".sp-viewer-tab").attr("href", file.url).toggle(!page);
 		$viewer.find(".sp-viewer-download").attr({ href: file.url, download: `${file.title.replace(new RegExp(`\\.${type}$`, "i"), "")}.${type}` });
+		$viewer.find(".sp-viewer-do").remove();
+		(file.actions || []).forEach(([label, press]) =>
+			$(`<button type="button" class="btn btn-sm btn-primary sp-viewer-do"></button>`)
+				.text(label)
+				.on("click", () => press($viewer))
+				.insertBefore($viewer.find(".sp-viewer-tab"))
+		);
 		$viewer.find(".sp-viewer-prev").prop("disabled", at === 0);
 		$viewer.find(".sp-viewer-next").prop("disabled", at === list.length - 1);
 		$viewer.toggleClass("alone", list.length === 1);

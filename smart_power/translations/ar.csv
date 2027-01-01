@@ -5831,3 +5831,29 @@ No incentive is set yet: it is set at the end of each project's screen.,لسه �
 Waits for the Customer to Pay,مستني العميل يدفع
 "Due, Not Paid Yet",مستحق ولسه ما اتصرفش
 Paid with the Salary,اتصرف مع المرتب
+You do not see the money of this project.,أنت لا ترى حسابات هذا المشروع.
+Earlier Payments,دفعات سابقة
+Other Payments and Settlements,دفعات وتسويات أخرى
+"Under review, not counted yet",تحت المراجعة ولم يُحسب ضمن المدفوع بعد
+"Paid directly to {0}, not counted above",سُدد مباشرة إلى {0} ولم يُحسب ضمن المدفوع أعلاه
+Settled,تم السداد
+Settled in Part,سُدد جزء منها
+Past Its Date,تجاوزت موعدها
+Not Settled Yet,لم تُسدد بعد
+Project No.,رقم المشروع
+Egyptian pounds,جنيه مصري
+Paid Amount,المبلغ المدفوع
+Remaining Amount,المبلغ المتبقي
+Contract Value,قيمة التعاقد
+Added to the Contract,إضافة على التعاقد
+Taken off the Contract,خصم من التعاقد
+Settled of It,المسدد منها
+before {0},قبل {0}
+Payments Received,الدفعات المسددة
+Remaining after It,المتبقي بعدها
+Down Payment,دفعة مقدمة
+Next Payment,الدفعة القادمة
+The whole amount is settled. Thank you for your trust.,تم سداد كامل المبلغ. شكرًا لثقتكم.
+Please review the statement and tell us of any remark.,برجاء مراجعة الكشف وإبلاغنا بأي ملاحظات.
+Send to the Customer,إرسال للعميل
+Payment Now Due,الدفعة المستحقة

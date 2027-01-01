@@ -2,7 +2,7 @@
 
 Each row is the station's money chips (SP-73) plus overdue and Agri Bank advances; the figures
 are the station's own, so the totals match the chips. A collection officer sees only their
-stations. The Statement link prints the station's statement (SP Customer Statement).
+stations. The Statement link prints the station's statement (sp_stations.project_statement).
 """
 
 import frappe
