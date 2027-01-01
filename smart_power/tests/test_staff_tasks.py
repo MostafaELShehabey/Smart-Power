@@ -243,6 +243,7 @@ class TestStaffTasks(IntegrationTestCase):
 		made = self.give(voice=asked, details_voice=details, repeat_every=st.DAILY)
 		(rule,) = made["rules"]
 		self.assertEqual(frappe.db.get_value(RULE, rule, ["voice_note", "details_voice"]), (asked, details))
+		asked, details = self.recording(), self.recording()  # a recording is given once
 		(name,) = self.give(voice=asked, details_voice=details)["tasks"]
 		self.assertEqual(frappe.db.get_value(TASK, name, ["voice_note", "details_voice"]), (asked, details))
 		self.assertTrue(frappe.db.exists("File", {"file_url": details, "attached_to_name": name}))
