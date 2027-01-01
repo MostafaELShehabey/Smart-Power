@@ -5684,8 +5684,6 @@ SP Staff Task Person,متابعة مدير المشروعات لمهام موظ�
 The Project Manager Follows Their Tasks,مدير المشروعات بيتابع مهامه
 The Project Manager Follows It,مدير المشروعات بيتابعها
 Empty: as the employee's own setting says.,فاضي: زي إعداد الموظف نفسه.
-The project manager follows it,مدير المشروعات بيتابعها
-The project manager does not see it,مدير المشروعات مش بيشوفها
 The project manager follows,مدير المشروعات بيتابع
 The project manager follows some,مدير المشروعات بيتابع بعضهم
 The project manager does not see,مدير المشروعات مش بيشوف
@@ -5693,14 +5691,9 @@ Press so that they do not see them,دوس علشان مايشوفش مهامه
 Press so that they follow them,دوس علشان يتابع مهامه
 Keep all the employees' tasks from the project manager?,تخفي مهام كل الموظفين عن مدير المشروعات؟
 Let the project manager follow all the employees' tasks?,تخلّي مدير المشروعات يتابع مهام كل الموظفين؟
-Does the Project Manager Follow It?,مدير المشروعات يتابعها؟
-As the employee's own setting,زي إعداد الموظف
-"Yes, they see it and follow it",أيوه، يشوفها ويتابعها
-"No, they do not see it",لأ، مايشوفهاش
 Asked of Me by the Admin,مطلوب مني من الإدارة
 Asked of Me by the System,مطلوب مني في السيستم
 The Project Manager,مدير المشروعات
-Follows it,بيتابعها
 Does not see it,مش بيشوفها
 Add a Stage,إضافة مرحلة
 The Stage's Name,اسم المرحلة
@@ -5966,3 +5959,8 @@ The recording was not found.,التسجيل مش موجود.
 "Only the admin, or who recorded it, deletes it.",المدير أو اللي سجّله بس اللي يحذفه.
 Delete this recording for good? What is written stays.,تحذف التسجيل ده نهائيًا؟ الكلام المكتوب هيفضل.
 Speed,السرعة
+Supervision,الإشراف
+Supervised by {0},إشراف {0}
+Your direct supervision,إشرافك المباشر
+"Ticked: they see the task, follow it and check it. Not ticked: they do not see it, and you follow it and check it yourself.","بعلامة صح: المهمة بتظهر في المتابعة عند مدير المشروعات ويراجعها. من غير صح: مابتظهرش، والمتابعة والمراجعة عليك إنت مباشرة."
+Under your supervision: {0} ({1}),مهمة تحت إشرافك: {0} ({1})

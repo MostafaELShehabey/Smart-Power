@@ -11,8 +11,9 @@ A task is an SP Task of the type "Staff Task"; one that repeats is made from its
 the daily job (create_due), or at once with "Send Now". A person who has not finished the last one is
 not given it again: that one stays, with its own date, and shows late.
 
-Whether the project manager follows a task at all is the admin's to say: for all of an employee's tasks
-(SP Staff Task Person), and for one task, which comes first (its manager_sees).
+Whether the project manager supervises a task is the admin's to say as it is written (its manager_sees;
+Eng. Mohamed, 1-1-2027): they are told of it, follow it and check it. Else they do not see it, and the admin
+follows it himself. The employee's own setting (SP Staff Task Person) is what the choice starts from.
 
 The task, its details and the comments may be said by voice: the words are written, and the recording is
 kept. What was done is kept by the year and the month it was closed in (done; Eng. Mohamed, 1-1-2027).
@@ -319,6 +320,7 @@ def _person(user, counts: dict, hidden: set[str]) -> dict:
 	"""An employee's card. followed: the project manager follows their tasks in general."""
 	card = {"user": user.name, "name": user.full_name, "followed": user.name not in hidden}
 	card["is_manager"] = MANAGER_ROLE in frappe.get_roles(user.name)
+	card["supervises"] = card["is_manager"] and not is_admin(user.name)
 	return {**card, **counts.get(user.name, {})}
 
 
@@ -396,6 +398,16 @@ def _managers() -> list[str]:
 	return _users_with(MANAGER_ROLE)
 
 
+def _tell_supervisors(name: str) -> None:
+	"""The project manager hears of a task put under their supervision, to begin to follow it."""
+	task = frappe.db.get_value(TASK, name, ["subject", "assigned_to", "manager_sees"], as_dict=True)
+	users = [u for u in _managers() if u != task.assigned_to and not is_admin(u) and follows(task, u)]
+	person = get_fullname(task.assigned_to)
+	_notify(users, name, lambda: _("Under your supervision: {0} ({1})").format(task.subject, person))
+	for user in users:
+		publish(user)
+
+
 @frappe.whitelist(methods=["POST"])
 def add(values: str | dict) -> dict:
 	"""A task for each of the people chosen. values: users, subject, description, priority, due_date,
@@ -422,6 +434,8 @@ def add(values: str | dict) -> dict:
 			hang(what.get(field), RULE, rule.name)
 		made["rules"].append(rule.name)
 		made["tasks"] += _make_if_due(rule)
+	for name in made["tasks"]:
+		_tell_supervisors(name)
 	return made
 
 
@@ -469,9 +483,16 @@ def edit_task(task: str, values: str | dict) -> None:
 	_only_admin()
 	doc = _open_task(task)
 	values = frappe._dict(frappe.parse_json(values))
+	followed = _followed(doc, _not_followed())
 	doc.update(_changed(values))
 	doc.due_at = f"{getdate(values.due_date)} {END_OF_DAY}" if values.due_date else None
 	doc.save()
+	if followed == _followed(doc, _not_followed()):
+		return
+	if not followed:
+		return _tell_supervisors(doc.name)
+	for user in _managers():
+		publish(user)  # it leaves their screen
 
 
 @frappe.whitelist(methods=["POST"])

@@ -165,6 +165,23 @@ class TestStaffTasks(IntegrationTestCase):
 		(own,) = st.add({"users": [self.manager], "subject": "مهمته", "manager_sees": "No"})["tasks"]
 		self.assertTrue(self.manager_has(own))
 
+	def told(self, name):
+		return frappe.db.count("Notification Log", {"for_user": self.manager, "document_name": name})
+
+	def test_the_project_manager_is_told_of_a_task_under_their_supervision(self):
+		(theirs,) = self.give(manager_sees="Yes")["tasks"]
+		(direct,) = self.give(manager_sees="No")["tasks"]
+		self.assertEqual((self.told(theirs), self.told(direct)), (1, 0))
+		values = {"subject": "حصر"}
+		st.edit_task(direct, {**values, "manager_sees": "Yes"})
+		self.assertEqual(self.told(direct), 1)
+		st.edit_task(direct, {**values, "manager_sees": "Yes"})  # theirs already
+		st.edit_task(direct, {**values, "manager_sees": "No"})
+		self.assertEqual(self.told(direct), 1)
+		self.assertFalse(self.manager_has(direct))
+		(card,) = [p for p in st.board()["team"] if p["user"] == self.manager]
+		self.assertTrue(card["supervises"])
+
 	def test_a_repeating_task_keeps_who_follows_it(self):
 		weekday = st.WEEKDAYS[getdate(today()).weekday()]
 		(name,) = self.give(repeat_every=st.WEEKLY, weekday=weekday, manager_sees="No")["tasks"]

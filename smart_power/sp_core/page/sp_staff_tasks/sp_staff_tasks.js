@@ -109,8 +109,22 @@ class SPStaffTasks {
 		return this.data.is_admin ? "" : frappe.session.user;
 	}
 
+	// who supervises the staff's tasks beside the admin: the project manager, by name
+	supervisor() {
+		return this.data.team.filter((p) => p.supervises).map((p) => p.name).join("، ") || __("The Project Manager");
+	}
+
+	supervised(on) {
+		return on ? `👁 ${__("Supervised by {0}", [this.supervisor()])}` : `🔒 ${__("Your direct supervision")}`;
+	}
+
+	// a project manager's own task is the admin's to check in any case
+	is_manager(user) {
+		return this.data.team.some((p) => p.user === user && p.is_manager);
+	}
+
 	followed(row) {
-		return row.followed ? `👁 ${__("The project manager follows it")}` : `🔒 ${__("The project manager does not see it")}`;
+		return this.supervised(row.followed && !this.is_manager(row.assigned_to));
 	}
 
 	// under an employee's card, for the admin: whether the project manager follows their tasks in general;
@@ -313,8 +327,24 @@ class SPStaffTasks {
 			{ fieldname: "subject", fieldtype: "Small Text", label: __("What Is Asked For"), default: row.subject },
 			{ fieldname: "description", fieldtype: "Small Text", label: __("Details"), default: row.description },
 			{ fieldname: "priority", fieldtype: "Select", label: __("Priority"), options: this.options(["Normal", "High"]), default: row.priority || "Normal", description: __("High: a red mark on the task, and it comes before the others in the person's My Tasks.") },
-			{ fieldname: "manager_sees", fieldtype: "Select", label: __("Does the Project Manager Follow It?"), options: this.FOLLOW.map(({ value, label }) => ({ value, label: __(label) })), default: row.manager_sees || "" },
+			...(this.is_manager(row.assigned_to) ? [] : [this.supervision(row)]),
 		];
+	}
+
+	// ticked: the project manager sees the task, follows it and checks it; else the admin himself
+	supervision(row) {
+		return {
+			fieldname: "supervised",
+			fieldtype: "Check",
+			label: __("Supervised by {0}", [this.supervisor()]),
+			default: row.followed ? 1 : 0,
+			description: __("Ticked: they see the task, follow it and check it. Not ticked: they do not see it, and you follow it and check it yourself."),
+		};
+	}
+
+	// what the server keeps of the tick
+	with_supervision({ supervised, ...values }) {
+		return { ...values, manager_sees: supervised ? "Yes" : "No" };
 	}
 
 	when(row = {}) {
@@ -329,12 +359,6 @@ class SPStaffTasks {
 	options(values) {
 		return values.map((value) => ({ value, label: __(value) }));
 	}
-
-	FOLLOW = [
-		{ value: "", label: "As the employee's own setting" },
-		{ value: "Yes", label: "Yes, they see it and follow it" },
-		{ value: "No", label: "No, they do not see it" },
-	];
 
 	REPEATS = [
 		{ value: "Daily", label: "Every Day" },
@@ -385,13 +409,24 @@ class SPStaffTasks {
 				values.subject = dialog.get_value("subject");
 				values.description = dialog.get_value("description");
 				if (!(values.subject || "").trim() && !voice.file) return frappe.msgprint(__("Write what is asked for, or say it by voice."));
-				this.review({ ...values, users, due_date: this.due_date(values) }, { voice, details }, () => dialog.hide());
+				this.review({ ...this.with_supervision(values), users, due_date: this.due_date(values) }, { voice, details }, () => dialog.hide());
 			},
 		});
 		const voice = new sp.voice.Note(dialog.get_field("subject"));
 		const details = new sp.voice.Note(dialog.get_field("description"));
 		dialog.on_hide = () => [voice, details].forEach((note) => note.close());
+		// the tick starts as the chosen employees' own setting, until the admin presses it
+		let pressed = false;
+		const start = () => {
+			if (pressed) return;
+			const users = dialog.get_field("users").get_checked_options();
+			const chosen = this.data.team.filter((p) => users.includes(p.user) && !p.is_manager);
+			dialog.set_value("supervised", chosen.length && chosen.every((p) => p.followed) ? 1 : 0);
+		};
+		dialog.get_field("supervised").$wrapper.on("click", ":checkbox", () => (pressed = true));
+		dialog.get_field("users").$wrapper.on("change", ":checkbox", () => setTimeout(start));
 		dialog.show();
+		start();
 	}
 
 	// the task as it will be given, read once more: sent, or back to change something in it
@@ -428,12 +463,8 @@ class SPStaffTasks {
 		line(__("Details"), values.description);
 		if (values.repeat_every) line(__("Repeats"), this.repeats(values));
 		else line(__("To Finish by at Most"), sp_st_day(values.due_date || frappe.datetime.get_today()));
-		const chosen = this.data.team.filter((p) => values.users.includes(p.user));
-		const follows = (p) => p.is_manager || (values.manager_sees ? values.manager_sees === "Yes" : p.followed);
-		const [seen, kept] = [chosen.filter(follows), chosen.filter((p) => !follows(p))];
-		const those = (people) => (kept.length && seen.length ? ` (${people.map((p) => p.name).join("، ")})` : "");
-		if (seen.length) line(__("The Project Manager"), `👁 ${__("Follows it")}${those(seen)}`);
-		if (kept.length) line(__("The Project Manager"), `🔒 ${__("Does not see it")}${those(kept)}`);
+		const others = values.users.some((user) => !this.is_manager(user));
+		line(__("Supervision"), this.supervised(others && values.manager_sees === "Yes"));
 		if (values.priority === "High") line(__("Priority"), __("High"));
 		$task.append(sp.staff_task.voices({ voice_note: voice.file && voice.play, details_voice: details.file && details.play }));
 		dialog.show();
@@ -445,7 +476,7 @@ class SPStaffTasks {
 			fields,
 			primary_action_label: __("Save"),
 			primary_action: async (values) => {
-				await this.call(method, { ...args, values }, __("Saved"));
+				await this.call(method, { ...args, values: this.with_supervision(values) }, __("Saved"));
 				dialog.hide();
 			},
 		});
