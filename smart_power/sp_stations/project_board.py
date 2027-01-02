@@ -764,6 +764,7 @@ def photos_added(station: str) -> None:
 @frappe.whitelist()
 def project(station: str) -> dict:
 	from smart_power.sp_stations.project_incentive import view as incentive
+	from smart_power.sp_stations.project_statement import allowed as statement
 	from smart_power.sp_stations.project_terms import changes
 
 	doc = _station(station)
@@ -802,6 +803,7 @@ def project(station: str) -> dict:
 		"planned": bool(frappe.db.exists(STAGE, {"station": doc.name, "place": (">", 0)})),
 		"contract": _contract(doc) if rights["contract"] else None,
 		"payments": payments,
+		"can_statement": statement(doc),
 		"terms": terms if rights["terms"] else None,
 		"terms_changes": changes(doc.name) if rights["terms"] else [],
 		"can_edit_terms": rights["admin"] and bool(doc.sales_order) and doc.status != CANCELLED,

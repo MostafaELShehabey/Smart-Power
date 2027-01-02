@@ -190,7 +190,6 @@ body .es-button[data-variant="solid"] {
 	line-height: 16px;
 	text-align: center;
 }
-.sp-new-menu { z-index: 1050; min-width: 200px; }
 
 /* One menu (Eng. Mohamed, 20-12-2026): no icon-only dock; the sidebar lists every menu with its icon
  * and name, and the open menu's items under it (smart_power.menu in sp_shell.js). */

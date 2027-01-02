@@ -159,13 +159,13 @@ class SPTaskInbox {
 		if (this.team) return $row;
 		if (staff) {
 			sp.staff_task.mark($row.find("b").first().parent(), t);
-			$row.find(".flex-grow-1").append(sp.voice.player(t.voice_note));
 			const run = async (method, args, done) => {
 				await frappe.xcall(`${sp.staff_task.API}.${method}`, args);
 				frappe.show_alert({ message: done, indicator: "green" });
 				$(document).trigger("sp_tasks_changed");
 				await this.refresh();
 			};
+			$row.find(".flex-grow-1").append(sp.staff_task.voices(t, run));
 			sp.staff_task.buttons(button, t, run);
 			const said = t.comments.length ? `${__("Comments")} (${t.comments.length})` : __("Open the Task");
 			button(said, "btn-default", () => frappe.set_route("sp-staff-tasks"));

@@ -11,10 +11,12 @@ A task is an SP Task of the type "Staff Task"; one that repeats is made from its
 the daily job (create_due), or at once with "Send Now". A person who has not finished the last one is
 not given it again: that one stays, with its own date, and shows late.
 
-Whether the project manager follows a task at all is the admin's to say: for all of an employee's tasks
-(SP Staff Task Person), and for one task, which comes first (its manager_sees).
+Whether the project manager supervises a task is the admin's to say as it is written (its manager_sees;
+Eng. Mohamed, 1-1-2027): they are told of it, follow it and check it. Else they do not see it, and the admin
+follows it himself. The employee's own setting (SP Staff Task Person) is what the choice starts from.
 
-The task and the comments may be said by voice: the words are written, and the recording is kept.
+The task, its details and the comments may be said by voice: the words are written, and the recording is
+kept. What was done is kept by the year and the month it was closed in (done; Eng. Mohamed, 1-1-2027).
 """
 
 import calendar
@@ -22,7 +24,7 @@ from datetime import timedelta
 
 import frappe
 from frappe import _
-from frappe.utils import cint, get_fullname, getdate, now_datetime, today
+from frappe.utils import add_months, cint, get_fullname, getdate, now_datetime, today
 
 from smart_power.sp_core.inbox import DONE, NORMAL, OPEN, STAFF_TASK, TASK, create_task, publish
 from smart_power.sp_core.services.files import hang
@@ -39,7 +41,7 @@ WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", 
 DAY_OFF = WEEKDAYS.index("Friday")
 MONTH_DAYS = 31  # sp-allow-number: the days of the longest month
 END_OF_DAY = "23:59:00"
-DONE_ROWS = 100  # sp-allow-number: the finished tasks drawn at once, a screen size
+ONLY_SAID = "Said by voice: play the recording"  # the title of a task with no written words
 ADMIN_ROLE, ADMIN_ROLES = "SP Admin", {"SP Admin", "System Manager"}
 MANAGER_ROLE = "SP Project Manager"
 FIELDS = (
@@ -51,6 +53,7 @@ FIELDS = (
 	"due_at",
 	"creation",
 	"voice_note",
+	"details_voice",
 	"started_on",
 	"submitted_on",
 	"return_reason",
@@ -73,8 +76,10 @@ RULE_FIELDS = (
 	"last_made",
 	"creation",
 	"voice_note",
+	"details_voice",
 	"manager_sees",
 )
+VOICES = ("voice_note", "details_voice")  # of what is asked for, and of its details
 
 
 def is_admin(user: str | None = None) -> bool:
@@ -197,7 +202,7 @@ def _unfinished(rule: str) -> bool:
 
 
 def _give(user: str, due, what, rule=None) -> list[str]:
-	"""what: its subject, description, priority, manager_sees and voice_note."""
+	"""what: its subject, description, priority, manager_sees and VOICES."""
 	subject = what.subject
 	names = create_task(
 		STAFF_TASK,
@@ -212,9 +217,10 @@ def _give(user: str, due, what, rule=None) -> list[str]:
 	for name in names:
 		own = {"staff_rule": rule, "manager_sees": what.manager_sees}
 		frappe.db.set_value(TASK, name, own, update_modified=False)
-		if what.voice_note:
-			frappe.db.set_value(TASK, name, "voice_note", what.voice_note, update_modified=False)
-			hang(what.voice_note, TASK, name)
+		for field in VOICES:
+			if what.get(field):
+				frappe.db.set_value(TASK, name, field, what.get(field), update_modified=False)
+				hang(what.get(field), TASK, name)
 		_notify([user], name, lambda: _("New task: {0}").format(subject))
 	return names
 
@@ -231,8 +237,8 @@ def _notify(users, task: str, subject) -> None:
 @frappe.whitelist()
 def board(person: str | None = None) -> dict:
 	"""The staff's tasks, of all or of one person: what waits to be checked, what is not finished yet
-	(one with a problem first, then the late), the repeating ones (the admin's), and the last closed
-	ones. Whoever is not a reviewer has their own."""
+	(one with a problem first, then the late), the repeating ones (the admin's), and how many were
+	closed in each month (done has them). Whoever is not a reviewer has their own."""
 	from smart_power.sp_sales.quote_request import team
 
 	admin, reviewer = is_admin(), is_reviewer()
@@ -251,18 +257,7 @@ def board(person: str | None = None) -> dict:
 		has["late"] += row.late
 	mine = {"assigned_to": person} if person else {}
 	rows = [r for r in rows if not person or r.assigned_to == person]
-	closed = frappe.get_all(
-		TASK,
-		{"task_type": STAFF_TASK, "status": DONE, **mine},
-		["name", "assigned_to", "manager_sees"],
-		order_by="completed_on desc",
-	)
-	if reviewer:
-		closed = [r for r in closed if follows(r, hidden=hidden)]
-	last = [r.name for r in closed[:DONE_ROWS]]
-	done = frappe.get_all(TASK, {"name": ("in", last or [""])}, list(FIELDS), order_by="completed_on desc")
-	done = [_row(r, hidden) for r in done]
-	_with_comments([*rows, *done])
+	_with_comments(rows)
 	rules = []
 	if admin:
 		rules = frappe.get_all(RULE, mine, list(RULE_FIELDS), order_by="is_active desc, creation desc")
@@ -277,15 +272,55 @@ def board(person: str | None = None) -> dict:
 		else [],
 		"waiting": [r for r in rows if r.submitted_on],
 		"open": sorted((r for r in rows if not r.submitted_on), key=lambda r: (not r.problem, not r.late)),
-		"done": done,
+		"done": _done_months(mine, hidden if reviewer else None),
 		"rules": rules,
 	}
+
+
+def _done_months(mine: dict, hidden: set[str] | None) -> list[dict]:
+	"""The months something was closed in, the oldest first. hidden: the reader is a reviewer, and has
+	only what they follow."""
+	closed = frappe.get_all(
+		TASK,
+		{"task_type": STAFF_TASK, "status": DONE, "completed_on": ("is", "set"), **mine},
+		["assigned_to", "manager_sees", "completed_on"],
+		order_by="completed_on asc",
+	)
+	months = {}
+	for r in closed:
+		if hidden is None or follows(r, hidden=hidden):
+			month = (r.completed_on.year, r.completed_on.month)
+			months[month] = months.get(month, 0) + 1
+	return [{"year": year, "month": month, "count": n} for (year, month), n in months.items()]
+
+
+@frappe.whitelist()
+def done(year: int, month: int, person: str | None = None) -> list:
+	"""What was closed in a month, the last day first, of all or of one person. Whoever is not a
+	reviewer has their own."""
+	reviewer, hidden = is_reviewer(), _not_followed()
+	if not reviewer:
+		person = frappe.session.user
+	first = getdate(f"{cint(year)}-{cint(month)}-01")
+	filters = [
+		["task_type", "=", STAFF_TASK],
+		["status", "=", DONE],
+		["completed_on", ">=", first],
+		["completed_on", "<", add_months(first, 1)],
+	]
+	if person:
+		filters.append(["assigned_to", "=", person])
+	rows = frappe.get_all(TASK, filters, list(FIELDS), order_by="completed_on desc")
+	rows = [_row(r, hidden) for r in rows if not reviewer or follows(r, hidden=hidden)]
+	_with_comments(rows)
+	return rows
 
 
 def _person(user, counts: dict, hidden: set[str]) -> dict:
 	"""An employee's card. followed: the project manager follows their tasks in general."""
 	card = {"user": user.name, "name": user.full_name, "followed": user.name not in hidden}
 	card["is_manager"] = MANAGER_ROLE in frappe.get_roles(user.name)
+	card["supervises"] = card["is_manager"] and not is_admin(user.name)
 	return {**card, **counts.get(user.name, {})}
 
 
@@ -308,7 +343,7 @@ def _with_comments(rows: list) -> None:
 	for c in frappe.get_all(
 		COMMENT,
 		{"parenttype": TASK, "parent": ("in", [r.name for r in rows] or [""])},
-		["parent", "kind", "note", "voice_note", "file", "said_by", "said_at"],
+		["name", "parent", "kind", "note", "voice_note", "file", "said_by", "said_at"],
 		order_by="idx asc",
 	):
 		c.by = get_fullname(c.said_by)
@@ -363,18 +398,29 @@ def _managers() -> list[str]:
 	return _users_with(MANAGER_ROLE)
 
 
+def _tell_supervisors(name: str) -> None:
+	"""The project manager hears of a task put under their supervision, to begin to follow it."""
+	task = frappe.db.get_value(TASK, name, ["subject", "assigned_to", "manager_sees"], as_dict=True)
+	users = [u for u in _managers() if u != task.assigned_to and not is_admin(u) and follows(task, u)]
+	person = get_fullname(task.assigned_to)
+	_notify(users, name, lambda: _("Under your supervision: {0} ({1})").format(task.subject, person))
+	for user in users:
+		publish(user)
+
+
 @frappe.whitelist(methods=["POST"])
 def add(values: str | dict) -> dict:
 	"""A task for each of the people chosen. values: users, subject, description, priority, due_date,
-	repeat_every (empty: once), weekday, month_day, voice (what upload_voice gave), manager_sees (Yes, No,
-	or empty: as each person's own setting)."""
+	repeat_every (empty: once), weekday, month_day, voice and details_voice (what upload_voice gave),
+	manager_sees (Yes, No, or empty: as each person's own setting)."""
 	_only_admin()
 	values = frappe._dict(frappe.parse_json(values))
 	users = [u for u in frappe.parse_json(values.users or "[]") if u]
 	if not users:
 		frappe.throw(_("Choose who does the task."), frappe.MandatoryError)
-	if values.voice:
-		_own_file(values.voice)
+	for url in (values.voice, values.details_voice):
+		if url:
+			_own_file(url)
 	what = _what(values)
 	made = {"tasks": [], "rules": []}
 	for user in dict.fromkeys(users):
@@ -384,9 +430,12 @@ def add(values: str | dict) -> dict:
 		rule = frappe.get_doc({"doctype": RULE, "assigned_to": user, "is_active": 1})
 		rule.update({**what, **_repeat(values)})
 		rule.insert()
-		hang(what.voice_note, RULE, rule.name)
+		for field in VOICES:
+			hang(what.get(field), RULE, rule.name)
 		made["rules"].append(rule.name)
 		made["tasks"] += _make_if_due(rule)
+	for name in made["tasks"]:
+		_tell_supervisors(name)
 	return made
 
 
@@ -395,7 +444,7 @@ def _what(values) -> frappe._dict:
 	the title."""
 	text = (values.subject or "").strip()
 	if not text and values.voice:
-		text = _("Said by voice: play the recording")
+		text = _(ONLY_SAID)
 	if not text:
 		frappe.throw(_("Write what is asked for."), frappe.MandatoryError)
 	details = (values.description or "").strip()
@@ -408,14 +457,16 @@ def _what(values) -> frappe._dict:
 		description=details,
 		priority=values.priority or NORMAL,
 		voice_note=values.voice,
+		details_voice=values.details_voice,
 		manager_sees=values.manager_sees if values.manager_sees in (YES, NO) else None,
 	)
 
 
 def _changed(values) -> dict:
-	"""What an edit changes of it: the recording stays."""
+	"""What an edit changes of it: the recordings stay."""
 	what = _what(values)
-	what.pop("voice_note")
+	for field in VOICES:
+		what.pop(field)
 	return what
 
 
@@ -432,9 +483,16 @@ def edit_task(task: str, values: str | dict) -> None:
 	_only_admin()
 	doc = _open_task(task)
 	values = frappe._dict(frappe.parse_json(values))
+	followed = _followed(doc, _not_followed())
 	doc.update(_changed(values))
 	doc.due_at = f"{getdate(values.due_date)} {END_OF_DAY}" if values.due_date else None
 	doc.save()
+	if followed == _followed(doc, _not_followed()):
+		return
+	if not followed:
+		return _tell_supervisors(doc.name)
+	for user in _managers():
+		publish(user)  # it leaves their screen
 
 
 @frappe.whitelist(methods=["POST"])
@@ -555,6 +613,49 @@ def upload_voice() -> str:
 	if not upload:
 		frappe.throw(_("Record the voice note first."))
 	return save_voice(upload.filename, upload.mimetype, upload.stream.read())
+
+
+@frappe.whitelist(methods=["POST"])
+def remove_voice(name: str, field: str = "voice_note", comment: str | None = None, rule: int = 0) -> None:
+	"""Delete a recording, and keep what was written of it (Eng. Mohamed, 1-1-2027): the admin any of
+	them, and anyone else what they said themselves in a comment, while the task is open."""
+	doctype = RULE if cint(rule) else TASK
+	doc = frappe.get_doc(doctype, name)
+	if not comment:
+		_only_admin()
+		if field not in VOICES:
+			frappe.throw(_("The recording was not found."))
+		if field == "voice_note" and doc.subject == _(ONLY_SAID):
+			frappe.throw(_("What is asked for is in the recording only. Write it first, from Edit."))
+		url = doc.get(field)
+		doc.db_set(field, None)
+	else:
+		row = next((c for c in doc.get("staff_comments") or [] if c.name == comment), None)
+		if not row:
+			frappe.throw(_("The recording was not found."))
+		if not is_admin() and not (row.said_by == frappe.session.user and doc.status == OPEN):
+			frappe.throw(_("Only the admin, or who recorded it, deletes it."), frappe.PermissionError)
+		url = row.voice_note
+		if row.kind == SAID and not row.note and not row.file:
+			frappe.db.delete(COMMENT, {"name": row.name})  # nothing else was said in it
+		else:
+			frappe.db.set_value(COMMENT, row.name, "voice_note", None)
+	_delete_recording(url, doctype, name)
+	publish(doc.assigned_to)
+
+
+def _delete_recording(url: str | None, doctype: str, name: str) -> None:
+	"""The file leaves this record; and the disk, once no other task has it."""
+	if not url:
+		return
+	files = {"file_url": url}
+	fields = [(d, f) for d in (TASK, RULE) for f in VOICES] + [(COMMENT, "voice_note")]
+	if any(frappe.db.exists(d, {f: url}) for d, f in fields):
+		if any(frappe.db.exists(doctype, {"name": name, f: url}) for f in VOICES):
+			return
+		files.update(attached_to_doctype=doctype, attached_to_name=name)
+	for file in frappe.get_all("File", files, pluck="name"):
+		frappe.delete_doc("File", file, ignore_permissions=True)
 
 
 @frappe.whitelist(methods=["POST"])

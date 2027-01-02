@@ -2,6 +2,7 @@
 
 import json
 import os
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -193,6 +194,44 @@ class TestLibrary(IntegrationTestCase):
 			self.assertFalse(frappe.db.exists(lib.SECTION, name))
 		self.assertFalse(frappe.db.exists(lib.FILE, {"section": ("in", [folder, inner])}))
 		self.assertTrue(frappe.db.exists(lib.SECTION, self.catalogues))  # the one it was in stays
+
+	def test_the_suppliers_lists_are_arranged_by_the_company_then_the_year(self):
+		from smart_power.sp_core import supplier_lists as lists
+
+		root = make_section("_Lists " + frappe.generate_hash(length=6), self.main).name
+		old, new, closed = (make_section(year, root).name for year in ("2025", "2026", "2024"))
+		frappe.db.set_value(lib.SECTION, closed, "restricted", 1)  # its own permissions: it stays
+		kept = make_section("شركة ألف", closed).name
+		a25, a26 = make_section("شركة ألف", old).name, make_section("الف", new).name
+		b25, b26 = make_section("باء (أحمد)", old).name, make_section("باء", new).name
+		c25, c26 = make_section("جيم شمس", old).name, make_section("جيم ري", new).name
+		file = lib.add(a25, urls(b"list"))[0]
+		with patch.object(lists, "LISTS_FOLDER", "_sp test lists"):
+			frappe.db.set_value(lib.SECTION, root, "local_folder", "_sp test lists")
+			frappe.db.set_value(lib.SECTION, a25, "local_folder", "_sp test lists/2025/شركة ألف")
+			said = lists.plan()
+			company = {r["name"]: r["company"] for r in said["rows"]}
+			self.assertEqual((company[a25], company[b25]), (company[a26], company[b26]))
+			self.assertNotEqual(company[c25], company[c26])
+			self.assertEqual((said["kept"], kept in company), (["2024"], False))
+			company[c25] = company[c26] = company[b26]  # the admin says they are one
+			frappe.set_user(self.designer)
+			self.assertRaises(frappe.PermissionError, lists.arrange, company)
+			frappe.set_user("Administrator")
+			self.assertEqual(lists.arrange(company), {"moved": 6, "companies": 2})
+			self.assertEqual(lists.plan()["rows"], [])
+
+		def at(name):
+			return lib.sections()[name]
+
+		self.assertEqual((at(a25).section_name, at(a26).section_name), ("2025", "2026"))
+		self.assertEqual(at(a25).parent_section, at(a26).parent_section)
+		self.assertEqual(at(at(a25).parent_section).section_name, "الف")
+		self.assertEqual(at(a25).local_folder, "_sp test lists/2025/شركة ألف")  # an import finds it
+		self.assertEqual(frappe.db.get_value(lib.FILE, file, "section"), a25)
+		self.assertEqual(at(c25).parent_section, b25)  # a second one of the company in the year
+		self.assertFalse(frappe.db.exists(lib.SECTION, old) or frappe.db.exists(lib.SECTION, new))
+		self.assertEqual(at(kept).parent_section, closed)
 
 	def test_a_file_too_large_is_kept_by_its_link_on_the_drive(self):
 		link = "https://drive.google.com/file/d/" + frappe.generate_hash(length=20) + "/view"

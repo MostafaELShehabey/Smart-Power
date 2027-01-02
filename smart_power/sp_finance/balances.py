@@ -153,8 +153,9 @@ def statement_lines(station: str) -> list[dict]:
 def customer_statement(doc) -> frappe._dict:
 	"""What the "SP Customer Statement" print shows for a station."""
 	from smart_power.sp_core.printing import ar_date
+	from smart_power.sp_stations.project_statement import project
 
-	frappe.has_permission(STATION, "read", doc=doc, throw=True)
+	project(doc.name)  # by who sees the money of the project (1-1-2027)
 	lines = statement_lines(doc.name)
 	for line in lines:
 		line["date_ar"] = ar_date(line["date"])

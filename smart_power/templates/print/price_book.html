@@ -28,7 +28,8 @@
 	@media screen { .sp-pb-lh-head { position: static; } .sp-pb-room-head, .sp-pb-room-foot { height: 0; } }
 	* { box-sizing: border-box; }
 	body { margin: 0; font-family: Calibri, Carlito, sans-serif; font-weight: bold; color: #1f4678; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-	.sp-pb-sheet { padding: 0 12mm; }
+	/* the table takes the page's width, with the least side margin a printer needs (Eng. Mohamed, 1-1-2027) */
+	.sp-pb-sheet { padding: 0 6mm; }
 	/* the date top right, right under the header; the title alone in the middle (Eng. Mohamed, 12-12-2026) */
 	.sp-pb-print-date { text-align: right; font-size: 12pt; margin: 3mm 0 0; }
 	.sp-pb-print-title { text-align: center; font-size: 18pt; margin: 2mm 0 4mm; }

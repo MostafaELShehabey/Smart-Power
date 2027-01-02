@@ -14,6 +14,7 @@ const SP_PJ_PLAN = "smart_power.sp_stations.project_stages";
 const SP_PJ_FILE = "smart_power.sp_stations.project_file";
 const SP_PJ_TERMS = "smart_power.sp_stations.project_terms";
 const SP_PJ_INCENTIVE = "smart_power.sp_stations.project_incentive";
+const SP_PJ_STATEMENT = "smart_power.sp_stations.project_statement";
 const SP_PJ_PROJECT = "project";
 const SP_PJ_ALL = "all";
 const SP_PJ_TYPING_MS = 400; // sp-allow-number: the search waits for the typing to stop
@@ -399,6 +400,7 @@ class SPProjects {
 		if (!p) return;
 		this.page.set_title(`${__("Project {0}", [`${p.number} / ${p.year}`])} - ${p.customer || p.name}`);
 		this.page.add_inner_button(__("Back to the Projects"), () => frappe.set_route(SP_PJ, String(this.from || p.year)));
+		if (p.can_statement) this.page.add_inner_button(`🧾 ${__("Customer Statement")}`, () => this.show_statement(p));
 		if (p.case) this.page.add_inner_button(__("Customer's File"), () => this.$file[0].scrollIntoView({ behavior: "smooth" }));
 		if (p.rights.record) {
 			this.page.add_inner_button(__("The Project's Full Record"), () => frappe.set_route("Form", "SP Station", name));
@@ -990,12 +992,16 @@ class SPProjects {
 
 	draw_payments(p) {
 		const { payments } = p;
-		const $record =
-			payments.can_record &&
-			$(`<button type="button" class="btn btn-xs btn-primary"></button>`)
-				.text(`💰 ${__("Record Payment")}`)
-				.on("click", () => smart_power.record_payment_dialog({ station: p.name }, () => this.again(p.name)));
-		const $box = this.box(this.$body, __("The Customer's Payments"), $record);
+		const $do = [];
+		if (p.can_statement) $do.push(this.small_button(`🧾 ${__("Customer Statement")}`, () => this.show_statement(p)));
+		if (payments.can_record) {
+			$do.push(
+				this.small_button(`💰 ${__("Record Payment")}`, () =>
+					smart_power.record_payment_dialog({ station: p.name }, () => this.again(p.name))
+				).toggleClass("btn-default btn-primary")
+			);
+		}
+		const $box = this.box(this.$body, __("The Customer's Payments"), $do);
 		if (!payments.rows) return this.payment_sums($box, payments); // the collection: what remains alone
 		const receipts = payments.rows.filter((r) => r.receipt).map((r) => r.receipt);
 		const $table = this.table(["Date", "Amount", "Method", "Received By", "Confirmed By", "Receipt Photo", "Status"]);
@@ -1037,6 +1043,35 @@ class SPProjects {
 		if (!$rows.children().length) this.none($box, __("No payments yet."));
 		else $table.appendTo($box);
 		this.payment_sums($box, payments);
+	}
+
+	// «كشف حساب العميل»: the customer's own paper opens, to print it or send it to him (1-1-2027)
+	async show_statement(p) {
+		const { message: made } = await frappe.call({
+			method: `${SP_PJ_STATEMENT}.make`,
+			type: "POST",
+			args: { station: p.name },
+			freeze: true,
+			freeze_message: __("Making the PDF…"),
+		});
+		const bytes = Uint8Array.from(atob(made.content), (c) => c.charCodeAt(0));
+		const file = new File([bytes], made.file_name, { type: "application/pdf" });
+		const url = URL.createObjectURL(file);
+		const send = () => {
+			sp.viewer.close();
+			sp.send_file(file, p.mobile);
+		};
+		sp.view_files([
+			{
+				title: made.file_name,
+				url,
+				type: "pdf",
+				actions: [
+					[`🖨 ${__("Print")}`, ($viewer) => sp.viewer.print($viewer, url)],
+					[`📤 ${__("Send to the Customer")}`, send],
+				],
+			},
+		]);
 	}
 
 	// bold and coloured, as the total agreed is (Eng. Mohamed, 30-12-2026)

@@ -1,6 +1,4 @@
-// App shell (SP-37): "+ New" and My Tasks in the dock, beside Frappe's search and bell.
-// "+ New" lists only what this user may start (smart_power.shell.get_new_menu); My Tasks shows how
-// many tasks wait now and follows every change at once (realtime sp_tasks, from the task inbox).
+// App shell (SP-37): My Tasks in the dock, beside Frappe's search and bell. It shows how many tasks wait now and follows every change at once (realtime sp_tasks, from the task inbox).
 frappe.provide("smart_power.shell");
 
 // every opening of the program starts with the menu on the right open (Eng. Mohamed, 21-12-2026): Frappe keeps
@@ -18,15 +16,13 @@ smart_power.shell = {
 
 	init() {
 		const $utilities = $(".dock-utilities");
-		if (!$utilities.length || $utilities.find(".sp-dock-new").length) return;
+		if (!$utilities.length || $utilities.find(".sp-dock-tasks").length) return;
 		const icon = (name) => `<span class="dock-item-icon">${frappe.utils.icon(name, "sm")}</span>`;
-		this.$new = $(`<button class="dock-item sp-dock-new" aria-label="${__("New")}" title="${__("New")}">
-			${icon("add")}</button>`).on("click", (e) => this.toggle_menu(e));
 		this.$tasks = $(`<button class="dock-item sp-dock-tasks" aria-label="${__("My Tasks")}" title="${__("My Tasks")}">
 			${icon("check")}<span class="sp-dock-count hidden" aria-live="polite"></span></button>`).on("click", () =>
 			frappe.set_route(this.INBOX)
 		);
-		$utilities.append(this.$new, this.$tasks);
+		$utilities.append(this.$tasks);
 		this.refresh_counts();
 		frappe.realtime.on("sp_tasks", () => this.refresh_counts());
 		frappe.realtime.on("sp_counts", () => this.refresh_counts());
@@ -51,59 +47,6 @@ smart_power.shell = {
 				.toggleClass("hidden", !count);
 		});
 	},
-
-	async toggle_menu(e) {
-		e.stopPropagation();
-		if (this.$menu) return this.close_menu();
-		const { message: actions } = await frappe.call(`${this.API}.get_new_menu`);
-		const esc = frappe.utils.escape_html;
-		this.$menu = $(`<div class="sp-new-menu dropdown-menu show" role="menu"></div>`).appendTo("body");
-		if (!actions.length) {
-			$(`<span class="dropdown-item text-muted">${esc(__("Nothing to start here."))}</span>`).appendTo(this.$menu);
-		}
-		actions.forEach((a) =>
-			$(`<a class="dropdown-item" role="menuitem" href="#">${esc(a.label)}</a>`)
-				.on("click", (ev) => {
-					ev.preventDefault();
-					this.close_menu();
-					this.start(a);
-				})
-				.appendTo(this.$menu)
-		);
-		// beside the button pressed: the dock's, or the one in the single menu (the dock is hidden then)
-		const rect = e.currentTarget.getBoundingClientRect();
-		const rtl = frappe.utils.is_rtl();
-		this.$menu.css({
-			position: "fixed",
-			top: rect.top,
-			[rtl ? "right" : "left"]: rtl ? window.innerWidth - rect.left + 8 : rect.right + 8, // sp-allow-number: gap px
-		});
-		$(document).one("click", () => this.close_menu());
-	},
-
-	close_menu() {
-		this.$menu && this.$menu.remove();
-		this.$menu = null;
-	},
-
-	start(action) {
-		if (action.kind === "page") return frappe.set_route(action.target);
-		if (action.kind === "new") return frappe.new_doc(action.target);
-		if (action.target === "transfer") return smart_power.transfer_dialog({});
-		if (action.target === "payment") {
-			// a payment is recorded on a station: pick it first
-			const d = new frappe.ui.Dialog({
-				title: __("Payment on a Station"),
-				fields: [{ fieldname: "station", fieldtype: "Link", options: "SP Station", label: __("Station"), reqd: 1 }],
-				primary_action_label: __("Next"),
-				primary_action: (v) => {
-					d.hide();
-					smart_power.record_payment_dialog({ station: v.station });
-				},
-			});
-			d.show();
-		}
-	},
 };
 
 $(document).on("app_ready", () => smart_power.shell.init());
@@ -112,7 +55,7 @@ $(document).on("page-change", () => smart_power.shell.init());
 // One menu (Eng. Mohamed, 20-12-2026): Frappe shows the menus as icons only in the dock, with the open
 // menu's items in a second column beside it, and a name shows only under the mouse. Here the dock is
 // hidden and the sidebar becomes one list of names, in his order (26-12-2026): the company's page, the
-// tasks with the notifications and the follow-up as one row, + New, my profile, help, the price list,
+// tasks with the notifications and the follow-up as one row, my profile, help, the price list,
 // the database, then the dock's menus in the dock's order. A menu with screens inside it has an arrow:
 // a press shows them under it and another hides them, without leaving the page. A menu that is one
 // screen opens it.
@@ -312,12 +255,10 @@ smart_power.menu = {
 		this.observer && this.observer.disconnect();
 		$sidebar.find(".sp-menus").remove();
 		const $menus = $(`<div class="sp-menus"></div>`);
-		const add = frappe.utils.icon("add", "sm");
 		$menus.append(
 			this.shortcuts([this.HOME_PAGE], __(this.HOME)),
 			this.staff_row(),
 			this.work_row(),
-			this.row(add, __("New"), (e) => smart_power.shell.toggle_menu(e)),
 			this.shortcuts(this.SHORTCUTS)
 		);
 		const ours = (frappe.boot.dock || {}).smart_power || [];

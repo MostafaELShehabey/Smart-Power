@@ -8,11 +8,10 @@ group to almost everyone. A group is therefore shown only to the roles that work
 only: what a user may open is still decided by the permissions.
 
     apply_to_boot(bootinfo)   boot_session: drop the groups and items this user does not work in
-    get_new_menu()            "+ New": only what the user may start (NEW_ACTIONS)
     get_counts()              unread notifications and waiting tasks, for the dock
 
-sp_shell.js puts "+ New" and My Tasks (with its count) in the dock; the count follows every task
-change at once (realtime sp_tasks).
+sp_shell.js puts My Tasks (with its count) in the dock; the count follows every task change at once
+(realtime sp_tasks). There is no "+ New": each thing is started in its own screen (Eng. Mohamed, 1-1-2027).
 """
 
 import frappe
@@ -140,6 +139,10 @@ HIDDEN_ITEMS = (
 	# the qualification file gets a place of its own later
 	("Stations", "Compliance Documents"),
 	("Stations", "Compliance Reports"),
+	# «ملف الموردين» is one screen (Eng. Mohamed, 1-1-2027): the years, the companies, and in each its
+	# statement and its orders
+	("Suppliers File", "Suppliers"),
+	("Suppliers File", "Supplier Ledger"),
 )
 
 
@@ -274,75 +277,7 @@ def _open_in_our_groups(bootinfo, listed: dict[str, list]) -> None:
 			shells[item["link_to"]] = group
 
 
-# --- "+ New" and the counts ------------------------------------------------------------------------
-
-# What "+ New" can start, in order: (key, label, kind, target, doctype checked for create, roles).
-# kind: page (open it), new (a new document), dialog (the module's own dialog, in sp_shell.js).
-# Showroom sale, expense and winch booking join here when those stories land.
-NEW_ACTIONS = (
-	(
-		"quote_request",
-		"Quote Request",
-		"page",
-		"sp-quote-request",
-		None,
-		("SP Lead Intake", "SP Customer Followup", "SP Marketing Agent", *ADMIN),
-	),
-	# a quick sale price for a walk-in or a caller (SP-49)
-	(
-		"indicative_price",
-		"Indicative Price",
-		"page",
-		"sp-indicative-price",
-		None,
-		("SP Lead Intake", "SP Customer Followup", "SP Marketing Agent", *ADMIN),
-	),
-	("staff_task", "Task for an Employee", "page", "sp-staff-tasks", None, ADMIN),
-	("payment", "Payment on a Station", "dialog", "payment", "SP Customer Payment", None),
-	("transfer", "Deposit or Transfer", "dialog", "transfer", "SP Transfer", None),
-	# a one-off record with its own simple entry: a storage fee, a small income (SP-43)
-	("simple_record", "Simple Record", "new", "SP Simple Record", "SP Simple Record", None),
-	("customer", "Customer", "new", "Customer", "Customer", None),
-	(
-		"purchase_order",
-		"Purchase Order",
-		"new",
-		"Purchase Order",
-		"Purchase Order",
-		("SP Purchase Officer", *ADMIN),
-	),
-)
-
-
-def new_actions_for_roles(roles: set) -> list[str]:
-	"""The "+ New" labels a user with only these roles gets (the matrix's menu preview)."""
-	out = []
-	for _key, label, _kind, _target, doctype, action_roles in NEW_ACTIONS:
-		if action_roles and not set(action_roles) & roles:
-			continue
-		if doctype and not any(
-			p.role in roles and not p.permlevel and p.create for p in frappe.get_meta(doctype).permissions
-		):
-			continue
-		out.append(_(label))
-	return out
-
-
-@frappe.whitelist()
-def get_new_menu() -> list[dict]:
-	"""The "+ New" menu: only what this user may start."""
-	user = frappe.session.user
-	roles = set(frappe.get_roles(user))
-	menu = []
-	for key, label, kind, target, doctype, action_roles in NEW_ACTIONS:
-		if action_roles and user != "Administrator" and not set(action_roles) & roles:
-			continue
-		if doctype and not (
-			frappe.db.exists("DocType", doctype) and frappe.has_permission(doctype, "create", user=user)
-		):
-			continue
-		menu.append({"key": key, "label": _(label), "kind": kind, "target": target})
-	return menu
+# --- the counts ------------------------------------------------------------------------------------
 
 
 @frappe.whitelist()

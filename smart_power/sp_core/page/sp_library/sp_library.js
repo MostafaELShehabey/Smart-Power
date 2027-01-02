@@ -28,6 +28,7 @@ const SP_LIB_ROWS = 50; // sp-allow-number: rows drawn at a time
 const SP_LIB_UPLOADS_AT_ONCE = 3; // sp-allow-number: files a folder import sends at the same time
 const SP_LIB_UPLOAD_QUIET_S = 120; // sp-allow-number: seconds a file may send nothing more before it is given up
 const SP_LIB_QUOTES = "solar/عروض أسعار"; // the main folder of the customers' quotes (case_archive.ROOT_FOLDER)
+const SP_LIB_SUPPLIERS = "solar/لستة أسعار"; // the suppliers' price lists (supplier_lists.LISTS_FOLDER)
 const SP_LIB_SKIPPED = /^(desktop\.ini|thumbs\.db)$|^~\$/i; // the system's own files, never uploaded
 // a file shown small beside its title, by what it is (Eng. Mohamed, 21-12-2026): a picture or a video's
 // first second, else a badge in the colour of its kind
@@ -316,9 +317,66 @@ class SPLibrary {
 				.on("click", () => this.folder_access(this.by_name[this.section]))
 				.appendTo(this.$crumbs);
 		}
+		// the suppliers' lists, brought by the years: arranged by the company (Eng. Mohamed, 1-1-2027)
+		const lists = this.section && this.by_name[this.section];
+		if (lists && this.data.is_admin && lists.local_folder === SP_LIB_SUPPLIERS && this.has_years(lists)) {
+			$(`<button class="btn btn-default btn-sm">🏢 ${__("Arrange by Company, Then Year")}</button>`)
+				.on("click", () => this.arrange_suppliers())
+				.appendTo(this.$crumbs);
+		}
 		const section = this.section && this.by_name[this.section];
 		this.page.btn_primary.prop("disabled", !(section && section.can_upload));
 		this.page.btn_primary.attr("title", section ? "" : __("Pick the section to upload to"));
+	}
+
+	// a year with companies in it
+	has_years(section) {
+		return (this.children[section.name] || []).some((s) => /^20\d\d$/.test(s.section_name.trim()) && (this.children[s.name] || []).length); // sp-allow-number: a year
+	}
+
+	// each folder of a year with the company it is taken to be, read and corrected, then moved
+	async arrange_suppliers() {
+		const api = "smart_power.sp_core.supplier_lists";
+		const { rows, companies, kept } = await frappe.xcall(`${api}.plan`);
+		const names = () => $rows.find("input").toArray().map((i) => i.value.trim());
+		const dialog = new frappe.ui.Dialog({
+			title: __("Arrange by Company, Then Year"),
+			size: "large",
+			fields: [{ fieldname: "plan", fieldtype: "HTML" }],
+			primary_action_label: __("Arrange Them"),
+			primary_action: () => {
+				if (names().some((name) => !name)) return frappe.msgprint(__("Write the company's name beside each folder."));
+				const chosen = Object.fromEntries(rows.map((r, i) => [r.name, names()[i]]));
+				const ask = __("Move {0} folders into {1} companies? No file is deleted; the years left empty go.", [rows.length, new Set(names()).size]);
+				frappe.confirm(ask, async () => {
+					const done = await frappe.xcall(`${api}.arrange`, { companies: chosen });
+					dialog.hide();
+					frappe.show_alert({ message: __("Moved: {0} folders", [done.moved]), indicator: "green" });
+					this.load_tree();
+				});
+			},
+		});
+		const $in = dialog.get_field("plan").$wrapper;
+		$(`<p></p>`).text(__("The same name beside two folders puts them in one company, each in its year. Correct any name, then press Arrange Them.")).appendTo($in);
+		if (kept.length) $(`<p class="text-muted"></p>`).text(__("These years have their own permissions and stay as they are: {0}", [kept.join("، ")])).appendTo($in);
+		const $count = $(`<p style="font-weight: 700"></p>`).appendTo($in);
+		const $names = $(`<datalist id="sp-lib-companies"></datalist>`).appendTo($in);
+		[...new Set([...companies, ...rows.map((r) => r.company)])].forEach((name) => $("<option>").val(name).appendTo($names));
+		const $table = $(`<table class="table table-bordered"><thead><tr></tr></thead><tbody></tbody></table>`).appendTo($in);
+		[__("Folder Now"), __("Year"), __("Files"), __("The Company")].forEach((label) => $("<th></th>").text(label).appendTo($table.find("tr")));
+		const $rows = $table.find("tbody");
+		rows.forEach((r) => {
+			const $row = $("<tr></tr>").appendTo($rows);
+			[r.folder, r.year, r.files].forEach((text) => $("<td></td>").text(text).appendTo($row));
+			$(`<input type="text" class="form-control input-sm" list="sp-lib-companies">`)
+				.val(r.company)
+				.attr("aria-label", `${__("The Company")}: ${r.folder} ${r.year}`)
+				.on("input", () => count())
+				.appendTo($("<td></td>").appendTo($row));
+		});
+		const count = () => $count.text(__("{0} folders in {1} companies", [rows.length, new Set(names()).size]));
+		count();
+		dialog.show();
 	}
 
 	async refresh() {

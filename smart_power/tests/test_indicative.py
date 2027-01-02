@@ -146,17 +146,6 @@ class TestIndicativePage(PumpTemplateCase):
 			{"SP Lead Intake", "SP Customer Followup", "SP Marketing Agent", "SP Admin", "System Manager"},
 		)
 
-	def test_new_menu_offers_it_to_intake(self):
-		from smart_power.shell import get_new_menu
-
-		intake = make_user("sp.indicative.menu@example.com", ("lead_intake",))
-		frappe.set_user(intake)
-		try:
-			keys = [row["key"] for row in get_new_menu()]
-		finally:
-			frappe.set_user("Administrator")
-		self.assertIn("indicative_price", keys)
-
 	def test_quote_request_records_the_indicative_price(self):
 		from smart_power.sp_sales.quote_request import create_quote_request
 

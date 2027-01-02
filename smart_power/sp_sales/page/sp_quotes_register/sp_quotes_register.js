@@ -188,6 +188,9 @@ class SPQuotesRegister {
 		if ((frappe.boot.page_info || {})["sp-quote-request"]) {
 			this.page.add_inner_button(__("New Quote Request"), () => frappe.set_route("sp-quote-request"));
 		}
+		if ((frappe.boot.page_info || {})["sp-indicative-price"]) {
+			this.page.add_inner_button(__("Indicative Price"), () => frappe.set_route("sp-indicative-price"));
+		}
 		if (sp.outside_quote.allowed()) {
 			this.page.add_inner_button(__("Add a Quote Made Outside"), () => sp.outside_quote.open());
 		}

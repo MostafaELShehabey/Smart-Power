@@ -5684,8 +5684,6 @@ SP Staff Task Person,متابعة مدير المشروعات لمهام موظ�
 The Project Manager Follows Their Tasks,مدير المشروعات بيتابع مهامه
 The Project Manager Follows It,مدير المشروعات بيتابعها
 Empty: as the employee's own setting says.,فاضي: زي إعداد الموظف نفسه.
-The project manager follows it,مدير المشروعات بيتابعها
-The project manager does not see it,مدير المشروعات مش بيشوفها
 The project manager follows,مدير المشروعات بيتابع
 The project manager follows some,مدير المشروعات بيتابع بعضهم
 The project manager does not see,مدير المشروعات مش بيشوف
@@ -5693,14 +5691,9 @@ Press so that they do not see them,دوس علشان مايشوفش مهامه
 Press so that they follow them,دوس علشان يتابع مهامه
 Keep all the employees' tasks from the project manager?,تخفي مهام كل الموظفين عن مدير المشروعات؟
 Let the project manager follow all the employees' tasks?,تخلّي مدير المشروعات يتابع مهام كل الموظفين؟
-Does the Project Manager Follow It?,مدير المشروعات يتابعها؟
-As the employee's own setting,زي إعداد الموظف
-"Yes, they see it and follow it",أيوه، يشوفها ويتابعها
-"No, they do not see it",لأ، مايشوفهاش
 Asked of Me by the Admin,مطلوب مني من الإدارة
 Asked of Me by the System,مطلوب مني في السيستم
 The Project Manager,مدير المشروعات
-Follows it,بيتابعها
 Does not see it,مش بيشوفها
 Add a Stage,إضافة مرحلة
 The Stage's Name,اسم المرحلة
@@ -5831,3 +5824,160 @@ No incentive is set yet: it is set at the end of each project's screen.,لسه �
 Waits for the Customer to Pay,مستني العميل يدفع
 "Due, Not Paid Yet",مستحق ولسه ما اتصرفش
 Paid with the Salary,اتصرف مع المرتب
+You do not see the money of this project.,أنت لا ترى حسابات هذا المشروع.
+Earlier Payments,دفعات سابقة
+Other Payments and Settlements,دفعات وتسويات أخرى
+"Under review, not counted yet",تحت المراجعة ولم يُحسب ضمن المدفوع بعد
+"Paid directly to {0}, not counted above",سُدد مباشرة إلى {0} ولم يُحسب ضمن المدفوع أعلاه
+Settled,تم السداد
+Settled in Part,سُدد جزء منها
+Past Its Date,تجاوزت موعدها
+Not Settled Yet,لم تُسدد بعد
+Project No.,رقم المشروع
+Egyptian pounds,جنيه مصري
+Paid Amount,المبلغ المدفوع
+Remaining Amount,المبلغ المتبقي
+Contract Value,قيمة التعاقد
+Added to the Contract,إضافة على التعاقد
+Taken off the Contract,خصم من التعاقد
+Settled of It,المسدد منها
+before {0},قبل {0}
+Payments Received,الدفعات المسددة
+Remaining after It,المتبقي بعدها
+Down Payment,دفعة مقدمة
+Next Payment,الدفعة القادمة
+The whole amount is settled. Thank you for your trust.,تم سداد كامل المبلغ. شكرًا لثقتكم.
+Please review the statement and tell us of any remark.,برجاء مراجعة الكشف وإبلاغنا بأي ملاحظات.
+Send to the Customer,إرسال للعميل
+Payment Now Due,الدفعة المستحقة
+SP Supply Order,أمر توريد مرفوع
+SP Supply Order Item,بند أمر توريد
+SP Supply Order File,ملف أمر توريد
+SP Supplier Entry,بند في كشف حساب مورد
+Supply Order,أمر التوريد
+Supply Orders,أوامر التوريد
+Supply Order No. {0},أمر توريد رقم {0}
+Loading Photo,صورة تحميل
+Store Receipt,إذن استلام مخزن
+Supplier Invoice,فاتورة المورد
+The Order,أمر التوريد نفسه
+Photos of the Loading,صور التحميل
+The Store's Receipt,إذن استلام المخزن
+The Supplier's Invoice,فاتورة المورد نفسها
+Other Files,ملفات أخرى
+Not Supplied Yet,لسه ما اتوردش
+Supplied,تم التوريد
+Supplied On,تاريخ التوريد
+Ordered For,مطلوب لـ
+File ID,كود الملف
+Deduction,خصم
+Addition,إضافة
+Company's Name,اسم الشركة
+Awaiting Supply,في انتظار التوريد
+Last Movement,آخر حركة
+The order is in the supplier's statement already: undo its confirmation first.,الأمر نزل في كشف الحساب: ارجع عن تأكيد التوريد الأول.
+The order keeps its supplier and its year: its number is one of theirs.,مورد الأمر وسنته ما بيتغيروش لأن رقمه تبعهم.
+Row {0}: write the item.,سطر {0}: اكتب اسم البند.
+Write what the line is for.,اكتب البند ده عن إيه.
+The supplier has an opening balance in this year already.,الشركة ليها رصيد أول مدة متسجل في السنة دي.
+Only purchasing and the supplier accounts work on the orders.,أوامر التوريد لمسؤول المشتريات وحسابات الموردين بس.
+These are more items than an order has: check the sheet.,عدد البنود أكبر من أي أمر توريد: راجع الشيت.
+Attach a file you uploaded yourself.,ارفق ملف إنت اللي رفعته.
+This Excel sheet cannot be read: write its items by hand.,الشيت ده ما اتقراش: اكتب بنوده بإيدك.
+"Attach the order, or write its items.",ارفق أمر التوريد أو اكتب بنوده.
+The day of the supply is not in the future.,تاريخ التوريد ما ينفعش يكون لسه ما جاش.
+Write the items that were supplied and their prices.,اكتب البنود اللي اتوردت وأسعارها.
+Only the admin takes an order off the statement.,المدير بس اللي يرجع عن تأكيد التوريد.
+"Only the admin, or who added it, deletes an order.",المدير أو اللي أضاف الأمر بس اللي يحذفه.
+"Only the admin, or who added it, deletes a file.",المدير أو اللي رفع الملف بس اللي يحذفه.
+"Only the admin, or who added it, deletes a line.",المدير أو اللي أضاف البند بس اللي يحذفه.
+Choose the kind of the file.,اختار نوع الملف.
+Only supplier accounts open the supplier's statement.,كشف حساب المورد لحسابات الموردين بس.
+You do not work on the suppliers.,شاشة الموردين مش من شغلك على السيستم.
+Opening Balance of the Year,رصيد أول المدة
+Tax and Rounding,ضريبة وفروق تقريب
+Payment from {0},دفعة من {0}
+Supplier Statement,كشف حساب
+Carried from the Year Before,رصيد مرحّل من السنة اللي فاتت
+Balance Owed to {0},الرصيد المستحق لـ {0}
+Balance Owed by {0},الرصيد المستحق لنا عند {0}
+Add a Company,إضافة شركة
+Owed to the Suppliers,إجمالي اللي علينا للموردين
+Ours with the Suppliers,إجمالي اللي لينا عند الموردين
+Search by the company's name,ابحث باسم الشركة
+Companies: {0},عدد الشركات: {0}
+The Companies,الشركات
+No company is found.,مفيش شركة بالاسم ده.
+Back to the Suppliers,رجوع للموردين
+The Company's Data,بيانات الشركة
+Account Statement,كشف الحساب
+Total Supplied,إجمالي التوريدات
+Total Paid to It,إجمالي المدفوع للشركة
+Balance We Owe,الرصيد علينا
+Balance Ours,الرصيد لينا
+Print or Send,طباعة أو إرسال
+Nothing in this year yet.,مفيش حركة في السنة دي لسه.
+"Waits for the admin's confirmation, not counted yet",مستنية تأكيد المدير ولسه ما اتحسبتش
+The Payment's Receipt,إيصال الدفعة
+Delete this line from the statement: {0}?,تحذف البند ده من كشف الحساب: {0}؟
+Send to the Company,إرسال للشركة
+Add a Line to the Statement of {0},إضافة بند في كشف حساب {0}
+Discount or return: taken off what we owe,خصم أو مرتجع: بيتخصم من اللي علينا
+A charge: added to what we owe,بند علينا: بيزود اللي علينا
+"The Price, or the Balance",السعر أو الرصيد
+An opening balance that is ours with the company is written with a minus.,لو رصيد أول المدة لينا عند الشركة اكتبه بالسالب.
+The payment is in the statement.,الدفعة نزلت في كشف الحساب.
+Upload a Supply Order,رفع أمر توريد
+Make an Order on the System,عمل أمر توريد على السيستم
+No supply orders in this year yet.,مفيش أوامر توريد في السنة دي لسه.
+The Goods Were Supplied,البضاعة اتوردت
+"Supplied on {0}, confirmed by {1}",اتورد يوم {0} وأكده {1}
+Undo the Confirmation,رجوع عن التأكيد
+Take the order off the statement to correct it?,تشيل الأمر من كشف الحساب علشان تصلّحه؟
+Delete Supply Order No. {0} with its files?,تحذف أمر توريد رقم {0} بكل ملفاته؟
+Delete the file {0}?,تحذف الملف {0}؟
+A New Supply Order to {0},أمر توريد جديد: {0}
+Attach the Order from the Computer,إرفاق أمر التوريد من الجهاز
+Date of the Order,تاريخ الأمر
+"The showroom, the store, or the customer's name",المعرض أو المخزن أو اسم العميل
+The Order's Items,بنود أمر التوريد
+Read from the sheet: {0} items. Review them.,اتقرا من الشيت {0} بند. راجعهم.
+Confirm the Supply,تأكيد التوريد
+The order is in the statement.,أمر التوريد نزل في كشف الحساب.
+Review the quantities that really came and their prices: they enter the account statement as they are here.,راجع الكميات اللي وصلت فعلًا وأسعارها: هتنزل في كشف الحساب زي ما هي هنا.
+We owe it,علينا
+Ours with it,لينا
+Attach,إرفاق
+File URL,رابط الملف
+Files,الملفات
+Tasks That Were Done,المهام التي تم تنفيذها
+Nothing was done yet.,مفيش مهام تم تنفيذها لسه.
+Voice of the Details,تسجيل التفاصيل
+"High: a red mark on the task, and it comes before the others in the person's My Tasks.",عالي: بتظهر عليها علامة حمرا وبتيجي قبل باقي المهام في «مهامي» عند الموظف.
+The recording was not found.,التسجيل مش موجود.
+"What is asked for is in the recording only. Write it first, from Edit.","المطلوب موجود في التسجيل بس، اكتبه الأول من «تعديل»."
+"Only the admin, or who recorded it, deletes it.",المدير أو اللي سجّله بس اللي يحذفه.
+Delete this recording for good? What is written stays.,تحذف التسجيل ده نهائيًا؟ الكلام المكتوب هيفضل.
+Speed,السرعة
+Supervision,الإشراف
+Supervised by {0},إشراف {0}
+Your direct supervision,إشرافك المباشر
+"Ticked: they see the task, follow it and check it. Not ticked: they do not see it, and you follow it and check it yourself.","بعلامة صح: المهمة بتظهر في المتابعة عند مدير المشروعات ويراجعها. من غير صح: مابتظهرش، والمتابعة والمراجعة عليك إنت مباشرة."
+Under your supervision: {0} ({1}),مهمة تحت إشرافك: {0} ({1})
+Only the admin arranges the suppliers' price lists.,الأدمن بس اللي بيرتّب لستات أسعار الموردين.
+Write the company's name: {0},اكتب اسم الشركة: {0}
+"Arrange by Company, Then Year",رتّب بالشركة وبعدين السنة
+Arrange Them,نفّذ الترتيب
+Write the company's name beside each folder.,اكتب اسم الشركة قدام كل فولدر.
+Move {0} folders into {1} companies? No file is deleted; the years left empty go.,تنقل {0} فولدر جوه {1} شركة؟ مفيش أي ملف بيتمسح، وفولدرات السنين اللي هتفضى بس هي اللي بتتشال.
+Moved: {0} folders,اتنقل: {0} فولدر
+"The same name beside two folders puts them in one company, each in its year. Correct any name, then press Arrange Them.",نفس الاسم قدام فولدرين معناه إنهم شركة واحدة، وكل فولدر يبقى سنة جواها. صلّح أي اسم وبعدين دوس «نفّذ الترتيب».
+These years have their own permissions and stay as they are: {0},السنين دي عليها صلاحيات خاصة وهتفضل زي ما هي: {0}
+Folder Now,الفولدر دلوقتي
+The Company,الشركة
+{0} folders in {1} companies,{0} فولدر في {1} شركة
+Only the admin takes a full copy of the price list.,الأدمن بس اللي بياخد نسخة كاملة من لستة الأسعار.
+Full Copy to the Device,نسخة كاملة على الجهاز
+Copying the price list…,بننسخ لستة الأسعار…
+"{0} tabs, {1} items",{0} تاب، {1} بند
+The Copy Is Ready,النسخة جاهزة

@@ -117,6 +117,7 @@ class SPPriceList {
 				}
 				this.page.add_inner_button(__("Import from Excel"), () => this.open_import());
 			}
+			if (this.book.can_copy) this.page.add_inner_button(`💾 ${__("Full Copy to the Device")}`, () => this.full_copy());
 		});
 	}
 
@@ -1009,6 +1010,20 @@ class SPPriceList {
 		sp.send_file(new File([bytes], made.file_name, { type: "application/pdf" }));
 	}
 
+	// the whole list, every tab with its prices, in one workbook named with its date (Eng. Mohamed, 1-1-2027)
+	async full_copy() {
+		const { message: made } = await frappe.call({
+			method: "smart_power.sp_stock.price_copy.full_copy",
+			type: "POST",
+			freeze: true,
+			freeze_message: __("Copying the price list…"),
+		});
+		const said = __("{0} tabs, {1} items", [made.tabs, made.items]);
+		const excel = { title: __("The Copy Is Ready"), said, name: "Excel", ext: ".xlsx" };
+		excel.type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+		this.keep_on_device(made, excel);
+	}
+
 	// the PDF made, then a press on «Choose Where to Save» opens the laptop's «Save as» to pick its
 	// folder (a browser opens it only on a press); a browser without it downloads the file
 	async save_on_device(print_dialog, choices) {
@@ -1021,19 +1036,26 @@ class SPPriceList {
 			freeze: true,
 			freeze_message: __("Making the PDF…"),
 		});
+		const pdf = { title: __("The PDF Is Ready"), type: "application/pdf", name: "PDF", ext: ".pdf" };
+		this.keep_on_device(made, pdf, () => print_dialog.hide());
+	}
+
+	// made: its file_name and content; kind: its title, type, name and ext, and what is said of it
+	keep_on_device(made, kind, on_saved) {
 		const bytes = Uint8Array.from(atob(made.content), (c) => c.charCodeAt(0));
-		const file = new Blob([bytes], { type: "application/pdf" });
+		const file = new Blob([bytes], { type: kind.type });
 		const esc = frappe.utils.escape_html;
+		const ready = `<p><b><bdi>${esc(made.file_name)}</bdi></b></p><p>${esc(kind.said || "")}</p>`;
 		const dialog = new frappe.ui.Dialog({
-			title: __("The PDF Is Ready"),
-			fields: [{ fieldtype: "HTML", fieldname: "ready", options: `<p><b><bdi>${esc(made.file_name)}</bdi></b></p>` }],
+			title: kind.title,
+			fields: [{ fieldtype: "HTML", fieldname: "ready", options: ready }],
 			primary_action_label: `💻 ${__("Choose Where to Save")}`,
 			primary_action: async () => {
 				if (window.showSaveFilePicker) {
 					try {
 						const handle = await window.showSaveFilePicker({
 							suggestedName: made.file_name,
-							types: [{ description: "PDF", accept: { "application/pdf": [".pdf"] } }],
+							types: [{ description: kind.name, accept: { [kind.type]: [kind.ext] } }],
 						});
 						const out = await handle.createWritable();
 						await out.write(file);
@@ -1050,7 +1072,7 @@ class SPPriceList {
 					link.click();
 				}
 				dialog.hide();
-				print_dialog.hide();
+				if (on_saved) on_saved();
 				frappe.show_alert({ message: __("Saved on the device: {0}", [made.file_name]), indicator: "green" });
 			},
 		});
